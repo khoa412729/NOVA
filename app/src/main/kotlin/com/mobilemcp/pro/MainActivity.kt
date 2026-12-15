@@ -1,12 +1,11 @@
 package com.mobilemcp.pro
 
-import android.accessibilityservice.AccessibilityServiceInfo
-import android.content.Context
+import com.mobilemcp.pro.service.RuntimeHealth
 import android.content.Intent
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.provider.Settings
-import android.view.accessibility.AccessibilityManager
+
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import com.mobilemcp.pro.databinding.ActivityMainBinding
@@ -31,7 +30,7 @@ class MainActivity : AppCompatActivity() {
     }
     private val refresh = android.os.Handler(android.os.Looper.getMainLooper())
     private val refreshStatus = object : Runnable {
-        override fun run() { syncServiceState(); refresh.postDelayed(this, 750) }
+        override fun run() { syncServiceState(); updateAccessibilityStatus(); refresh.postDelayed(this, 2000) }
     }
     private val dateFormat = SimpleDateFormat("HH:mm:ss", Locale.getDefault())
 
@@ -45,17 +44,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showInstallerConnection() {
-        val status=com.mobilemcp.pro.service.InstallerConnection.status(this)
-        androidx.appcompat.app.AlertDialog.Builder(this)
-            .setTitle("Installer connection")
-            .setMessage(status.toString( ))
-            .setPositiveButton("Connect embedded shell"){_,_->
-                Thread {
-                    val result=com.mobilemcp.pro.service.EmbeddedShell.probe(this)
-                    runOnUiThread{appendLog(result.toString())}
-                }.start()
-            }
-            .setNegativeButton("Close",null).show()
+        startActivity(Intent(this, OperationsActivity::class.java).putExtra("section","tools"))
     }
     override fun onResume() {
         super.onResume()
@@ -83,7 +72,7 @@ class MainActivity : AppCompatActivity() {
             if (isServerRunning) stopServer() else startServer()
         }
 
-        binding.tvAppVersion.text = "DroidPilot " + packageManager.getPackageInfo(packageName,0).versionName
+        binding.tvAppVersion.text = getString(R.string.app_name) + "  " + packageManager.getPackageInfo(packageName,0).versionName
         binding.btnWirelessAdb.setOnClickListener { startActivity(Intent(this,WirelessAdbActivity::class.java)) }
         binding.btnDiagnostics.setOnClickListener {
             androidx.appcompat.app.AlertDialog.Builder(this)
@@ -106,25 +95,17 @@ class MainActivity : AppCompatActivity() {
             folderPicker.launch(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or Intent.FLAG_GRANT_PREFIX_URI_PERMISSION))
         }
         binding.btnNotificationAccess.setOnClickListener { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
-        binding.btnJobs.setOnClickListener {
-            val service=MobileAccessibilityService.instance
-            if(service==null){appendLog("Accessibility service unavailable");return@setOnClickListener}
-            Thread {
-                val req=com.mobilemcp.pro.model.CommandRequest(null,"capability",com.google.gson.JsonObject().apply{addProperty("op","jobs")})
-                val data=service.handleCommand(req)
-                runOnUiThread {
-                    if(!isFinishing) androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Native job journal")
-                        .setMessage(data.data?.toString()?:data.error?:"Unavailable").setPositiveButton("Close",null).show()
-                }
-            }.start()
+        for ((view,section) in listOf(binding.btnApps to "apps",binding.btnFiles to "files",
+                binding.btnJobs to "jobs",binding.btnTools to "tools")) {
+            view.setOnClickListener {
+                startActivity(Intent(this,OperationsActivity::class.java).putExtra("section",section))
+            }
         }
         binding.btnOpenAccessibility.setOnClickListener {
             startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
         }
 
         updateIPAddress()
-        binding.etPort.setText("8765")
-        binding.etPort.isEnabled = false
     }
 
     private fun resumeServerIfEnabled() {
@@ -203,29 +184,21 @@ class MainActivity : AppCompatActivity() {
         val folder=if(com.mobilemcp.pro.service.NativeCapabilities.treeUri(this)!=null) "Granted" else "Not selected"
         val notify=if(com.mobilemcp.pro.service.NativeCapabilities.accessGranted(this)) "Granted" else "Not granted"
         binding.tvCapabilities.text="Native jobs • File bridge • Device • Native OCR\nShared folder: "+folder+"\nNotification / media: "+notify
-        binding.etPort.isEnabled = false
     }
 
     private fun updateAccessibilityStatus() {
-        val isEnabled = isAccessibilityServiceEnabled()
-        val indicator = GradientDrawable().apply { shape = GradientDrawable.OVAL }
-        binding.accessibilityIndicator.background = indicator
-        if (isEnabled) {
-            indicator.setColor(ContextCompat.getColor(this, R.color.status_connected))
-            binding.tvAccessibilityStatus.text = "Accessibility Service: ON"
-        } else {
-            indicator.setColor(ContextCompat.getColor(this, R.color.status_disconnected))
-            binding.tvAccessibilityStatus.text = "Accessibility Service: OFF"
+        val info = RuntimeHealth.accessibility(this)
+        val (label, color) = when {
+            !info["enabled"].asBoolean -> "Off" to R.color.status_disconnected
+            !info["bound"].asBoolean -> "Enabled · waiting for service" to R.color.status_waiting
+            info["locked"].asBoolean -> "Connected · screen locked" to R.color.status_waiting
+            !info["window_available"].asBoolean -> "Connected · window unavailable" to R.color.status_waiting
+            else -> "Connected · window available" to R.color.status_connected
         }
-    }
-
-    private fun isAccessibilityServiceEnabled(): Boolean {
-        val am = getSystemService(Context.ACCESSIBILITY_SERVICE) as AccessibilityManager
-        val enabledServices = am.getEnabledAccessibilityServiceList(
-            AccessibilityServiceInfo.FEEDBACK_GENERIC
-        )
-        return enabledServices.any {
-            it.resolveInfo.serviceInfo.packageName == packageName
+        binding.tvAccessibilityStatus.text = "Accessibility · $label"
+        binding.accessibilityIndicator.background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(ContextCompat.getColor(this@MainActivity, color))
         }
     }
 
@@ -237,7 +210,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateIPAddress() {
-        binding.tvIpAddress.text = "127.0.0.1 (local only)"
+        binding.tvIpAddress.text = "127.0.0.1:8765"
     }
 
     private fun appendLog(message: String) {

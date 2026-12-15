@@ -215,6 +215,27 @@ internal class NativeJobEngine private constructor(
         }
         return r
     }
+    // List only receipt metadata. Read details individually via job_status.
+    fun list(p: JsonObject): JsonObject {
+        val offset = p.get("offset")?.asInt ?: 0
+        val limit = p.get("limit")?.asInt ?: 50
+        require(offset >= 0 && limit > 0)
+        val files = folder.listFiles().orEmpty().filter { it.isFile && it.name.matches(Regex("[a-f0-9]{32}[.]json")) }
+            .map { it.nameWithoutExtension to it.lastModified() }
+            .sortedWith(compareByDescending<Pair<String,Long>> { it.second }.thenBy { it.first })
+        val rows = files.drop(offset).take(limit).map { (id, _) ->
+            runCatching {
+                val receipt = status(id)
+                JsonObject().apply {
+                    for (key in listOf("job_id","state","phase","next_step","total","reason","updated_ms","elapsed_ms"))
+                        receipt.get(key)?.let { add(key,it) }
+                }
+            }.getOrElse { obj("job_id" to id, "state" to "UNREADABLE") }
+        }
+        return obj("total" to files.size, "offset" to offset, "items" to rows,
+            "has_more" to (offset + rows.size < files.size))
+    }
+
     fun summary():JsonObject = synchronized(monitor) {
         val entries=folder.listFiles().orEmpty().filter{it.isFile && it.name.matches(Regex("[a-f0-9]{32}\\.json"))}
         val counts=HashMap<String,Int>()

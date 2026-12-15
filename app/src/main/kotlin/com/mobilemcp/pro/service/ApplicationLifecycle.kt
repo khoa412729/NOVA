@@ -352,6 +352,7 @@ internal class ApplicationLifecycle(private val context: Context) {
             val receipt=pending ?: when(backend){ "adb"->AdbPackageInstaller.install(context,parts,pkg); "embedded","shizuku"->EmbeddedInstaller.install(context,parts,pkg); else->com.mobilemcp.pro.NativePackageInstall.installSet(context,parts,pkg,args.get("user_action")?.asBoolean==true) }
             prepared.add("installation",receipt)
             receipt.get("install_state")?.let{prepared.add("install_state",it)}
+            receipt.get("outcome_verified")?.let{prepared.add("outcome_verified",it)}
         }
         return prepared
     }

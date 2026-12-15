@@ -46,6 +46,7 @@
         <receiver android:name=".service.PackageUpdateReceiver" android:exported="false">
             <intent-filter><action android:name="android.intent.action.MY_PACKAGE_REPLACED" /></intent-filter>
         </receiver>
+        <activity android:name=".OperationsActivity" android:exported="false" />
         <activity android:name=".WirelessAdbActivity" android:exported="false" />
         <activity android:name=".ApkInstallerActivity" android:exported="false" />
         <activity android:name=".VirtualInputLabActivity" android:exported="false" android:resizeableActivity="true" />

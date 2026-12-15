@@ -10,5 +10,6 @@ class ExecutionOutcomeTest {
  @Test fun completed()=assertEquals(COMPLETED,jobExecutionStatus("DONE",1))
  @Test fun unverified()=assertEquals(PENDING,installExecutionStatus("SUCCESS",false))
  @Test fun missingReply()=assertEquals(PENDING,installExecutionStatus("UNKNOWN",false))
+ @Test fun missingEvidence()=assertEquals(PENDING,installExecutionStatus("SUCCESS",null))
  @Test fun verified()=assertEquals(COMPLETED,installExecutionStatus("SUCCESS",true))
 }

@@ -10,7 +10,7 @@ internal fun jobExecutionStatus(state:String?, completed:Int)=when(state){
 internal fun installExecutionStatus(state:String?, verified:Boolean?)=when(state){
     "FAILED","CANCELLED" -> ExecutionStatus.FAILED
     "UNKNOWN","PENDING_USER_ACTION","COMMITTED" -> ExecutionStatus.PENDING
-    "SUCCESS" -> if(verified==false) ExecutionStatus.PENDING else ExecutionStatus.COMPLETED
+    "SUCCESS" -> if(verified!=true) ExecutionStatus.PENDING else ExecutionStatus.COMPLETED
     else -> if(verified==false) ExecutionStatus.DISPATCHED else ExecutionStatus.COMPLETED
 }
 

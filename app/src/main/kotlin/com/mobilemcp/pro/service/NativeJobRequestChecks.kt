@@ -32,6 +32,7 @@ internal fun jobSelector(o: JsonObject) {
     require(!vid.isNullOrBlank() || !label.isNullOrBlank())
     if(o.has("text_equals")) require(jobStr(o,"text_equals")!=null)
 }
+internal val jobActions = setOf("open","click","set_text","assert")
 internal fun jobValidate(p: JsonObject): List<JsonObject> {
     jobId(p); jobNumber(p,"budget_ms",60000)
     val arr=p.getAsJsonArray("steps") ?: throw IllegalArgumentException("steps")
@@ -39,7 +40,7 @@ internal fun jobValidate(p: JsonObject): List<JsonObject> {
     val steps=arr.map { it.asJsonObject }
     for(s in steps) {
         val kind=jobStr(s,"action")
-        require(kind in setOf("open","click","set_text","assert"))
+        require(kind in jobActions)
         jobNumber(s,"timeout_ms",5000)
         val post=jobChild(s,"post"); jobSelector(post)
         when(kind) {

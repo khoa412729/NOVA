@@ -38,14 +38,19 @@ private fun AccessibilityRuntime.executeCommand(r:CommandRequest):CommandRespons
     return try {
         when(r.command){
             "ping" -> done{addProperty("pong",true)}
-            "core_info" -> done{
-                addProperty("version",com.mobilemcp.pro.BuildConfig.VERSION_NAME);addProperty("protocol",2)
-                addProperty("android_max_gesture_ms",GestureDescription.getMaxGestureDuration())
-                addProperty("android_max_strokes",GestureDescription.getMaxStrokeCount())
-                addProperty("native_input",Build.VERSION.SDK_INT>=33)
-                addProperty("window_screenshot",Build.VERSION.SDK_INT>=34)
-                addProperty("observation_paging",true);addProperty("general_ui",true)
-                addProperty("native_jobs",true);addProperty("native_package_install",true);addProperty("application_lifecycle",true);addProperty("device_management",true);addProperty("input_starts",inputStarts.get())
+            "core_info" -> CommandResponse.success(id,RuntimeHealth.core(this,inputStarts.get()))
+            "open_fixture" -> {
+                if(getSystemService(KeyguardManager::class.java).isDeviceLocked)return fail("Device locked")
+                val input=p.flag("input_lab")
+                val target=if(input) com.mobilemcp.pro.NativeInputTestActivity::class.java else com.mobilemcp.pro.TestActivity::class.java
+                val intent=Intent(this,target).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    .putExtra("input_lab",input).putExtra("gesture_lab",!input && p.flag("gesture_lab"))
+                val options=android.app.ActivityOptions.makeBasic().setLaunchDisplayId(p.get("display_id")?.asInt ?: 0)
+                RequestDeadline.checkTime()
+                startActivity(intent,options.toBundle())
+                result(id,ExecutionStatus.DISPATCHED){
+                    addProperty("launch_requested",target.name);addProperty("outcome_verified",false)
+                }
             }
             "capability" -> nativeCapabilities.handle(r)
             "job_run","job_status","job_cancel" -> nativeJobs.handle(r)

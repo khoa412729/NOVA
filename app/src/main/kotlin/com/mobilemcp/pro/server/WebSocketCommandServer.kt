@@ -118,6 +118,16 @@ class WebSocketCommandServer(
                 onLog(">> " + request.command)
 
                 val service = MobileAccessibilityService.instance
+                if (service == null && request.command in setOf("ping","core_info","get_device_info")) {
+                    val response = when (request.command) {
+                        "ping" -> CommandResponse.success(request.id, com.google.gson.JsonObject().apply { addProperty("pong",true) })
+                        "core_info" -> CommandResponse.success(request.id, com.mobilemcp.pro.service.RuntimeHealth.core(context))
+                        else -> offlineCapabilities.handle(request.copy(command="capability",
+                            params=com.google.gson.JsonObject().apply { addProperty("op","device") }))
+                    }
+                    conn.send(gson.toJson(response))
+                    return@submit
+                }
                 if (service == null && request.command == "capability") {
                     conn.send(gson.toJson(offlineCapabilities.handle(request).copy(id=request.id)))
                     return@submit
