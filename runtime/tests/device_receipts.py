@@ -7,6 +7,11 @@ from universal_runtime import Session
 import adaptive_task as at
 
 def run():
+    info=ur.discover()
+    live=info["native"]
+    assert live["connected"] and live["core"]["version"]==live["catalog"]["version"]
+    assert "job_list" in live["catalog"]["operations"] and "list" in info["native_jobs"]
+    print("discovery",len(info["capabilities"]),"typed ops,",len(info["aliases"]),"aliases, ready",live["readiness"]["verified"])
     db=sqlite3.connect(":memory:")
     req=dict(id=uuid.uuid4().hex,action="health")
     r=acc_mobile.dispatch(req,db)

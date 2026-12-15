@@ -111,9 +111,10 @@ def discover():
             native["core"]=s.call("core")
             native["catalog"]=s.call("capability",{"op":"catalog"})
             native["readiness"]=rr.production_status(s.call)
-            catalog=native["catalog"]
-            if "job_list" not in catalog["operations"]:info["native_jobs"].pop("list",None)
-            if catalog.get("jobs"):info["native_jobs"]["operations"]=catalog["jobs"]["actions"]
+            advertised=native["catalog"]
+            if "job_list" not in advertised.get("operations",()):info["native_jobs"].pop("list",None)
+            if advertised.get("jobs",{}).get("actions"):
+                info["native_jobs"]["operations"]=advertised["jobs"]["actions"]
     except (OSError,RuntimeError,ValueError) as error:
         native["error"]=str(error)[:180]
     return info

@@ -28,6 +28,20 @@ class RebirthTests(unittest.TestCase):
                 self.assertEqual(result["status"],expected)
             self.assertEqual(set(json.loads((ui_agent.BASE/"ACC-mobile-contract.json").read_text())["actions"]),acc_mobile.ACTIONS)
 
+    def test_discovery_offline_and_connected(self):
+        with patch.object(ur.rt,"Session",side_effect=RuntimeError("offline")):
+            offline=ur.discover()
+        self.assertFalse(offline["native"]["connected"])
+        self.assertEqual(set(offline["aliases"]),set(ui_agent.COMMANDS))
+        with patch.object(ur.rt,"Session") as session, patch.object(ur.rr,"production_status",return_value={"verified":False}):
+            session.return_value.__enter__.return_value.call.side_effect=[
+                {"protocol":2},{"operations":["device"],"jobs":{"actions":["assert"]}}]
+            online=ur.discover()
+        self.assertTrue(online["native"]["connected"])
+        self.assertNotIn("list",online["native_jobs"])
+        self.assertEqual(online["native_jobs"]["operations"],["assert"])
+        self.assertFalse(online["native"]["readiness"]["verified"])
+
     def test_eos(self):
         for text in ["", "  [end of text]  ","<|im_end|>\n</s>","[EOS]"]:
             self.assertEqual(local_ai.generated_text(text),"")

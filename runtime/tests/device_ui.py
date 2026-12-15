@@ -1,11 +1,30 @@
 """POCO acceptance on a secondary display. No physical input or messaging."""
 from pathlib import Path
-import base64, hashlib, os, subprocess, sys, time, uuid
+import base64, os, sys, tempfile, time, uuid
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import virtual_backend as vb
 from universal_runtime import Session
-import native_vision
+import native_vision, native_bridge as bridge
 PKG="com.mobilemcp.pro"
+
+def verify_image(call, raw):
+    # Use the same pixels for all OCR paths. Keep images out of the repository.
+    with tempfile.TemporaryDirectory() as folder:
+        source=Path(folder)/(uuid.uuid4().hex+".jpg")
+        source.write_bytes(raw)
+        item=bridge._push(call,source,source.name)["file"]
+        try:
+            result=call("capability",{"op":"image_ocr","name":source.name})
+            print("ML Kit",len(result["words"]),"words",flush=True)
+            assert "POCO" in result["text"] and "TEST" in result["text"]
+        finally:
+            removed=call("capability",{"op":"file_remove","name":source.name,"sha256":item["sha256"],"confirmed":True})
+            assert removed["verified"]
+    for lang in ("eng","vie","eng+vie"):
+        words=native_vision.ocr(raw,lang)["words"]
+        text=" ".join(w["text"] for w in words)
+        print("OCR",lang,len(words),"words",text[:90],flush=True)
+        assert "POCO" in text and "TEST" in text
 
 def test_ui(serial,embedded=False):
     factory=vb.VirtualSession
@@ -84,14 +103,11 @@ def test_ui(serial,embedded=False):
             raw=base64.b64decode(shot["image"],validate=True)
             if os.getenv("NOVA_SCREEN_DIR"):
                 Path(os.environ["NOVA_SCREEN_DIR"],"lab.jpg").write_bytes(raw)
-            words=native_vision.ocr(raw,"eng+vie")["words"]
-            text=" ".join(w["text"] for w in words)
-            print("OCR",len(words),"words",text[:220],flush=True)
-            assert "POCO" in text and "TEST" in text
             call("set-text",{**params,"text":""})
             wait(lambda ns:any(n.get("editable") and (n["showing_hint"] or not n["text"]) for n in ns))
             assert z.check().get(0)==host
         assert call("ui-current")["package"]==host
         print("foreground unchanged",flush=True)
+        verify_image(call,raw)
 if __name__=="__main__":
     test_ui(sys.argv[1],"--embedded" in sys.argv)
