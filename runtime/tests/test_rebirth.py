@@ -47,6 +47,14 @@ class RebirthTests(unittest.TestCase):
             self.assertEqual(local_ai.generated_text(text),"")
         self.assertEqual(local_ai.generated_text("Việt [end of text]"),"Việt")
 
+    def test_model_receipt_separates_generation_from_correctness(self):
+        for raw,expected in [(b"5 [end of text]","PASS"),(b"[EOS]","NO_OUTPUT"),
+                             (b"question [EOS]","PROMPT_ECHO"),(bytes([97,225,187]),"PARTIAL")]:
+            receipt=local_ai.generation_receipt(raw,"question")
+            self.assertEqual(receipt["status"],expected)
+            self.assertTrue(receipt["process_succeeded"])
+            self.assertFalse(receipt["outcome_verified"])
+
     def test_sealed_text_across_pause_and_tamper(self):
         pkg,vid=gw.LOCAL_SEARCH_APPS["google_files"]
         plan=[step("read","read_text_file",name="a.txt"),

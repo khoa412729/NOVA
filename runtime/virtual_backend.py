@@ -205,11 +205,12 @@ def choose_backend(serial,package):
 
 class PhysicalSession:
     """Semantic-only route for an already foreground app. Never launches it."""
-    def __init__(self,serial,package):
+    def __init__(self,serial,package,call=None):
         self.serial=serial;self.package=package;self.did=0;self.closed=False
+        self.call=call
     def __enter__(self):self.check();return self
     def check(self):
-        if self.closed or physical_foreground()!=self.package:raise RuntimeError("Physical target changed; reobserve")
+        if self.closed or physical_foreground(self.call)!=self.package:raise RuntimeError("Physical target changed; reobserve")
         return {0:self.package}
     def observe_editor(self,view_id,call=None):
         from ui_agent import invoke

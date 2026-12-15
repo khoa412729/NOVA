@@ -353,12 +353,6 @@ def serve_virtual(serial,package,*,sdk_controls=False,auto=False,local=False):
     route=vb.choose_backend(serial,package) if auto else {"backend":"virtual","package":package,"reason":"explicit"}
     physical=route["backend"]=="physical"
     local=local or route.get("transport")=="embedded_local"
-    if local:
-        import local_virtual_backend as lb
-        route["transport"]="embedded_local"
-        sess=lb.LocalVirtualSession(serial,package)
-    else:sess=vb.PhysicalSession(serial,package) if physical else vb.VirtualSession(serial,package,sdk_controls=sdk_controls)
-    commands=["status","set_text","observe","act","job-run","close"] if physical else ["status","frame","tap","key","swipe","set_text","observe","act","job-run","recover","close"]+(["pinch","text_ascii"] if local else ["pinch","text_ascii"] if sdk_controls else [])
     from contextlib import ExitStack
     pool=ExitStack()
     connection=None
@@ -372,6 +366,12 @@ def serve_virtual(serial,package,*,sdk_controls=False,auto=False,local=False):
             pool.close()
             connection=None
             raise
+    if local:
+        import local_virtual_backend as lb
+        route["transport"]="embedded_local"
+        sess=lb.LocalVirtualSession(serial,package)
+    else:sess=vb.PhysicalSession(serial,package,call=invoke) if physical else vb.VirtualSession(serial,package,sdk_controls=sdk_controls)
+    commands=["status","set_text","observe","act","job-run","close"] if physical else ["status","frame","tap","key","swipe","set_text","observe","act","job-run","recover","close"]+(["pinch","text_ascii"] if local else ["pinch","text_ascii"] if sdk_controls else [])
     try:
         sess.__enter__()
         print(json.dumps({"state":"READY","backend":route["backend"],"route":route,"display":sess.did,"package":package,"commands":commands,"sdk_controls":sdk_controls and not physical and not local}),flush=True)

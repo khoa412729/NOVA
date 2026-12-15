@@ -51,11 +51,11 @@ def validate(graph):
         reachable.update(targets)
     return graph
 def digest(graph):return hashlib.sha256(json.dumps(graph,ensure_ascii=False,sort_keys=True,separators=(",",":")).encode()).hexdigest()
-def create(graph,folder=None):
+def create(graph,folder=None,*,source="direct"):
     validate(graph)
     folder=BASE/"adaptive-runs" if folder is None else Path(folder)
     folder.mkdir(mode=0o700,exist_ok=True)
-    d={"id":uuid.uuid4().hex,"graph_digest":digest(graph),"revision":REVISION,"state":"READY","stages":[]}
+    d={"source":source,"id":uuid.uuid4().hex,"graph_digest":digest(graph),"revision":REVISION,"state":"READY","stages":[]}
     p=folder/(d["id"]+".json")
     with p.open("x") as f:json.dump(d,f);f.flush();os.fsync(f.fileno())
     return d,p

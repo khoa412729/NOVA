@@ -6,6 +6,31 @@ import acc_mobile, native_bridge as bridge, unified_runtime as ur, ui_agent
 from universal_runtime import Session
 import adaptive_task as at
 
+def interrupt_worker(identifier,plan):
+    """Crash only this test child after the first real durable write."""
+    document,path=ur.load_checkpoint(identifier)
+    atomic=ur.ar.atomic
+    def save(target,record):
+        atomic(target,record)
+        if target==path and record["state"]=="READY" and record["next"]==1:
+            os._exit(47)
+    ur.ar.atomic=save
+    ur.advance(None,plan,document,path)
+    raise AssertionError("Interruption point was missed")
+
+def check_interruption(plan,text):
+    doc,path=ur.create_checkpoint(plan,"acceptance")
+    child=subprocess.run([sys.executable,__file__,"--interrupt",doc["id"],json.dumps(plan)],capture_output=True)
+    assert child.returncode==47
+    committed=json.loads(path.read_text())
+    assert committed["state"]=="READY" and committed["next"]==1 and "sealed" in committed
+    lines=subprocess.check_output([sys.executable,str(ur.BASE/"unified_runtime.py"),"--resume",doc["id"],json.dumps(plan)],text=True)
+    rows=[json.loads(line) for line in lines.splitlines()]
+    assert [r["id"] for r in rows[:-1]]==["read","hash"]
+    assert rows[-1]["state"]=="DONE" and rows[-1]["outputs"]["read"]["text"]==text
+    assert rows[-1]["outputs"]["hash"]["matched"] and "sealed" not in json.loads(path.read_text())
+    print("process exit at committed boundary, only remaining steps executed")
+
 def run():
     info=ur.discover()
     live=info["native"]
@@ -44,11 +69,12 @@ def run():
         assert final["state"]=="DONE" and final["outputs"]["read"]["text"]==text and final["outputs"]["hash"]["matched"]
         assert "sealed" not in json.loads(p.read_text()) and text.strip() not in p.read_text()
         print("typed resume across process",d["id"],"verified")
+        check_interruption(plan,text)
         graph={"stages":[{"id":"probe","plan":[{"id":"ready","op":"interaction_status","args":{}}],
                           "then":{"if":{"step":"ready","field":"available"},"true":"available","false":"unavailable"}},
                          {"id":"available","plan":plan,"then":{"finish":"OBSERVATION_ONLY"}},
                          {"id":"unavailable","plan":[plan[0]],"then":{"finish":"DEFERRED"}}]}
-        d,p=at.create(graph)
+        d,p=at.create(graph,source="acceptance")
         with Session() as s:
             d=at.execute(s.call,graph,d,p,gate=lambda *_:False)
         assert d["state"]=="PAUSED" and d["active"]["stage"]=="probe"
@@ -81,4 +107,8 @@ def run():
                     assert removed["verified"]
     assert ui_agent.invoke("ui-current")["package"]==host
     print("device receipts passed")
-if __name__=="__main__":run()
+if __name__=="__main__":
+    if len(sys.argv)==4 and sys.argv[1]=="--interrupt":
+        interrupt_worker(sys.argv[2],json.loads(sys.argv[3]))
+    else:
+        run()
