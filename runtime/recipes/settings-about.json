@@ -1,0 +1,1 @@
+{"version":1,"package":"com.android.settings","name":"settings-about","start_markers":["Cài đặt","Giới thiệu điện thoại"],"goal_markers":["Tên thiết bị","Bộ nhớ","Phiên bản Android"],"target":"Giới thiệu điện thoại","effect":"navigate","max_actions":1}

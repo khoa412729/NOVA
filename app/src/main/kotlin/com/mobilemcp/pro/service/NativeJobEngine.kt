@@ -1,0 +1,247 @@
+package com.mobilemcp.pro.service
+
+import android.os.SystemClock
+import android.util.AtomicFile
+import com.google.gson.*
+import com.mobilemcp.pro.model.CommandRequest
+import com.mobilemcp.pro.model.CommandResponse
+import com.mobilemcp.pro.model.ExecutionStatus
+import java.io.File
+import java.security.MessageDigest
+import java.util.UUID
+
+/** In-memory notification clock for explicitly observed packages; no UI content retained. */
+internal class NativeEventClock {
+    private val monitor = Object()
+    private val epochs = HashMap<String, Long>()
+    fun watch(pkg: String): Long = synchronized(monitor) { epochs.getOrPut(pkg) { 0L } }
+    fun epoch(pkg: String): Long = synchronized(monitor) { epochs[pkg] ?: 0L }
+    fun release(pkg: String) = synchronized(monitor) { epochs.remove(pkg); Unit }
+    fun signal(pkg: String?) {
+        if (pkg == null) return
+        synchronized(monitor) {
+            val old = epochs[pkg] ?: return
+            epochs[pkg] = old + 1
+            monitor.notifyAll()
+        }
+    }
+    fun await(pkg: String, old: Long, millis: Long): Boolean = synchronized(monitor) {
+        if ((epochs[pkg] ?: 0L) == old && millis > 0) monitor.wait(millis)
+        (epochs[pkg] ?: 0L) != old
+    }
+    fun wake() = synchronized(monitor) { monitor.notifyAll() }
+}
+
+/** Finite authorized native jobs, using the existing verified semantic API.
+ * Only receipts and hashes persist. A restarted process never replays an action. */
+internal class NativeJobEngine private constructor(
+    private val folder: File,
+    private val events: NativeEventClock,
+    private val ui: (CommandRequest) -> CommandResponse,
+    private val deviceUnlocked: () -> Boolean
+) {
+    companion object {
+        val clock=NativeEventClock()
+        @Volatile private var instance:NativeJobEngine?=null
+        fun get(context:android.content.Context):NativeJobEngine = instance ?: synchronized(this) {
+            val app=context.applicationContext
+            instance ?: NativeJobEngine(File(app.filesDir,"native-job-journal"),clock,
+                { req -> MobileAccessibilityService.instance?.handleCommand(req)
+                    ?: CommandResponse.error(req.id,"Accessibility temporarily unavailable") },
+                { app.getSystemService(android.app.KeyguardManager::class.java)?.isDeviceLocked!=true }
+            ).also { instance=it }
+        }
+    }
+    private val monitor=Any()
+    private val active=HashSet<String>()
+    private val cancelled=HashSet<String>()
+    private val gson = Gson()
+    private class Stop(val code: String): RuntimeException(code)
+    private data class Found(val frame: JsonObject, val node: JsonObject)
+    private data class Stats(var observations: Int = 0, var eventWakes: Int = 0)
+
+    private fun obj(vararg entries: Pair<String, Any?>): JsonObject =
+        gson.toJsonTree(entries.toMap()).asJsonObject
+    private fun file(id: String) = AtomicFile(File(folder, "$id.json"))
+    private fun read(id: String): JsonObject? {
+        val f=file(id)
+        return try { f.openRead().use { JsonParser.parseReader(it.reader()).asJsonObject } }
+        catch(e: java.io.FileNotFoundException) { null }
+    }
+    private fun write(id: String, r: JsonObject) {
+        folder.mkdirs()
+        val f=file(id)
+        val out=f.startWrite()
+        try { out.write(gson.toJson(r).toByteArray(Charsets.UTF_8)); f.finishWrite(out) }
+        catch(e: Exception) { f.failWrite(out); throw e }
+    }
+    private fun save(id: String,r: JsonObject) = synchronized(monitor) {
+        r.addProperty("updated_ms",System.currentTimeMillis()); write(id,r)
+    }
+    private fun status(id: String): JsonObject = synchronized(monitor) {
+        val r=read(id) ?: return@synchronized obj("job_id" to id,"state" to "NOT_FOUND")
+        if(jobStr(r,"state")=="RUNNING" && id !in active) {
+            val recovered=recoveredJobState(jobStr(r,"phase"),r.get("next_step")?.asInt,
+                r.get("total")?.asInt,r.getAsJsonArray("receipts")?.size())
+            r.addProperty("state",recovered)
+            if(recovered!="DONE")r.addProperty("reason","PROCESS_RESTARTED")
+            r.addProperty("recovered_ms",System.currentTimeMillis())
+            save(id,r)
+        }
+        r
+    }
+    private fun cancel(id: String): JsonObject = synchronized(monitor) {
+        val r=status(id)
+        if(id in active) { cancelled.add(id); events.wake(); r.addProperty("cancel_requested",true) }
+        r
+    }
+    private fun check(id: String,deadline: Long) {
+        if(Thread.currentThread().isInterrupted || synchronized(monitor){id in cancelled}) throw Stop("CANCELLED")
+        if(SystemClock.elapsedRealtime()>=deadline) throw Stop("DEADLINE")
+    }
+    private fun waitFor(id: String, sel: JsonObject, actionable: String?, deadline: Long, stats: Stats): Found {
+        val pkg=jobPackageName(sel)
+        events.watch(pkg)
+        try {
+            while(true) {
+                check(id,deadline)
+                val epoch=events.epoch(pkg)
+                val params=obj("package" to pkg,"include_text" to true)
+                if(jobDisplay(sel)>0) params.addProperty("display_id",jobDisplay(sel))
+                val reply=ui(CommandRequest(null,"ui_observe",params))
+                stats.observations++
+                val frame=reply.data
+                if(reply.success && frame!=null) {
+                    val combined=frame.deepCopy()
+                    var page:JsonObject=frame
+                    while(jobBool(page,"has_more")==true){
+                        check(id,deadline)
+                        val next=params.deepCopy()
+                        next.addProperty("page_snapshot",jobStr(frame,"snapshot"))
+                        next.addProperty("page_offset",page.get("next_offset").asInt)
+                        val r=ui(CommandRequest(null,"ui_observe",next))
+                        if(!r.success || r.data==null)break
+                        page=r.data
+                        combined.getAsJsonArray("nodes").addAll(page.getAsJsonArray("nodes"))
+                    }
+                    if(jobBool(page,"has_more")==true)combined.addProperty("truncated",true)
+                    val hits=jobMatching(combined,sel,actionable)
+                    if(hits.size==1) return Found(frame,hits[0])
+                }
+                check(id,deadline)
+                val remaining=deadline-SystemClock.elapsedRealtime()
+                if(events.await(pkg,epoch,minOf(remaining,200L))) stats.eventWakes++
+            }
+        } finally { events.release(pkg) }
+    }
+    private fun stepDeadline(deadline: Long, step: JsonObject): Long =
+        minOf(deadline,SystemClock.elapsedRealtime()+jobNumber(step,"timeout_ms",5000L))
+
+    private fun run(p: JsonObject): JsonObject {
+        val id=jobId(p); val steps=jobValidate(p); val budget=jobNumber(p,"budget_ms",60000)
+        val digest=MessageDigest.getInstance("SHA-256").digest(gson.toJson(p).toByteArray(Charsets.UTF_8))
+            .joinToString(""){"%02x".format(it.toInt() and 255)}
+        val started=SystemClock.elapsedRealtime(); val deadline=started+RequestDeadline.remaining(budget)
+        val r=synchronized(monitor) {
+            val previous=read(id)
+            if(previous!=null) {
+                require(jobStr(previous,"plan_sha256")==digest)
+                return status(id)
+            }
+            val fresh=obj("job_id" to id,"plan_sha256" to digest,"state" to "RUNNING","phase" to "PREPARED",
+                "total" to steps.size,"next_step" to 0,"created_ms" to System.currentTimeMillis())
+            fresh.add("receipts",JsonArray())
+            write(id,fresh); active.add(id); fresh
+        }
+        var dispatched=false
+        try {
+            for((i,s) in steps.withIndex()) {
+                dispatched=false
+                val kind=jobStr(s,"action")!!
+                val post=jobChild(s,"post")
+                val until=stepDeadline(deadline,s)
+                val stats=Stats(); val t=SystemClock.elapsedRealtime()
+                check(id,until)
+                r.addProperty("phase","PREPARED"); r.addProperty("active_step",i);save(id,r)
+                if(!deviceUnlocked()) throw Stop("ANDROID_LOCKED")
+                if(kind!="assert") {
+                    val params: JsonObject
+                    val command: String
+                    if(kind=="open") {
+                        command="ui_open"; params=obj("package" to jobPackageName(s),"display_id" to jobDisplay(s))
+                    } else {
+                        val target=jobChild(s,"target")
+                        val found=waitFor(id,target,kind,until,stats)
+                        if(kind=="set_text") {
+                            if(jobActualText(found.node)!=jobStr(s,"expected_before") || jobBool(found.node,"text_complete")!=true)
+                                throw Stop("EDITOR_BEFORE_CHANGED")
+                        }
+                        command="ui_act"
+                        params=obj("package" to jobPackageName(target),"snapshot" to jobStr(found.frame,"snapshot"),
+                            "node" to jobStr(found.node,"id"),"action" to kind,
+                            "effect" to if(kind=="set_text") "edit" else jobStr(s,"effect"),
+                            "confirmed" to (jobBool(s,"confirmed")==true))
+                        if(jobDisplay(target)>0) params.addProperty("display_id",jobDisplay(target))
+                        if(kind=="set_text") params.addProperty("text",jobStr(s,"text"))
+                    }
+                    check(id,until)
+                    r.addProperty("phase","DISPATCHING");save(id,r);dispatched=true
+                    val left=(until-SystemClock.elapsedRealtime()).coerceAtLeast(0L)
+                    val result=ui(CommandRequest(null,command,params,System.currentTimeMillis()+left))
+                    if(!result.success) throw Stop("ACTION_REJECTED_OR_UNCERTAIN")
+                    if(kind!="open" && jobStr(result.data ?: JsonObject(),"performed")!=kind) throw Stop("DISPATCH_ACK_MISSING")
+                    r.addProperty("phase","AWAITING_POST");save(id,r)
+                }
+                waitFor(id,post,null,until,stats)
+                r.getAsJsonArray("receipts").add(obj("step" to i,"action" to kind,"post_observed" to true,
+                    "dispatch_ack" to (kind!="assert"),"elapsed_ms" to (SystemClock.elapsedRealtime()-t),
+                    "observations" to stats.observations,"event_wakes" to stats.eventWakes))
+                r.addProperty("next_step",i+1);r.remove("active_step");r.addProperty("phase","VERIFIED")
+                if(i==steps.lastIndex)r.addProperty("state","DONE")
+                save(id,r)
+                dispatched=false
+            }
+            r.addProperty("state","DONE");r.addProperty("phase","VERIFIED")
+        } catch(e: Exception) {
+            val reason=if(e is Stop) e.code else if(e is InterruptedException) "CANCELLED" else if(e is java.util.concurrent.TimeoutException) "DEADLINE" else "ENGINE_ERROR"
+            r.addProperty("state",if(dispatched) "OUTCOME_UNCERTAIN" else if(reason=="CANCELLED") "CANCELLED" else "FAILED")
+            r.addProperty("reason",reason)
+        } finally {
+            synchronized(monitor) {
+                active.remove(id);cancelled.remove(id)
+                r.addProperty("elapsed_ms",SystemClock.elapsedRealtime()-started)
+                save(id,r)
+            }
+        }
+        return r
+    }
+    fun summary():JsonObject = synchronized(monitor) {
+        val entries=folder.listFiles().orEmpty().filter{it.isFile && it.name.matches(Regex("[a-f0-9]{32}\\.json"))}
+        val counts=HashMap<String,Int>()
+        for(f in entries)try{
+            val r=status(f.name.removeSuffix(".json"))
+            val actual=jobStr(r,"state")?:"UNKNOWN"
+            counts[actual]=(counts[actual]?:0)+1
+        }catch(_:Exception){counts["UNREADABLE"]=(counts["UNREADABLE"]?:0)+1}
+        obj("total" to entries.size,"active" to active.size,"states" to counts)
+    }
+    fun handle(request: CommandRequest): CommandResponse = try {
+        val p=request.params ?: throw IllegalArgumentException("params")
+        val data=when(request.command) {
+            "job_run" -> run(p)
+            "job_status" -> status(jobId(p))
+            "job_cancel" -> cancel(jobId(p))
+            else -> throw IllegalArgumentException("command")
+        }
+        val state = jobStr(data,"state")
+        val status=jobExecutionStatus(state,data.get("next_step")?.asInt ?: 0)
+        if(status==ExecutionStatus.FAILED || status==ExecutionStatus.PARTIAL)
+            CommandResponse(request.id,false,data,jobStr(data,"reason") ?: state ?: "Unknown job state",status)
+        else CommandResponse.success(request.id,data,status)
+    } catch(e: IllegalArgumentException) {
+        CommandResponse.error(request.id,"Invalid native job, selector, authorization or ID")
+    } catch(e: Exception) {
+        CommandResponse.error(request.id,"Native job journal unavailable")
+    }
+}
+
