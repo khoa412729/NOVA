@@ -2,7 +2,26 @@
 """Request-scoped UI driver; the caller decides actions using observed state."""
 import sys,json,time,pathlib,subprocess,fcntl,base64,re,os,math
 BASE=pathlib.Path(__file__).resolve().parent
-COMMANDS={"ping","capability","job-run","job-status","job-cancel","core","apps","ui-current","ui-open","observe","act","window-shot"}
+WINDOW_UNAVAILABLE={"No accessible app window","Requested window unavailable or device locked","Requested window unavailable"}
+COMMANDS=json.loads((BASE/"commands.json").read_text())
+def supported_protocol(core):
+    return type(core.get("protocol")) is int and core["protocol"] in (1,2)
+
+def compatible(core):
+    version=core.get("version")
+    return supported_protocol(core) and isinstance(version,str) and bool(version.strip())
+
+def request_timeout(action,params=None):
+    params=params or {}
+    if action=="job-run":
+        budget=params.get("budget_ms",60000)
+        if type(budget) is not int or not 1<=budget<=2147470000:raise ValueError("Invalid job duration")
+        return budget/1000+8
+    if action=="capability" and "POCO_TRANSPORT_TIMEOUT_SECONDS" not in os.environ and re.match(
+            r"apk_(install|update|reconcile|download|prepare|check|release|source_search|community_config)",params.get("op","")):
+        return max(600,transport_timeout())
+    return transport_timeout()
+
 def transport_timeout():
     t=float(os.environ.get("POCO_TRANSPORT_TIMEOUT_SECONDS",18))
     if not math.isfinite(t) or not 0<t<=2147483.647:raise ValueError("Invalid transport timeout")
@@ -11,13 +30,12 @@ def invoke(action,params=None):
     if action not in COMMANDS: raise ValueError("Unsupported command")
     args=["node",str(BASE/"droidpilot.cjs"),action]
     if params is not None:args.append(json.dumps(params,ensure_ascii=False))
-    duration=transport_timeout()+4
-    if action=="job-run":
-        budget=(params or {}).get("budget_ms",60000)
-        if type(budget) is not int or not 1<=budget<=2147470000:raise ValueError("Invalid job duration")
-        duration=budget/1000+13
+    duration=request_timeout(action,params)+4
     r=subprocess.run(args,capture_output=True,text=True,timeout=duration)
-    if r.returncode:raise RuntimeError(r.stderr.strip()[:200] or "Command failed")
+    if r.returncode:
+        try:message=json.loads(r.stderr).get("error")
+        except (ValueError,AttributeError):message=r.stderr.strip()
+        raise RuntimeError((message or "Command failed")[:200])
     d=json.loads(r.stdout)
     if d.get("ok") is not True:raise RuntimeError("Unverified response")
     return d["data"]

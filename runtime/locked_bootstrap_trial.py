@@ -1,7 +1,7 @@
 import virtual_backend as v, independent_bootstrap as boot, native_bridge as b
 import pathlib,subprocess,time,re,json,uuid
 import os
-s=os.environ['ANDROID_SERIAL']; pkg='com.mobilemcp.pro'
+pkg='com.mobilemcp.pro'
 def power():
  raw=v.adb(s,'shell','dumpsys window policy | grep -E "showing=|mIsShowing="; dumpsys power | grep -E "mWakefulness=|mLastWakeTime=|mLastSleepTime="; dumpsys display | grep -E "mDisplayId=|mScreenState="')
  d=None;states={}
@@ -27,8 +27,8 @@ def frame(z):
 def wait_state(z,label,button,timeout=5):
  end=time.monotonic()+timeout
  while time.monotonic()<end:
-  im=frame(z);status=ocr(im,(58,245,278,310));btn=ocr(im,(230,808,530,863))
-  if label in status and btn==button:return im
+  im=frame(z);target=boot.server_button(im,button.split()[0])
+  if target and boot.ping()==(label=="RUNNING"):return target
   time.sleep(.2)
  raise RuntimeError('Expected visible app state absent')
 def find_dialog(im):
@@ -61,42 +61,42 @@ def find_dialog(im):
  hits=[a for a in csv.DictReader(io.StringIO(p2.stdout.decode()),delimiter='\t') if a.get('text','').strip()=='Start']
  if len(hits)!=1:raise RuntimeError('Start button not uniquely located')
  a=hits[0];return rect[0]+int(a['left'])+int(a['width'])//2,rect[1]+int(a['top'])+int(a['height'])//2
-r={'scope':'normal DroidPilot server stop/start on Android-provided virtual display with physical device locked','status':'FAIL'}
-initial=power();r['before']=initial
-try:
- assert initial['locked'] and initial['non_awake'] and initial['screens'].get(0)=='OFF',initial
- assert boot.ping() and b.cap('jobs')['active']==0
- with v.VirtualSession(s,pkg) as z:
-  r['display']=z.did;r['created']=power()
-  wait_state(z,'RUNNING','Stop Server')
-  z.tap(385,837)
-  wait_state(z,'STOPPED','Start Server')
-  assert not boot.ping(),'Stop not verified'
-  r['stop_verified']=True
-  z.tap(385,837);time.sleep(.6)
-  im=frame(z)
-  try:
-   x,y=find_dialog(im)
-  except Exception:
-   # Keep only top/title and lower buttons, not any credential field.
-   p=pathlib.Path.home()/'AI-Workspace/Sandbox/dp-locked-dialog-buttons.png'
-   w,h,_=im;p.write_bytes(v.png(crop(im,(0,h*55//100,w,h*75//100))))
-   raise
-  print('Normal dialog Start located:',x,y,flush=True)
-  z.tap(x,y)
-  end=time.monotonic()+7
-  while time.monotonic()<end:
-   assert same_lock(power())
-   if boot.ping():break
-   time.sleep(.25)
-  else:raise RuntimeError('Server startup unverified')
-  wait_state(z,'RUNNING','Stop Server')
-  r['started']=power()
-  r['catalog']=b.cap('catalog')
-  r['status']='PASS'
-except Exception as e:r['error']=str(e)
-finally:
- r['after']=power();r['remaining_displays']=sorted(v.displays(s));r['final_ping']=boot.ping()
- if not r['final_ping'] or not same_lock(r['after']) or r['remaining_displays']!=[0]:r['status']='PARTIAL'
- p=pathlib.Path('acceptance-runs')/('locked-bootstrap-'+uuid.uuid4().hex+'.json')
- p.write_text(json.dumps(r,ensure_ascii=False,indent=2));print(json.dumps({'receipt':str(p),**r},ensure_ascii=False),flush=True)
+def main():
+ global s,initial
+ s=os.environ["ANDROID_SERIAL"]
+ r={'scope':'normal DroidPilot server stop/start on Android-provided virtual display with physical device locked','status':'FAIL'}
+ initial=power();r['before']=initial
+ try:
+  assert initial['locked'] and initial['non_awake'] and initial['screens'].get(0)=='OFF',initial
+  assert boot.ping() and b.cap('jobs')['active']==0
+  with v.VirtualSession(s,pkg) as z:
+   r['display']=z.did;r['created']=power()
+   z.tap(*wait_state(z,'RUNNING','Stop Server'))
+   target=wait_state(z,'STOPPED','Start Server')
+   assert not boot.ping(),'Stop not verified'
+   r['stop_verified']=True
+   z.tap(*target)
+   if not boot.ping():
+    im=frame(z)
+    if not boot.ping():
+     x,y=find_dialog(im)
+     z.tap(x,y)
+   end=time.monotonic()+7
+   while time.monotonic()<end:
+    assert same_lock(power())
+    if boot.ping():break
+    time.sleep(.25)
+   else:raise RuntimeError('Server startup unverified')
+   wait_state(z,'RUNNING','Stop Server')
+   r['started']=power()
+   r['catalog']=b.cap('catalog')
+   r['status']='PASS'
+ except Exception as e:r['error']=str(e)
+ finally:
+  r['after']=power();r['remaining_displays']=sorted(v.displays(s));r['final_ping']=boot.ping()
+  if not r['final_ping'] or not same_lock(r['after']) or r['remaining_displays']!=[0]:r['status']='PARTIAL'
+  p=pathlib.Path('acceptance-runs')/('locked-bootstrap-'+uuid.uuid4().hex+'.json')
+  p.parent.mkdir(parents=True,exist_ok=True)
+  p.write_text(json.dumps(r,ensure_ascii=False,indent=2));print(json.dumps({'receipt':str(p),**r},ensure_ascii=False),flush=True)
+
+if __name__=="__main__":main()

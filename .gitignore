@@ -25,3 +25,11 @@ runtime/virtual_frame_capture
 runtime/scrcpy-focus-server
 runtime/bootstrap-reference/
 *.apk
+.nova-checkpoint.key
+runtime/*.jpg
+runtime/*.png
+runtime/.diagnostics/
+runtime/*.db*
+runtime/*.jsonl
+runtime/*.part
+runtime/*.tmp

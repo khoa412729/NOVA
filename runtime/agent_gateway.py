@@ -98,7 +98,7 @@ def interaction_status(c):
         return {"verified":True,"available":False,"reason":"CAPTURE_ACTIVE" if ready["live_projection"] else "RUNTIME_NOT_READY"}
     try:pkg=c("ui-current").get("package")
     except RuntimeError as err:
-        if str(err)!="No accessible app window":raise
+        if str(err) not in u.WINDOW_UNAVAILABLE:raise
         return {"verified":True,"available":False,"reason":"NO_ACCESSIBLE_WINDOW"}
     if not isinstance(pkg,str) or not pkg:
         raise RuntimeError("Foreground identity unverified")
@@ -290,8 +290,12 @@ def search_download_row(c,name):
     if c("ui-current").get("package")!=pkg or n.get("view_id")!=pkg+":id/edit" or not n.get("focused") or ir.value(n)!=name:
         raise RuntimeError("Search editor changed")
     # This is a local file search only; the command is fixed and no data is interpolated.
-    r=subprocess.run([str(Path.home()/".local/bin/rish"),"-c","input keyevent 66"],capture_output=True,text=True,timeout=9)
-    if r.returncode:raise RuntimeError("Shizuku search key unavailable: "+r.stderr[:140])
+    rish=Path.home()/".local/bin/rish"
+    if rish.is_file() and os.access(rish,os.X_OK):
+        subprocess.run([str(rish),"-c","input keyevent 66"],capture_output=True,text=True,timeout=9,check=True)
+    else:
+        from local_virtual_backend import shell
+        shell("input keyevent 66",timeout=9)
     a=e.a
     deadline=time.monotonic()+7
     while time.monotonic()<deadline:
@@ -435,7 +439,6 @@ def dispatch(c,op,args):
         import realtime_runtime as real
         if op=="runtime_status":
             result=real.production_status(c)
-            if not result["verified"]:raise RuntimeError("Production capability readiness not verified")
             return result
         pkg=args["package"];f=stable_screen(c,pkg)
         if op=="sample_ui":
@@ -465,35 +468,16 @@ def dispatch(c,op,args):
     actual=ex.hash_local_file(p,owner_count("MAX_VERIFY_BYTES"))
     if actual!=args["sha256"]:raise RuntimeError("Content hash mismatch")
     return {"name":p.name,"matched":True}
-def run(c,plan,path):
-    validate(plan)
-    # New data-flow operations require the Unified Runtime readiness/checkpoint guards.
-    if any(s["op"] in {"explore_label","prepare_local_search","interaction_status","discover_navigation","navigate_tab_auto","check_navigation_target","check_local_search"} or
-           (s["op"]=="edit_focused_text" and any(isinstance(s["args"][k],dict) for k in ("text","expected")))
-           for s in plan):
-        raise ValueError("Adoption operations require Unified Runtime")
-    if path.exists():raise RuntimeError("Checkpoint exists; no overwrite")
-    d={"id":uuid.uuid4().hex,"plan_digest":ar.digest(plan),"state":"READY","results":[]}
-    ar.atomic(path,d);outputs={}
-    start=time.monotonic()
-    for step in plan:
-        if time.monotonic()-start>owner_time():raise RuntimeError("Plan budget elapsed")
-        if step["op"] not in {"find_file","read_text_file","read_image_file","verify_file","match_image_files","match_image_variant","stream_status","observe_active_stream"} and (BASE/"visual-focus-pending.json").exists():raise RuntimeError("Pending editor recovery")
-        d["state"]="IN_FLIGHT";d["active"]=step["id"];ar.atomic(path,d)
-        t=time.monotonic()
-        try:
-            args=resolve(step,outputs)
-            out=dispatch(c,step["op"],args)
-            outputs[step["id"]]=out
-            # Save only step status, no file names, content or screen text.
-            row={"id":step["id"],"op":step["op"],"status":"PASS","ms":round((time.monotonic()-t)*1000)}
-        except Exception as e:
-            row={"id":step["id"],"op":step["op"],"status":"UNVERIFIED","reason":str(e)[:140]}
-            d["state"]="BLOCKED";d["failure"]=row;ar.atomic(path,d)
-            print(json.dumps(row),flush=True);return d,outputs
-        d["results"].append(row);d.pop("active",None);d["state"]="READY";ar.atomic(path,d)
-        print(json.dumps(row),flush=True)
-    d["state"]="DONE";ar.atomic(path,d);return d,outputs
+def run(c,plan,path,source="gateway"):
+    """Preserve the gateway suite API while sharing execution and receipts."""
+    import unified_runtime as ur
+    d=ur.new(plan,source)
+    d["plan_digest"]=ar.digest(plan)
+    with path.open("x") as f:
+        json.dump(d,f)
+        f.flush();os.fsync(f.fileno())
+    return ur.advance(c,plan,d,path,dispatch=dispatch)
+
 def selftest():
     a={"id":"find","op":"find_file","args":{"name":"a.txt"}}
     b={"id":"hash","op":"verify_file","args":{"name":{"from":"find","field":"name"},"sha256":"a"*64}}
@@ -617,7 +601,7 @@ def suite():
             fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
             with rt.Session() as s:
                 if not __import__("realtime_runtime").production_status(s.call)["verified"]:raise RuntimeError("Required runtime capabilities unavailable")
-                d,out=run(s.call,plan,path)
+                d,out=run(s.call,plan,path,source='acceptance')
     finally:p.unlink(missing_ok=True)
     print(json.dumps({"passed":len(d["results"]),"expected":len(plan),"state":d["state"],"fixture_cleanup":not p.exists(),"bound_file_verified":out.get("hash",{}).get("matched",False)}),flush=True)
 def practical_suite():
@@ -639,7 +623,7 @@ def practical_suite():
             fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
             with rt.Session() as s:
                 if not s.call("ping").get("pong"):raise RuntimeError("Core unavailable")
-                d,out=run(s.call,plan,path)
+                d,out=run(s.call,plan,path,source='acceptance')
                 if out.get("open",{}).get("content_verified"):
                     a=u.Agent("com.alphainventor.filemanager",s.call);f=a.observe(True)
                     if not text_view_verified(f,content,p.name):raise RuntimeError("Viewer changed before return")
@@ -668,7 +652,7 @@ def input_suite():
                         return {"id":sid,"op":"edit_focused_text","args":{"package":pkg,"view_id":vid,"expected":expected,"text":text,"span":span}}
                     plan=[step("fill","",marker),step("splice",marker,"Việt","0:4"),step("noop",target,target),step("clear",target,"")]
                     path=folder/("focused-edit-"+uuid.uuid4().hex+".json")
-                    d,out=run(sess.call,plan,path)
+                    d,out=run(sess.call,plan,path,source='acceptance')
                     row["passed"]=len(d["results"])
                     if d["state"]!="DONE":raise RuntimeError(d.get("failure",{}).get("reason","Gateway not complete"))
                     if ir.value(e.observe())!="" or pending.exists():raise RuntimeError("Cleanup not verified")
@@ -711,7 +695,7 @@ def integration_suite():
                 setup=nav.navigate(sess.call,"com.android.deskclock","Báo thức")
                 if setup.get("verified") is not True:raise RuntimeError("Clock setup unverified")
                 print(json.dumps({"setup":"clock_source","verified":True,"actions":setup["actions"]}),flush=True)
-                d,out=run(sess.call,plan,path)
+                d,out=run(sess.call,plan,path,source='acceptance')
     finally:
         # Delete only the exact fixture created by this run.
         if p.exists() and p.read_text()==content:p.unlink()
@@ -741,11 +725,7 @@ if __name__=="__main__":
         plan=validate(json.loads(sys.argv[2]))
         if sys.argv[1]=="--validate":print(json.dumps({"valid":True,"steps":len(plan)}))
         else:
-            folder=BASE/"gateway-runs";folder.mkdir(exist_ok=True,mode=0o700)
-            with open(BASE/"workflow.lock","a") as lock:
-                fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
-                with rt.Session() as s:
-                    if not __import__("realtime_runtime").production_status(s.call)["verified"]:raise RuntimeError("Required runtime capabilities unavailable")
-                    d,out=run(s.call,plan,folder/(uuid.uuid4().hex+".json"))
-                    print(json.dumps({"state":d["state"],"outputs":out},ensure_ascii=False))
+            import unified_runtime as ur
+            d,out=ur.run_plan(plan,source="gateway")
+            print(json.dumps({"id":d["id"],"state":d["state"],"outputs":out,"reason":d.get("reason")},ensure_ascii=False))
     else:sys.exit("Use --selftest, --suite, --validate JSON, --execute JSON")

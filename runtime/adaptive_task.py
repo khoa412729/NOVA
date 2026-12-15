@@ -65,30 +65,60 @@ def choose(edge,out):
     pred=edge["if"];value=out[pred["step"]][pred["field"]]
     if type(value) is not bool:raise RuntimeError("Predicate evidence absent")
     return "true" if value else "false",edge["true" if value else "false"]
+def load(identifier):
+    if not re.fullmatch("[0-9a-f]{32}",identifier):raise ValueError("Invalid graph id")
+    path=BASE/"adaptive-runs"/(identifier+".json")
+    d=json.loads(path.read_text())
+    if d.get("id")!=identifier:raise RuntimeError("Graph identity mismatch")
+    return d,path
+
 def execute(c,graph,d,path,*,budget=None,dispatch=None,gate=None,child_factory=ur.create_checkpoint):
     validate(graph)
-    if d.get("revision")!=REVISION or d.get("graph_digest")!=digest(graph) or d.get("state")!="READY" or d.get("stages")!=[] or "active" in d:raise RuntimeError("Adaptive checkpoint not fresh; no replay")
+    if d.get("revision")!=REVISION or d.get("graph_digest")!=digest(graph) or d.get("state") not in {"READY","PAUSED","IN_FLIGHT","DONE"}:
+        raise RuntimeError("Invalid or blocked adaptive checkpoint")
+    if d["state"]=="DONE":return d
     import math
     if budget is None:budget=ur.gw.owner_time()
     if isinstance(budget,bool) or not isinstance(budget,(int,float)) or not math.isfinite(budget) or budget<=0:raise ValueError("Adaptive time budget")
     start=time.monotonic();stages={s["id"]:s for s in graph["stages"]};sid=graph["stages"][0]["id"]
+    # Validate the completed path before continuing the recorded child.
+    for row in d["stages"]:
+        edge=stages[sid]["then"]
+        decision=row.get("decision")
+        target=edge.get(decision) if decision in ("true","false","goto") else None
+        if row["stage"]!=sid or row["state"]!="DONE" or not target or row.get("next_stage")!=target:
+            raise RuntimeError("Adaptive path mismatch")
+        sid=target
+    if d["state"]=="IN_FLIGHT" and "active" not in d:raise RuntimeError("Missing active child")
+    d.pop("reason",None)
     def stop(reason,state="BLOCKED"):
         d["state"]=state;d["reason"]=reason;ar.atomic(path,d);return d
     while True:
         remaining=budget-(time.monotonic()-start)
         if remaining<=0:return stop("ADAPTIVE_BUDGET","PAUSED")
         stage=stages[sid]
-        try:child,cp=child_factory(stage["plan"])
-        except Exception:return stop("CHILD_CREATION_FAILED")
-        d["state"]="IN_FLIGHT";d["active"]={"stage":sid,"checkpoint":child["id"]};ar.atomic(path,d)
+        if "active" in d:
+            active=d["active"]
+            if active["stage"]!=sid:raise RuntimeError("Active stage mismatch")
+            child,cp=ur.load_checkpoint(active["checkpoint"])
+            ur.check(child,stage["plan"])
+            if child.get("parent")!=d["id"]:raise RuntimeError("Child identity mismatch")
+            if child["state"] in {"IN_FLIGHT","BLOCKED"}:return stop("CHILD_OUTCOME_REVIEW_REQUIRED")
+        else:
+            child,cp=child_factory(stage["plan"])
+            child.update(source="adaptive",parent=d["id"])
+            ar.atomic(cp,child)
+            d["active"]={"stage":sid,"checkpoint":child["id"]}
+        d["state"]="IN_FLIGHT";ar.atomic(path,d)
         kw={"budget":remaining}
         if dispatch is not None:kw["dispatch"]=dispatch
         if gate is not None:kw["gate"]=gate
         try:child,out=ur.advance(c,stage["plan"],child,cp,**kw)
         except Exception:return stop("CHILD_OUTCOME_REVIEW_REQUIRED")
-        row={"stage":sid,"checkpoint":child["id"],"state":child["state"],"passed":child["next"],"total":child["total"]}
-        d["stages"].append(row);d.pop("active",None)
+        row={"stage":sid,"checkpoint":child["id"],"state":child["state"],"passed":sum(r["status"]=="PASS" for r in child["results"]),"dispatched":sum(r["status"]=="DISPATCHED" for r in child["results"]),"total":child["total"]}
         if child["state"]!="DONE":return stop("CHILD_"+child["state"],"PAUSED" if child["state"]=="PAUSED" else "BLOCKED")
+        d["stages"].append(row);d.pop("active",None)
+        out={result["id"]:result for result in child["results"]}
         try:decision,target=choose(stage["then"],out)
         except Exception:return stop("PREDICATE_UNVERIFIED")
         row["decision"]=decision

@@ -1,7 +1,7 @@
 #!/data/data/com.termux/files/usr/bin/python
 """Local ACC adapter: bounded requests; durable receipts; never retry uncertain effects."""
 import json,sys,re,sqlite3,time,pathlib,hashlib,statistics,tempfile
-import workflow
+import workflow,ui_agent
 BASE=pathlib.Path(__file__).resolve().parent
 ACTIONS={"focus-self","health","probe-self","prepare-self","draft-test"}
 def dispatch(req,db,invoke=workflow.call):
@@ -24,9 +24,16 @@ def dispatch(req,db,invoke=workflow.call):
     start=time.monotonic()
     try:
         if action=="health":
-            core=invoke("core"); ping=invoke("ping")
-            if core.get("protocol") != 1 or not isinstance(core.get("version"),str) or not re.fullmatch(r"\d+\.\d+\.\d+-local",core["version"]) or ping.get("pong") is not True: raise RuntimeError("Health verification failed")
-            data={"core":core,"pong":True}
+            if invoke is workflow.call:
+                from universal_runtime import Session
+                with Session() as session:
+                    core=session.call("core")
+                    ping=session.handshake
+            else:
+                core=invoke("core");ping=invoke("ping")
+            if not ui_agent.compatible(core) or ping.get("pong") is not True:
+                raise RuntimeError("Health verification failed")
+            data={"core":core,"pong":True,"scope":"authenticated_transport","protocol":core["protocol"]}
         else:
             data=workflow.messenger_action(action,invoke) if invoke is workflow.call and action in {"focus-self","draft-test","prepare-self"} else invoke(action)
         out={"id":rid,"status":"PASS","data":data}

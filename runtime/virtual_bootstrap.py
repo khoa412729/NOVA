@@ -28,12 +28,21 @@ def run(s):
  check();t=time.monotonic()
  with v.VirtualSession(s,'com.mobilemcp.pro') as z:
   im=z.frame()[1]
-  if ocr(im,(220,795,535,875),'7')=='Start Server':
-   check();z.tap(365,837);time.sleep(.6);im=z.frame()[1]
+  button=boot.server_button(im)
+  if button:
+   check();z.tap(*button)
+   end=time.monotonic()+8
+   while time.monotonic()<end:
+    check()
+    if boot.ping():break
+    im=z.frame()[1]
+    if 'Local pilot authentication' in ocr(im,(40,480,680,600)):break
+    time.sleep(.2)
   # Observe only the title and action label, not the credential field.
-  if 'Local pilot authentication' not in ocr(im,(40,480,680,600)) or 'Start' not in ocr(im,(560,675,640,723),'7'):
-   raise RuntimeError('Start dialog layout differs; fresh visual observation required')
-  check();z.tap(602,699)
+  if not boot.ping():
+   if 'Local pilot authentication' not in ocr(im,(40,480,680,600)) or 'Start' not in ocr(im,(560,675,640,723),'7'):
+    raise RuntimeError('Start dialog layout differs; fresh visual observation required')
+   check();z.tap(602,699)
   end=time.monotonic()+8
   while time.monotonic()<end:
    check()

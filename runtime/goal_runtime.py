@@ -119,7 +119,7 @@ def suite():
     with open(BASE/"workflow.lock","a") as lock:
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
         with rt.Session() as s:
-            if s.call("core").get("version")!="2.2.0-local" or not s.call("ping").get("pong"):raise RuntimeError("Core mismatch")
+            if not u.compatible(s.call("core")) or not s.call("ping").get("pong"):raise RuntimeError("Core mismatch")
             for group in TABS:
                 t=time.monotonic()
                 try:row=learn_roundtrip(s.call,group)
@@ -142,6 +142,6 @@ if __name__=="__main__":
         with open(BASE/"workflow.lock","a") as lock:
             fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
             with rt.Session() as s:
-                if s.call("core").get("version")!="2.2.0-local" or not s.call("ping").get("pong"):raise RuntimeError("Core mismatch")
+                if not u.compatible(s.call("core")) or not s.call("ping").get("pong"):raise RuntimeError("Core mismatch")
                 print(json.dumps(execute(s.call,goals),ensure_ascii=False))
     else:sys.exit("Use --selftest, --suite, --plan TEXT or --execute TEXT")

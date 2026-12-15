@@ -73,7 +73,7 @@ def suite():
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
         if (BASE/"visual-focus-pending.json").exists():raise RuntimeError("Pending input")
         with rt.Session() as s:
-            if s.call("core").get("version")!="2.2.0-local" or not s.call("ping").get("pong"):raise RuntimeError("Core mismatch")
+            if not u.compatible(s.call("core")) or not s.call("ping").get("pong"):raise RuntimeError("Core mismatch")
             w.call("open-fixture");time.sleep(.8)
             a=u.Agent(mm.FIXTURE,s.call)
             folder=Path("/sdcard/Download")/("POCO-QA-"+uuid.uuid4().hex)

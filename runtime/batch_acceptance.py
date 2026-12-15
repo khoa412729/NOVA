@@ -23,7 +23,7 @@ def phase(folder,mode):
         start=d["next"]
         with rt.Session() as s:
             core=s.call("core")
-            if core.get("version")!="2.2.0-local" or not core.get("verified_edit") or not s.call("ping").get("pong"):raise RuntimeError("Core mismatch")
+            if not u.compatible(core) or not core.get("verified_edit") or not s.call("ping").get("pong"):raise RuntimeError("Core mismatch")
             d=ar.advance(d,path,lambda g:ar.run_goal(s.call,g),limit=5 if mode=="pilot" else 12)
         print(json.dumps({"state":d["state"],"verified":d["next"],"new_verified":d["next"]-start,"total":len(d["plan"])}),flush=True)
 def run(folder,name,args,expected,kind,parser,timeout):

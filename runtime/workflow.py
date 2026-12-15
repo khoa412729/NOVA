@@ -10,16 +10,10 @@ def self_name():
     if not isinstance(name,str) or not name.strip():
         raise RuntimeError("Configure the Messenger self display name")
     return name.strip()
-ALLOWED={"focus-self","probe-self","ping","core","device","foreground","open-fixture","tree","find","click","focus","set-text","type-text","tap","long-press","swipe","scroll","pinch","key","wait","screenshot","prepare-self","draft-test","open-messenger","open-settings","read-self"}
-def call(action,params=None):
-    if action not in ALLOWED: raise ValueError("Action not allowed")
-    args=["node",str(BASE/"droidpilot.cjs"),action]
-    if params is not None: args.append(json.dumps(params,ensure_ascii=False))
-    r=subprocess.run(args,capture_output=True,text=True,timeout=22)
-    if r.returncode: raise RuntimeError(r.stderr.strip()[:240] or "Command failed")
-    data=json.loads(r.stdout)
-    if data.get("ok") is not True: raise RuntimeError("Unverified response")
-    return data["data"]
+import ui_agent
+ALLOWED=ui_agent.COMMANDS
+call=ui_agent.invoke
+
 def messenger_ready(invoke=call, sleep=time.sleep):
     """Bounded navigation, never touch another app after foreground loss."""
     if invoke("foreground").get("package")!="com.facebook.orca":
@@ -70,6 +64,7 @@ def messenger_action(action,invoke=call,sleep=time.sleep):
 
 def run_batch(invoke=call):
     results=[]
+    completed=False
     def step(name,action,params=None,check=lambda d:True):
         start=time.monotonic()
         try:
@@ -83,7 +78,7 @@ def run_batch(invoke=call):
     def tree_has(node,text):
         return isinstance(node,dict) and (node.get("text")==text or any(tree_has(x,text) for x in node.get("children") or []))
     try:
-        core=step("core_version","core",check=lambda d:d.get("version") in {"1.0.0-local","1.1.0-local"})
+        core=step("core_version","core",check=ui_agent.compatible)
         step("ping","ping",check=lambda d:d.get("pong") is True)
         step("device_info","device",check=lambda d:d.get("sdk",0)>=30)
         step("open_fixture","open-fixture")
@@ -112,16 +107,17 @@ def run_batch(invoke=call):
         step("verify_long_press","wait",{"text":"POCO_LONG_OK","timeout":2000},lambda d:d.get("found") is True)
         step("scroll","scroll",{"direction":"down","amount":600})
         step("navigation_back","key",{"key":"back"})
+        completed=True
     except Exception: pass
     if results and results[0]["status"]=="PASS":
         try: step("fixture_file_roundtrip","ping",check=lambda d:file_test())
         except Exception: pass
-        if any(x["test"]=="core_version" and x["status"]=="PASS" for x in results) and core.get("version")=="1.1.0-local":
+        if any(x["test"]=="core_version" and x["status"]=="PASS" for x in results) and core.get("self_composer_focus",core.get("protocol")==2):
             try: step("messenger_focus","focus-self",check=lambda d:d.get("focused") is True and d.get("sent") is False)
             except Exception: pass
         try: step("messenger_draft_no_send","draft-test",check=lambda d:d.get("draft_verified") is True and d.get("cleanup_verified") is True and d.get("sent") is False)
         except Exception: pass
-    return {"status":"PASS" if results and results[0]["status"]=="PASS" and len(results)==(26 if core.get("version")=="1.1.0-local" else 25) and all(x["status"]=="PASS" for x in results) else "PARTIAL_OR_FAIL","results":results,"sent":False}
+    return {"status":"PASS" if completed and all(x["status"]=="PASS" for x in results) else "PARTIAL_OR_FAIL","results":results,"sent":False}
 def file_test():
     with tempfile.TemporaryDirectory(dir=BASE) as d:
         p=pathlib.Path(d)/"fixture.txt"; p.write_text("POCO_TEST")

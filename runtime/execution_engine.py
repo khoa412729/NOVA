@@ -310,7 +310,7 @@ def main():
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
         with rt.Session() as s:
             core=s.call("core")
-            if core.get("version")!="2.2.0-local" or not core.get("verified_edit") or not s.call("ping").get("pong"):raise RuntimeError("Core capability mismatch")
+            if not u.compatible(core) or not core.get("verified_edit") or not s.call("ping").get("pong"):raise RuntimeError("Core capability mismatch")
             for goal in goals:
                 if (BASE/"visual-focus-pending.json").exists():break
                 row=invoke(s.call,goal);rows.append(row);print(json.dumps(row,ensure_ascii=False),flush=True)

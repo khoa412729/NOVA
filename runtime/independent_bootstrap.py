@@ -29,7 +29,9 @@ def capture(s):
     w,h=struct.unpack(">II",raw[16:24])
     return normalize(raw),(w,h)
 def score(frame,label):
-    a=crop(frame,CROPS[label]);b=(REF/(label+".rgb")).read_bytes()
+    reference=REF/(label+".rgb")
+    if not reference.is_file():return 255
+    a=crop(frame,CROPS[label]);b=reference.read_bytes()
     return sum(abs(x-y) for x,y in zip(a,b))/len(a) if len(a)==len(b) and a else 255
 def classify(frame):
     scores={n:round(score(frame,n),2) for n in CROPS}
@@ -38,6 +40,18 @@ def classify(frame):
     if max(scores[n] for n in ("dialog_title","dialog_start"))<7:
         return "START_DIALOG",scores
     return "UNKNOWN",scores
+def server_button(rgb,action="Start"):
+    # Re-evaluate the actual viewport. No fixed hit box across app versions.
+    import native_vision,virtual_backend
+    words=native_vision.ocr(virtual_backend.png(rgb),"eng",include_line=True)["words"]
+    candidates=[]
+    for left,right in zip(words,words[1:]):
+        if (left["text"],right["text"])!=(action,"Server") or left["line"]!=right["line"]:continue
+        a,b=left["bounds"],right["bounds"]
+        candidates.append(((a[0]+b[2])//2,(a[1]+b[3])//2))
+    if len(candidates)==1:return candidates[0]
+    return None
+
 def state(s):
     raw=adb(s,"shell",'dumpsys window | grep mCurrentFocus; dumpsys window policy | grep -E "showing=|mIsShowing="; dumpsys power | grep mWakefulness=')
     m=re.search(r"mCurrentFocus=Window\{([^ ]+) u\d+ ([^}]+)\}",raw)
@@ -67,11 +81,17 @@ def run(s):
         time.sleep(.6)
     v=require_foreground(s);frame,shape=capture(s);kind,scores=classify(frame)
     steps=[]
-    if kind=="STOPPED_SCREEN":
-        tap(s,shape,264,842,v);steps.append("start_button")
-        time.sleep(.5)
-        v=require_foreground(s);frame,shape=capture(s);kind,scores=classify(frame)
-    if kind!="START_DIALOG":raise RuntimeError("Start dialog not recognized: "+json.dumps(scores))
+    if kind!="START_DIALOG":
+        button=(264,842) if kind=="STOPPED_SCREEN" else server_button((W,H,frame))
+        if button is None:raise RuntimeError("Start Server control not located")
+        tap(s,shape,*button,v);steps.append("start_button")
+        end=time.monotonic()+8
+        while time.monotonic()<end:
+            if ping():return {"status":"PASS","ping":True,"steps":steps,"elapsed_ms":round((time.monotonic()-start)*1000)}
+            v=require_foreground(s);frame,shape=capture(s);kind,scores=classify(frame)
+            if kind=="START_DIALOG":break
+            time.sleep(.2)
+    if kind!="START_DIALOG":raise RuntimeError("Startup unverified. Check the local authentication dialog.")
     tap(s,shape,434,659,v);steps.append("configured_token_start")
     end=time.monotonic()+8
     while time.monotonic()<end:

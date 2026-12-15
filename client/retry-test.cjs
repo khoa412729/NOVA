@@ -1,4 +1,4 @@
-const root=process.env.HOME+'/AI-Workspace/Runtime/POCO-Agent';
+const root=require('node:path').resolve(__dirname,'../runtime');
 const WS=require(root+'/node_modules/ws'), assert=require('node:assert/strict');
 const {call,sequence}=require(root+'/droidpilot.cjs');
 const server=new WS.Server({host:'127.0.0.1',port:0});

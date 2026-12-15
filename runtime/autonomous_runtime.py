@@ -121,7 +121,7 @@ def main():
         else:d=json.loads(path.read_text())
         with rt.Session() as s:
             core=s.call("core")
-            if core.get("version")!="2.2.0-local" or not core.get("verified_edit") or not s.call("ping").get("pong"):raise RuntimeError("Core mismatch")
+            if not u.compatible(core) or not core.get("verified_edit") or not s.call("ping").get("pong"):raise RuntimeError("Core mismatch")
             d=advance(d,path,lambda g:run_goal(s.call,g),limit=5 if args==["--pilot"] else None)
         db=learn(d,BASE/"route-evidence.json")
         print(json.dumps({"plan_id":d["id"],"state":d["state"],"verified":d["next"],"total":len(d["plan"]),"reviewed_edges_with_evidence":len(db["edges"]),"no_background_worker":True}),flush=True)

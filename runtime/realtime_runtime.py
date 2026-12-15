@@ -439,19 +439,21 @@ def production_status(c):
     ping=c("ping")
     metrics=core.get("projection_benchmark",{})
     state=metrics.get("state","UNKNOWN") if isinstance(metrics,dict) else "UNKNOWN"
-    if core.get("projection_pilots_retired") is True and not core.get("projection_benchmark_available") and "production_projection_revision" not in core and "projection_benchmark" not in core:state="RETIRED"
+    if (core.get("projection_pilots_retired") is True or core.get("protocol")==2) and not core.get("projection_benchmark_available") and "production_projection_revision" not in core and "projection_benchmark" not in core:state="RETIRED"
     active=state in {"STARTING","RUNNING"}
     projection=core.get("production_projection")
     projection_state=projection.get("state","UNKNOWN") if isinstance(projection,dict) else "UNAVAILABLE"
     projection_inactive=projection_state in STREAM_TERMINAL or (projection_state=="UNAVAILABLE" and "production_projection_revision" not in core)
     active=active or projection_state in STREAM_ACTIVE
-    checks={"production_projection_inactive":projection_inactive,"protocol":core.get("protocol")==1,
+    checks={"production_projection_inactive":projection_inactive,"protocol":u.supported_protocol(core),
         "ping":ping.get("pong") is True,
         "general_ui":core.get("general_ui") is True,
         "window_screenshot":core.get("window_screenshot") is True,
         "window_geometry":core.get("window_geometry") is True,
         "verified_edit":core.get("verified_edit") is True,
         "lab_inactive":state in {"IDLE","DONE","FAILED","ERROR","CANCELLED","STOPPED","RETIRED"}}
+    if "accessibility" in core:
+        checks["accessibility_bound"]=core["accessibility"].get("bound") is True
     return {"backend":"production_runtime","scope":"current_capability_readiness",
         "verified":all(checks.values()),"checks":checks,"live_projection":active,
         "lab_state":state,"production_projection_state":projection_state,"production_streaming_verified":False,

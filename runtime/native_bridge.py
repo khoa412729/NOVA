@@ -10,6 +10,11 @@ def sha256(path):
         for block in iter(lambda:f.read(65536),b""):h.update(block)
     return h.hexdigest()
 def push(source,name=None,transfer_id=None):
+    from universal_runtime import Session
+    with Session() as session:
+        return _push(session.call,source,name,transfer_id)
+def _push(call,source,name=None,transfer_id=None):
+    def cap(op,**args):return call("capability",{"op":op,**args})
     source=pathlib.Path(source)
     if not source.is_file():raise ValueError("Expected regular file")
     name=name or source.name
@@ -33,6 +38,11 @@ def push(source,name=None,transfer_id=None):
     if i!={"name":name,"size":size,"sha256":digest}:raise RuntimeError("Remote readback mismatch")
     return {"status":"PASS","transfer_id":transfer_id,"file":i}
 def pull(name,destination):
+    from universal_runtime import Session
+    with Session() as session:
+        return _pull(session.call,name,destination)
+def _pull(call,name,destination):
+    def cap(op,**args):return call("capability",{"op":op,**args})
     target=pathlib.Path(destination)
     if target.exists():raise FileExistsError(target)
     i=cap("file_info",name=name)

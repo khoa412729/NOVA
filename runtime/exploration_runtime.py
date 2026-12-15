@@ -128,7 +128,7 @@ def suite():
         if (BASE/"visual-focus-pending.json").exists():raise RuntimeError("Pending input")
         if CHECKPOINT.exists() and json.loads(CHECKPOINT.read_text())["state"]!="DONE":raise RuntimeError("Unresolved exploration checkpoint")
         with rt.Session() as s:
-            if s.call("core").get("version")!="2.2.0-local" or not s.call("ping").get("pong"):raise RuntimeError("Core mismatch")
+            if not u.compatible(s.call("core")) or not s.call("ping").get("pong"):raise RuntimeError("Core mismatch")
             rows=learn(s.call)
             for row in rows:print(json.dumps(row),flush=True)
             a=open_menu(s.call)

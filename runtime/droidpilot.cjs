@@ -10,7 +10,8 @@ function capabilityTimeout(action,params) {
    return Math.max(requestTimeoutMs,600000);
  return requestTimeoutMs;
 }
-const commands={"capability":["capability"],"job-run":["job_run"],"job-status":["job_status"],"job-cancel":["job_cancel"],"apps":["ui_apps"],"ui-open":["ui_open"],"install-apk":["ui_install_apk"],"ui-current":["ui_current"],"observe":["ui_observe"],"act":["ui_act"],"window-shot":["ui_screenshot"],"focus-self":["messenger_self_focus"],"probe-self":["messenger_self_probe"],"core":["core_info"],"open-fixture":["open_fixture"],"read-self":["messenger_read_self"],"tree":["get_ui_tree"],"find":["find_element"],"click":["click_element"],"focus":["get_focused"],"set-text":["set_text"],"type-text":["type_text"],"tap":["tap"],"long-press":["long_press"],"swipe":["swipe"],"scroll":["scroll"],"pinch":["pinch"],"key":["press_key"],"wait":["wait_for_element"],"screenshot":["screenshot"],"draft-test":["messenger_self_draft_test"],"prepare-self":["messenger_self_prepare"],"ping":["ping"],"device":["get_device_info"],"foreground":["foreground_package"],"open-messenger":["open_app",{package:"com.facebook.orca"}],"open-settings":["open_app",{package:"com.android.settings"}]};
+const commands=require("./commands.json");
+const {legacy}=require("./legacy.cjs");
 // Replay only a matching, explicit pre-admission rejection. Never extend the deadline.
 function delivery(ws,request,active) {
  const payload=JSON.stringify(request);
@@ -34,52 +35,89 @@ function delivery(ws,request,active) {
 function failure(r) {
  return Object.assign(Error(r.error||"Command failed"),{status:r.status,data:r.data,id:r.id});
 }
-function call(action,token,port=8765,customParams=undefined) {
- if(!Object.hasOwn(commands,action)||!/^[0-9a-f]{64}$/.test(token)) return Promise.reject(new Error("Invalid action/token"));
- const [command,defaults]=commands[action],id=crypto.randomUUID();
- const params=defaults??customParams;
- if(action==="job-run" && (!Number.isSafeInteger(params?.budget_ms??60000)||(params?.budget_ms??60000)<1||(params?.budget_ms??60000)>2147470000))return Promise.reject(new Error("Invalid request duration"));
- return new Promise((resolve,reject)=>{
-  const ws=new WS("ws://127.0.0.1:"+port,{headers:{Authorization:"Bearer "+token},handshakeTimeout:5000,maxPayload:2097152});
-  let done=false;
-  const finish=(error,data)=>{if(done)return;done=true;deliveryState.cancel();clearTimeout(timer);ws.terminate();if(error)reject(error);else resolve(data)};
-  const timeout=capabilityTimeout(action,params);
-  const expiresAtMs=Date.now()+timeout;
-  const timer=setTimeout(()=>finish(new Error("Timeout "+id+"; an in-flight operation may still finish")),timeout);
-  const deliveryState=delivery(ws,{id,command,params,expiresAtMs},()=>!done);
-  ws.on("open",deliveryState.send);
-  ws.on("message",raw=>{try{const res=JSON.parse(raw);if(deliveryState.retry(res))return;if(res.id!==id)throw Error("Unverified response");if(res.success!==true)throw failure(res);finish(null,{ok:true,action,status:res.status,data:res.data})}catch(e){finish(e)}});
-  ws.on("error",()=>finish(Error("Local connection failed")));
-  ws.on("close",()=>finish(Error("Connection closed")));
- });
-}
-// One authenticated socket per finite sequence; no retry of side effects.
-async function sequence(steps,token,port=8765) {
- if(!Array.isArray(steps)||steps.length<1||steps.length>30||!steps.every(s=>Object.hasOwn(commands,s.action))||!/^[0-9a-f]{64}$/.test(token)) throw Error("Invalid sequence");
+// One socket per session. The CLI and sequence APIs share the same framing,
+// deadline, request correlation and explicit pre-admission retry semantics.
+async function connect(token,port=8765) {
+ if(!/^[0-9a-f]{64}$/.test(token))throw Error("Invalid token");
  const ws=new WS("ws://127.0.0.1:"+port,{headers:{Authorization:"Bearer "+token},handshakeTimeout:5000,maxPayload:2097152});
- let pending=null,closed=false;
- const fail=err=>{closed=true;if(pending){const p=pending;pending=null;p.delivery.cancel();clearTimeout(p.timer);p.reject(err)}};
- ws.on("error",()=>fail(Error("Connection failed")));ws.on("close",()=>fail(Error("Connection closed")));
- try {
-  await new Promise((resolve,reject)=>{ws.once("open",resolve);ws.once("error",reject);ws.once("close",()=>reject(Error("Connection closed")))});
-  ws.on("message",raw=>{if(!pending)return;const p=pending;try{const r=JSON.parse(raw);if(p.delivery.retry(r))return;if(r.id!==p.id)throw Error("Response ID mismatch");pending=null;p.delivery.cancel();clearTimeout(p.timer);r.success===true?p.resolve(r):p.reject(failure(r))}catch(e){pending=null;p.delivery.cancel();clearTimeout(p.timer);p.reject(e)}});
+ let pending=null;
+ function settle(error,value) {
+  const p=pending;
+  if(!p)return;
+  pending=null;
+  p.delivery.cancel();
+  clearTimeout(p.timer);
+  if(error)p.reject(error);else p.resolve(value);
+ }
+ const lost=()=>settle(Error("Connection lost; outcome uncertain"));
+ ws.on("error",lost);ws.on("close",lost);
+ await new Promise((resolve,reject)=>{
+  ws.once("open",resolve);
+  ws.once("error",reject);
+  ws.once("close",()=>reject(Error("Closed")));
+ });
+ ws.on("message",raw=>{
+  if(!pending)return;
+  try{
+   const r=JSON.parse(raw);
+   if(pending.delivery.retry(r))return;
+   if(r.id!==pending.id)throw Error("Response ID mismatch");
+   if(r.success!==true)settle(failure(r));else settle(null,r);
+  }catch(e){settle(e);ws.terminate()}
+ });
+ async function execute(action,params) {
+  if(!Object.hasOwn(commands,action))throw Error("Unsupported command");
+  const [command,defaults,mode]=commands[action];
+  const timeout=capabilityTimeout(action,params);
+  if(action==="job-run" && (!Number.isSafeInteger(params?.budget_ms??60000)||timeout<8001||timeout>2147478000))
+    throw Error("Invalid request duration");
+  const end=Date.now()+timeout;
+  function send(command,args){
+   if(ws.readyState!==WS.OPEN)throw Error("Session closed");
+   if(pending)throw Error("Session request already in progress");
+   const remaining=end-Date.now();
+   if(remaining<=0)throw Error("Request deadline elapsed before dispatch");
+   const id=crypto.randomUUID();
+   return new Promise((resolve,reject)=>{
+    const state=delivery(ws,{id,command,params:args??{},expiresAtMs:end},()=>pending?.id===id);
+    const timer=setTimeout(()=>{settle(Error("Timeout "+id+"; outcome uncertain"));ws.terminate()},remaining);
+    pending={id,resolve,reject,timer,delivery:state};
+    try{state.send()}catch(e){settle(e)}
+   });
+  }
+  const r=mode==="legacy"?await legacy(action,params??{},send,end):await send(command,defaults?{...params,...defaults}:params);
+  return {ok:true,action,status:r.status,data:r.data};
+ }
+ return {execute,close:()=>ws.terminate()};
+}
+async function call(action,token,port=8765,params) {
+ const connection=await connect(token,port);
+ try{return await connection.execute(action,params)}finally{connection.close()}
+}
+async function sequence(steps,token,port=8765) {
+ if(!Array.isArray(steps)||!steps.length||!steps.every(s=>Object.hasOwn(commands,s.action)))throw Error("Invalid sequence");
+ const connection=await connect(token,port);
+ try{
   const out=[];
   for(const step of steps) {
-   if(closed)throw Error("Connection closed");
-   const [command,defaults]=commands[step.action],id=crypto.randomUUID(),t=performance.now();
-   try {
-    const timeout=capabilityTimeout(step.action,defaults??step.params);
-    const response=await new Promise((resolve,reject)=>{
-     const state=delivery(ws,{id,command,params:defaults??step.params,expiresAtMs:Date.now()+timeout},()=>pending?.id===id);
-     const timer=setTimeout(()=>{state.cancel();pending=null;reject(Error("Timeout "+id+"; check outcome before retry"))},timeout);
-     pending={id,resolve,reject,timer,delivery:state};
-     state.send();
-    });
-    out.push({action:step.action,ok:true,ms:Math.round(performance.now()-t),status:response.status,data:response.data});
+   const t=performance.now();
+   try{
+    const result=await connection.execute(step.action,step.params);
+    out.push({...result,ms:Math.round(performance.now()-t)});
    }catch(e){out.push({action:step.action,ok:false,reason:e.message,status:e.status,data:e.data});break}
   }
   return out;
- }finally{ws.terminate()}
+ }finally{connection.close()}
 }
-module.exports={call,sequence};
-if(require.main===module){try{const token=fs.readFileSync(path.join(__dirname,"droidpilot.token"),"utf8").trim();(process.argv[2]==="--ping-batch"?sequence(Array.from({length:20},()=>({action:"ping"})),token):call(process.argv[2],token,8765,process.argv[3]?JSON.parse(process.argv[3]):undefined)).then(r=>console.log(JSON.stringify(r))).catch(e=>{console.error(e.status?JSON.stringify({ok:false,status:e.status,error:e.message,data:e.data}):e.message);process.exitCode=1})}catch(e){console.error("Missing local token");process.exitCode=1}}
+function identity(){return fs.readFileSync(path.join(__dirname,"droidpilot.token"),"utf8").trim()}
+module.exports={call,sequence,connect,identity};
+if(require.main===module){
+ (async()=>{
+  const token=identity(),action=process.argv[2];
+  return action==="--ping-batch"?sequence(Array.from({length:20},()=>({action:"ping"})),token):
+    call(action,token,8765,process.argv[3]?JSON.parse(process.argv[3]):undefined);
+ })().then(r=>console.log(JSON.stringify(r))).catch(e=>{
+  console.error(e.status?JSON.stringify({ok:false,status:e.status,error:e.message,data:e.data}):e.message);
+  process.exitCode=1;
+ });
+}

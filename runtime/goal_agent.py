@@ -82,6 +82,7 @@ def advance(c,task,d,path,*,limit=None,budget=None,dispatch=None,gate=None,child
         d["state"]=state;d["reason"]=reason;ar.atomic(path,d);return d
     def child(plan):
         p,cp=child_factory(plan)
+        p.update(source="goal",parent=d["id"]);ar.atomic(cp,p)
         d["active"]["children"].append(p["id"]);ar.atomic(path,d)
         remaining=budget-(time.monotonic()-start)
         if remaining<=0:return None,{}

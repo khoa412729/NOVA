@@ -2,13 +2,26 @@
 """Local pixel comparison of explicitly requested frames. No OCR or automatic clicks."""
 import ctypes as C, os, time, json, sys, pathlib, fcntl
 import vision_agent as v
-lib=C.CDLL(os.environ["PREFIX"]+"/lib/libturbojpeg.so")
+from functools import lru_cache
 I=C.c_int; P=C.c_void_p; U=C.c_ulong
-lib.tjInitDecompress.restype=P
-lib.tjDecompressHeader3.argtypes=[P,P,U]+[C.POINTER(I)]*4
-lib.tjDecompressHeader3.restype=I
-lib.tjDecompress2.argtypes=[P,P,U,P,I,I,I,I,I];lib.tjDecompress2.restype=I
-lib.tjDestroy.argtypes=[P];lib.tjDestroy.restype=I
+
+@lru_cache(maxsize=1)
+def decoder():
+    # Discovery, file transport and ACC do not require JPEG support.
+    import ctypes.util
+    try:
+        prefix=os.getenv("PREFIX")
+        path=str(pathlib.Path(prefix)/"lib/libturbojpeg.so") if prefix else ctypes.util.find_library("turbojpeg")
+        lib=C.CDLL(path or "libturbojpeg.so")
+    except OSError as error:
+        raise RuntimeError("Install libjpeg-turbo for JPEG decoding") from error
+    lib.tjInitDecompress.restype=P
+    lib.tjDecompressHeader3.argtypes=[P,P,U]+[C.POINTER(I)]*4
+    lib.tjDecompressHeader3.restype=I
+    lib.tjDecompress2.argtypes=[P,P,U,P,I,I,I,I,I];lib.tjDecompress2.restype=I
+    lib.tjDestroy.argtypes=[P];lib.tjDestroy.restype=I
+    return lib
+
 def image_dimensions(data):
     """Header-only geometry for explicit local files, not UI coordinate mapping."""
     if data.startswith(b"\x89PNG\r\n\x1a\n"):
@@ -17,7 +30,7 @@ def image_dimensions(data):
             raise ValueError("Invalid PNG header")
         width,height=struct.unpack(">II",data[16:24])
     elif data.startswith(b"\xff\xd8"):
-        src=C.create_string_buffer(data);h=lib.tjInitDecompress()
+        lib=decoder();src=C.create_string_buffer(data);h=lib.tjInitDecompress()
         if not h:raise RuntimeError("Decoder unavailable")
         try:
             w,y,sub,col=I(),I(),I(),I()
@@ -30,7 +43,7 @@ def image_dimensions(data):
 
 def decode(data,scale=4):
     if not data.startswith(b"\xff\xd8") or len(data)>1400000:raise ValueError("Invalid JPEG")
-    src=C.create_string_buffer(data);h=lib.tjInitDecompress()
+    lib=decoder();src=C.create_string_buffer(data);h=lib.tjInitDecompress()
     if not h:raise RuntimeError("Decoder unavailable")
     try:
         w,y,sub,col=I(),I(),I(),I()

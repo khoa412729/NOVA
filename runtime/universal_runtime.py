@@ -25,7 +25,8 @@ class Session:
         for attempt in range(2):
             self._start()
             try:
-                if self.call("ping").get("pong") is not True:raise RuntimeError("Session ping not verified")
+                self.handshake=self.call("ping")
+                if self.handshake.get("pong") is not True:raise RuntimeError("Session ping not verified")
                 return self
             except Exception as err:
                 self._close()
@@ -35,8 +36,10 @@ class Session:
     def __exit__(self,*args):
         self._close()
     def call(self,action,params=None):
+        return self.response(action,params)["data"]
+    def response(self,action,params=None):
         if self.p.poll() is not None:raise RuntimeError("Session ended")
-        if action=="window-shot":
+        if action in {"window-shot","screenshot"}:
             # Android AccessibilityService requires >333 ms between requests
             # to the same window. Use a short transport margin, not a retry loop.
             last=self._last_window_shot_started
@@ -45,13 +48,13 @@ class Session:
                 if delay>0:time.sleep(delay)
             self._last_window_shot_started=time.monotonic()
         self.p.stdin.write(json.dumps({"action":action,"params":params},ensure_ascii=False)+"\n");self.p.stdin.flush()
-        if not select.select([self.p.stdout],[],[],u.transport_timeout()+3)[0]:
+        if not select.select([self.p.stdout],[],[],u.request_timeout(action,params)+3)[0]:
             self.p.terminate();raise RuntimeError("Transport timeout; outcome uncertain")
         raw=self.p.stdout.readline()
         if not raw:raise RuntimeError("Connection closed; outcome uncertain")
         d=json.loads(raw)
         if not d.get("ok"):raise RuntimeError(d.get("error","Rejected"))
-        return d["data"]
+        return d
 def geometry_valid(f):
     g=f.get("geometry",{});b=g.get("window_bounds",[]);size=g.get("display_size",[])
     return bool(g.get("window_bounds_verified") and g.get("display_id")==0 and len(b)==4 and len(size)==2 and 0<=b[0]<b[2]<=size[0] and 0<=b[1]<b[3]<=size[1] and f.get("nodes") and not f.get("truncated") and not f.get("sensitive_fields_omitted"))
@@ -155,7 +158,7 @@ def suite(c):
         except Exception as e:out={"test":name,"status":"FAIL","reason":str(e)[:160],"ms":round((time.monotonic()-t)*1000)}
         results.append(out);print(json.dumps(out,ensure_ascii=False),flush=True)
         return out["status"]=="PASS"
-    run("core",lambda:c("core").get("version")=="2.0.0-local")
+    run("core",lambda:u.compatible(c("core")))
     def ping():
         times=[]
         for _ in range(20):
