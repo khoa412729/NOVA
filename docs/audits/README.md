@@ -7,7 +7,6 @@ This archive is independent of versioned Sandbox directories.
 |---|---|---|
 | [Audit I](2026-12-15-Audit-I-System-Discovery.md) | System discovery, baseline, architecture, product identity | Partial full-system audit |
 | [Audit II](2026-12-15-Audit-II-Runtime-Constraints.md) | Runtime compatibility, dependency graph, constraints, backend drift | Partial full-system audit |
-
 | [Audit III](2026-12-15-Audit-III-Backend-Integration.md) | Backend availability, ACC integration, OCR, discovery | Partial full-system audit |
 
 ## User-requested documentation practice
