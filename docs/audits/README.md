@@ -9,6 +9,7 @@ This archive is independent of versioned Sandbox directories.
 | [Audit II](2026-12-15-Audit-II-Runtime-Constraints.md) | Runtime compatibility, dependency graph, constraints, backend drift | Partial full-system audit |
 | [Audit III](2026-12-15-Audit-III-Backend-Integration.md) | Backend availability, ACC integration, OCR, discovery | Partial full-system audit |
 | [Audit IV](2026-12-15-Audit-IV-Execution-Intelligence.md) | Execution architecture, local intelligence, transport and outcome semantics | Partial full-system audit |
+| [Audit V](2026-12-15-Audit-V-Source-Build-Provenance.md) | Source identity, build architecture and provenance | Partial full-system audit |
 
 ## User-requested documentation practice
 
@@ -16,4 +17,4 @@ After each audit, save a separate Markdown record in this directory and update t
 
 ChatGPT analyzes and verifies; Codex executes technical changes; the user decides product goals and scope.
 
-The first two records are reconstructed from the actual Audit I/II conversation and tool results on 2026-12-15. They are not newly executed audits. Audits III and IV contain new live evidence. No implementation work was performed to create this archive.
+The first two records are reconstructed from the actual Audit I/II conversation and tool results on 2026-12-15. They are not newly executed audits. Audits III–V contain new live evidence. No implementation work was performed to create this archive.
