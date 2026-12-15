@@ -1,0 +1,85 @@
+# Rebirth engineering record
+
+POCO acceptance on 16 December 2026, local device time. The [consolidation brief](audits/2026-12-16-Audit-VIII-Consolidation-Rebirth.md) defines the original findings. This document records the implementation and its verification.
+
+## What runs where
+
+| Component | Source and responsibility |
+| --- | --- |
+| Android | [app](../app) contains the console, server, Android accessibility integration, embedded ADB and Binder shell, native jobs, package lifecycle tools, file bridge and bundled Latin OCR. The package remains `com.mobilemcp.pro`. |
+| Transport | [commands.json](../runtime/commands.json) supplies all 37 public client names to Python and Node. [droidpilot.cjs](../runtime/droidpilot.cjs) owns authenticated requests, correlation, deadlines and the persistent session. [legacy.cjs](../runtime/legacy.cjs) adapts historical UI calls using current observations and actions. The [client path](../client/) points to the same implementation. |
+| Execution | [unified_runtime.py](../runtime/unified_runtime.py) executes typed plans, serves virtual sessions and exposes discovery. [agent_gateway.py](../runtime/agent_gateway.py) retains schemas and dispatch. [adaptive_task.py](../runtime/adaptive_task.py) journals conditional progress. Goal plans, recipes and the native job engine retain distinct scheduling or execution responsibilities. |
+| Perception and input | Android ML Kit, Termux Tesseract, pixel and template matching, semantic actions, gesture input, physical and virtual backends remain selectable. The model runs externally in Termux. |
+| Local deployment | The configured POCO runtime remains at `~/AI-Workspace/Runtime/POCO-Agent`. The original working tree at `~/AI-Workspace/Sandbox/DroidPilot-Nova-5.1.1-separation` is preserved. Use this Git branch for new native builds. |
+
+## Build on POCO
+
+The source import at `0fd6b38` combines the native history through `64bf0018cd9e936a01b1fa6dc6d4041f15526ae1`, the working 5.1.45 release edits and a filtered snapshot of the external runtime. See [LINEAGE.txt](../LINEAGE.txt). Native changes for 5.1.46 are in `648a92b`. The clean device build used `a0b4392`. Later changes in this branch affect the companion runtime, tests and documentation.
+
+Set up the SDK as described in [README](../README.md). These commands use the existing Termux environment. On a new machine omit `--offline` until Gradle dependencies are cached. The ADB preparation script fetches missing inputs from JitPack and Maven Central and checks their hashes.
+
+```sh
+export GRADLE_USER_HOME="$HOME/AI-Workspace/Environments/gradle-home"
+bash tools/prepare-adb.sh
+bash gradlew --offline -Pandroid.aapt2FromMavenOverride="$PREFIX/bin/aapt2" \
+  :app:testDebugUnitTest :app:assembleRelease
+```
+
+The release APK is at `app/build/outputs/apk/release/app-release-unsigned.apk`. Sign with the existing local Android signing identity for an in-place update. Check the certificate before using `bash deploy-background.sh /absolute/path/to/signed.apk` on the configured POCO. The script uses paired ADB and waits for the package receiver, authenticated device query and version match. `bash deploy-background.sh --check` only checks the existing installation. No launcher activity is needed for startup.
+
+| Artifact | SHA-256 |
+| --- | --- |
+| Original signed 5.1.45, code 105 | `a1ff5d81a79de1d502b6a528a173d87f57b5e6005fc0aed02a174a6c2cab99f0` |
+| Clean unsigned 5.1.46, code 106 | `ceb6847706ea845d9c20662bf29b458ad5d25908488ac40fd5c4b9fe5122cb43` |
+| Signed 5.1.46 installed on POCO | `5583fe4256683ca34ce4baed3e7c7b7eacdab6763b1e42974da261fc13dcb62a` |
+
+A fresh Git clone plus the local SDK, Gradle cache and six verified ADB dependencies completed all 72 Gradle tasks in 1 min 50 s. All 35 Android unit tests passed, release lint completed and R8 produced the APK. The Termux resource tool emitted package-ID diagnostics during processing. The build succeeded and the installed app rendered on both virtual backends. An intermediate build differed in two license assets, DEX and its baseline profile. The final installed artifact came directly from the clean clone, includes both notices and matches the installed base APK. This demonstrates a functional rebuild. Bit-for-bit reproducibility across builds remains unestablished.
+
+The private recovery directory on POCO holds the pre-update APK, a bundle of 11 native commits, the original release diff, the unsigned baseline and a signed 5.1.45 fallback rebuilt at code 106 to permit replacement without downgrading the version code. Both signed builds passed signer continuity checks. The fallback has not been installed. Recovery also holds a manifest and copies of replaced runtime files. Preserve the current private state when restoring code. Do not overwrite token, signing identity, file store, journals, profiles or checkpoint key with checkout contents.
+
+### Native helpers
+
+- The repository includes the tested ARM64 PTY helper and [C source](../native/terminal/pty-host.c). Run `bash native/terminal/build.sh` with Termux clang to rebuild for the current device. With `ANDROID_NDK_HOME` set on a host, the script targets four ABIs. Use `-PuniversalApk=true` for the wider library set. Check `terminal.pty_abis` and `pty_host_present` on the target. Only ARM64 was executed here.
+- [build-helpers.sh](../tools/build-helpers.sh) uses Termux clang, X11 headers and libraries, Java and Android D8 to build the local video helper, X11 frame reader and template matcher. All three were rebuilt in isolation. The embedded display test also passed with the rebuilt helpers.
+- The existing focus-aware scrcpy server was reused for device acceptance. [focus-server.sh](../tools/focus-server.sh) pins upstream revision `3d624f8bab1295f3e8afc104296024128f62189a` and applies the [focus patch](../runtime/scrcpy-focus.patch). This separate upstream SDK build has not been verified here.
+- Termux OCR uses Tesseract with `eng.traineddata` and `vie.traineddata` under `runtime/native-tessdata/`. Local inference uses `llama-completion` and a private `~/AI-Workspace/Models/LocalAI/model-source.json` with the model filename in `file` and its digest in `sha256`. The wrapper checks model integrity before generation.
+
+## Acceptance on the device
+
+The installed Android build, the live companion at `29e1f33` and the local loopback service were used. All 63 implementation, test and supporting files other than the ACC metadata file matched the branch byte for byte. The device keeps its existing endpoint and authentication descriptions and two additional vision metadata fields. The runtime sync held the existing workflow lock and replaced only the selected source files and metadata, with the original versions kept privately.
+
+| Audit VIII | Result and verification |
+| --- | --- |
+| N01, N02 | The local ACC health request authenticated on protocol 2, observed 5.1.46 and completed in 357 ms. Repeating the same request ID returned the stored receipt in a temporary SQLite database. The routing test covered all 37 names. Live calls included find, click, focus, set, append, screenshot and a native job. Self-conversation routing used synthetic inputs only. |
+| N03 | With raw completion, the arithmetic prompt returned EOS and the wrapper reported `NO_OUTPUT`. With automatic GGUF template selection the same model returned “2 + 3 is equal to 5.” and answered the France question with “The capital of France is Paris.” Both contained the right answer, both missed the requested short format. The third prompt returned “The sky is usually a beautiful sight.” The receipts kept `outcome_verified=false`. Tests also cover prompt echo and truncated UTF-8. |
+| N04, N15 | One persistent connection covered eight read operations in 80 ms after handshake. Eight fresh CLI processes took 2,919 ms. A 131,083-byte push and pull took 1,046 ms with reusable sessions and 5,418 ms with separate processes. Transfer timing includes session setup. The files matched by SHA-256 and byte comparison and were removed. These are single paired observations on this device. |
+| N05, N06, N13 | The installed base APK matched the signed clean build. No DroidPilot focus entry was observed during replacement. A real interactive PTY reported a TTY and `24 80` through the embedded shell. |
+| N07, N08, N09 | Discovery reported 70 native operations, 34 typed operations, 37 aliases and separate transport, semantic, visual and edit readiness. All four were available in the final run. Job history reads the application job engine directly. Locked, unbound and capture-unavailable combinations were exercised in isolated tests. The service was left enabled on the device. |
+| N10, N12 | A generated file was located, read and checked by digest across two processes. A second test deliberately exited the worker after the first durable commit. Only the pending read and verify steps ran on recovery. Another test forced a pause before the first adaptive step and resumed the real predicate in a fresh process. It finished with `OBSERVATION_ONLY` and `goal_verified=false`. An interrupted child with uncertain side effects and a tampered dependency were tested offline. |
+| N11 | Both paired ADB and embedded Binder navigated the four screens on secondary displays. A two-step job observed the initial state, pressed the lab button and observed the expected change. Its ID and final state were read back from both detail and list routes. The editor returned `Kiểm thử tiếng Việt 123` exactly and was cleared. ML Kit and Tesseract in three language modes recognized the lab header. Mixed-language OCR added a stray bracket beside the cursor. |
+| N11, N12 | A separate console run filtered for the real job ID and checked the visible detail dialog for its observed postcondition. It filtered for the uploaded lab screenshot, verified the displayed checksum against the source image and read the expected text from the OCR dialog. The temporary image was deleted. The physical foreground was unchanged and only display 0 remained. |
+| N14 | Upstream attribution, bundled notices, pinned build inputs and helper sources are in the tree. The unused local Shizuku Maven cache was excluded. Embedded Binder remains in use. A complete transitive licensing and redistribution review remains open. |
+
+The independent transfer regression also checked a missing job, duplicate chunk, resumed transfer, duplicate finish, cleanup and rejection of a stale receipt. A read-only automatic session reused the physical connection for four status calls without changing the foreground. A separate fallback check used an unavailable test ADB serial while keeping the real device paired. The automatic selector chose the embedded backend. An actual loss of pairing was not induced.
+
+## Repeat the checks
+
+Run the offline tests in [README](../README.md) from the repository root. The clean POCO checkout passed 9 Python and 8 Node tests in addition to the Android suite. These include synthetic states, local WebSocket fixtures, encrypted checkpoint tests and a static comparison with the Kotlin router. They do not establish live app behavior on their own.
+
+On the configured device, use a private temporary folder for the lab images. The commands below create a temporary file in Downloads, temporary private bridge files and real job receipts. Keep Python assertions enabled. The UI tests create and close their own secondary display. The current physical app must be different from the NOVA console for the background checks.
+
+```sh
+cd "$HOME/AI-Workspace/Runtime/POCO-Agent"
+python tests/device_receipts.py
+serial=$(adb get-serialno)
+screens=$(mktemp -d)
+NOVA_SCREEN_DIR="$screens" python -u tests/device_ui.py "$serial" | tee "$screens/ui.log"
+python tests/device_console.py "$serial" "$screens/lab.jpg" "$(awk '/job verified/{print $3}' "$screens/ui.log")"
+python tests/device_ui.py "$serial" --embedded
+```
+
+The test output includes local run identifiers. Keep those logs out of Git. For the transfer regression, run `node client/receipt-test.cjs` from the repository root on POCO with its existing deployment configured.
+
+## Remaining boundaries
+
+The tests cover representative workflows. There was no real message send, cloud ACC registration, unrelated application installation, change of permissions, live service unbinding or locked-device restart. Existing historical journals have mixed provenance. New checkpoints carry source and parent links where applicable. A dispatched action still needs independent observation before a user goal can be claimed. The complete set of engines has not been shown equivalent, so the specialized routes remain available.

@@ -1,34 +1,59 @@
 # NOVA
 
-**Working identity:** An agent-native Android capability and execution platform.
+NOVA brings Android device interaction, application management, perception and job execution into one project. The Android app provides the on-device tools and authenticated local service. A companion runtime in Termux adds typed plans, file exchange, offline inference and virtual displays.
 
-Nova is the successor to DroidPilot: a system for human and AI use of Android device interaction, perception, application lifecycle, computing, data exchange, virtual/background execution and orchestration. This description is provisional, not a finalized product scope or promise of full production readiness.
+**Rebirth on POCO** runs `5.1.46-nova` (version code 106, protocol 2). The signed ARM64 APK was built from a fresh clone of this branch, installed through the background update receiver and checked against the installed APK by SHA-256. The [engineering record](docs/rebirth.md) describes the actual tests, limitations, private recovery files and the source history.
 
-## Start here
+## Use the Android app
 
-- [Rebirth — consolidated findings and engineering handoff](docs/audits/2026-12-16-Audit-VIII-Consolidation-Rebirth.md)
-- [All eight evidence reports](docs/audits/README.md)
+Open **Workspace** in DroidPilot Nova. The existing package and update identity are preserved.
 
-The discovery and consolidation briefing is complete. Implementation and end-to-end acceptance remain open. At the last live verification, production was 5.1.45-nova (versionCode 105, protocol 2), with native HEAD 64bf001 and uncommitted release changes. The native source and external Python runtime are still on POCO; this repository currently contains audit documentation, not a complete implementation.
+| Task | Where to go |
+| --- | --- |
+| Find a project, track its releases, inspect updates or check an installation | **Apps & updates** |
+| Review a job's steps and observed results or cancel running work | **Job history & receipts** |
+| Verify a file, read image text or exchange files with an Android folder | **Files & text recognition** |
+| Inspect device connectivity, media, notifications, shell availability and the native catalog | **Device & tools** |
 
-## Codex task — Nova Rebirth
+The home screen shows service status and distinguishes an enabled accessibility service from an active connection and an available window. A running transport can answer health and job queries when interactive work is unavailable.
 
-Execute the Rebirth work against the actual current Nova source, preserving working capabilities and delivering a coherent, usable system for human and AI interaction. Read Audit VIII and follow its evidence links as needed; do not repeat the entire discovery audit.
+## Use the runtime
 
-Use the existing source on POCO:
-- Native source: ~/AI-Workspace/Sandbox/DroidPilot-Nova-5.1.1-separation
-- External runtime: ~/AI-Workspace/Runtime/POCO-Agent
+On the configured POCO, start in `~/AI-Workspace/Runtime/POCO-Agent`. In a checkout, use [runtime/](runtime/) and `npm ci --ignore-scripts`. Offline discovery works before device setup. For live requests, the local client reads `droidpilot.token` from its runtime directory. Keep the token in private storage. The endpoint is authenticated loopback on port 8765.
 
-Resolve source/release lineage and make the relevant implementation accessible through this project, retaining applicable license attribution and excluding private credentials, signing keys and personal runtime data. Reuse existing build tooling and verify a build from the consolidated source. Keep the working production artifact recoverable.
+```sh
+python unified_runtime.py --capabilities
+python unified_runtime.py --discover
+node droidpilot.cjs core
+python unified_runtime.py --native-cap '{"op":"catalog"}'
+python unified_runtime.py --native-cap '{"op":"job_list","offset":0}'
+python unified_runtime.py --execute '[{"id":"ready","op":"interaction_status","args":{}}]'
+```
 
-Repair verified compatibility defects, especially ACC health, legacy aliases, outdated capability metadata and misleading readiness/outcome states. Reuse the existing persistent transport where appropriate. Investigate checkpoint recovery and overlapping execution paths using evidence, and preserve complementary backends. Do not force a new architecture or remove a working capability because its name or implementation is old.
+- `--capabilities` describes the typed interface. `--discover` adds local dependencies, connection state, the native catalog and current readiness. The typed operations, native operations and [client aliases](runtime/commands.json) overlap.
+- `--resume ID PLAN` and `--adaptive-resume ID GRAPH` take the original JSON. Each completed step leaves a receipt. Pending typed values are encrypted using a local key and discarded after their last dependency. Keep `.nova-checkpoint.key` together with the private runtime when migrating pending work.
+- `--auto-session SERIAL PACKAGE` uses the current foreground if the target is already there. Otherwise it selects a secondary display through paired ADB or the embedded shell. Use `--virtual-session` or `--local-session` for explicit transport selection.
+- `--local-ai '{"prompt":"What is the capital of France?"}'` uses the installed llama.cpp model with automatic chat template selection. Set `"mode":"completion"` for raw completion. Generated text is advisory.
+- The optional Messenger self profile uses `NOVA_SELF_NAME` or a private `messenger.local.json` with a `name` field. The [local ACC adapter](runtime/ACC-mobile-contract.json) has no send action.
 
-Turn existing capabilities into usable human workflows and accurate machine-readable interfaces. Use the existing UX brief as an input rather than a fixed screen specification. Preserve the user's preference for background operation without unnecessary foreground disruption. Leave unresolved product positioning, feature scope, branding and distribution choices to the user; continue independent technical work that does not depend on those decisions.
+## Build and test
 
-Verify representative real tasks end-to-end and report actual results, source changes and outstanding gaps. Distinguish simulated tests, dispatch, component success and final user outcome. Continue feasible independent branches when a local blocker arises. Avoid new hardcodes, wrappers, approval gates or runtime restrictions that are not required by the user or demonstrated technical/security necessity.
+Use JDK 17, Android SDK 34 extension 12, build-tools 34.0.0 and the pinned Gradle 8.5 wrapper. Point `ANDROID_HOME` or an untracked `local.properties` at that SDK. The six embedded ADB dependencies are checked against [adb.sha256](adb.sha256). Existing matching files can be reused offline.
 
-The user decides what Nova should become. Codex owns implementation details. This handoff describes the intended Rebirth work; it does not itself claim that Codex has executed it.
+```sh
+bash tools/prepare-adb.sh
+bash gradlew :app:testDebugUnitTest :app:assembleRelease
+(cd runtime && npm ci --ignore-scripts && npm test)
+python -m unittest discover -s runtime/tests
+node client/retry-test.cjs
+```
 
-## Status
+On Termux use the native `aapt2` override shown in the [build and device guide](docs/rebirth.md#build-on-poco). Release output is unsigned. The device's signing identity, personal profiles, files, journals, private endpoints, model weights and runtime caches stay outside Git.
 
-Audit archive: complete as a discovery brief. Source consolidation, implementation and full functional acceptance: not yet complete. See Audit VIII for the specific verified findings and remaining investigations.
+## Project history
+
+- [Rebirth implementation and device evidence](docs/rebirth.md)
+- [Audit VIII, the original consolidation brief](docs/audits/2026-12-16-Audit-VIII-Consolidation-Rebirth.md) and [evidence archive](docs/audits/README.md)
+- [Native commit history before consolidation](LINEAGE.txt), [upstream MIT license](LICENSE.DroidPilot) and [third-party notices](app/src/main/assets/notices/NOTICE.txt)
+
+Audit reports describe the state at the time of each investigation. Branding, product scope and distribution remain owner decisions.
