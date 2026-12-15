@@ -420,9 +420,12 @@ def hybrid_perceive(c,pkg,mode):
     # Streaming is advisory and user-consented. It must finish before a
     # new app window is opened. No stale metrics may authorize an action.
     ready=production_status(c)
-    if not ready["verified"]:raise RuntimeError("Perception runtime not ready")
+    if not ready["available"]["visual" if mode=="visual" else "semantic"]:raise RuntimeError("Perception runtime not ready")
     a=rt.open_app(pkg,c);f=a.frame
     route=perception_route(f,mode);window=f["window"];geo=f["geometry"]
+    if route=="visual" and not ready["available"]["visual"]:
+        if mode=="auto":route="semantic"
+        else:raise RuntimeError("Window screenshot unavailable")
     metrics=observe_rate(c,pkg,2.0,route=="visual")
     after=valid(a.observe(False),pkg,window)
     if after["geometry"]!=geo or not rt.geometry_valid(after) or metrics["frames"]<2:
@@ -431,12 +434,12 @@ def hybrid_perceive(c,pkg,mode):
         "routing":route,"requested_mode":mode,"semantic_nodes":len(f["nodes"]),
         "controls":sum(bool(n.get("enabled") and (n.get("clickable") or n.get("editable") or n.get("scrollable"))) for n in f["nodes"]),
         "stream_role":"advisory_only","stream_action_authorized":False,"metrics":metrics,"stored_frames":0}
-def production_status(c):
+def production_status(c, *, core=None, ping=None):
     """Current transport/capability readiness, not historical lab performance.
     Lab evidence remains available independently via reactive_status.
     """
-    core=c("core")
-    ping=c("ping")
+    if core is None:core=c("core")
+    if ping is None:ping=c("ping")
     metrics=core.get("projection_benchmark",{})
     state=metrics.get("state","UNKNOWN") if isinstance(metrics,dict) else "UNKNOWN"
     if (core.get("projection_pilots_retired") is True or core.get("protocol")==2) and not core.get("projection_benchmark_available") and "production_projection_revision" not in core and "projection_benchmark" not in core:state="RETIRED"
@@ -452,10 +455,15 @@ def production_status(c):
         "window_geometry":core.get("window_geometry") is True,
         "verified_edit":core.get("verified_edit") is True,
         "lab_inactive":state in {"IDLE","DONE","FAILED","ERROR","CANCELLED","STOPPED","RETIRED"}}
-    if "accessibility" in core:
-        checks["accessibility_bound"]=core["accessibility"].get("bound") is True
+    access=core.get("accessibility",{})
+    for key,name in (("bound","accessibility_bound"),("window_available","window_available")):
+        if key in access:checks[name]=access[key] is True
+    if "locked" in access:checks["unlocked"]=access["locked"] is False
+    semantic=all(value for key,value in checks.items() if key not in {"window_screenshot","verified_edit"})
+    available={"transport":checks["protocol"] and checks["ping"],"semantic":semantic,
+               "visual":semantic and checks["window_screenshot"],"edit":semantic and checks["verified_edit"]}
     return {"backend":"production_runtime","scope":"current_capability_readiness",
-        "verified":all(checks.values()),"checks":checks,"live_projection":active,
+        "verified":all(checks.values()),"available":available,"checks":checks,"live_projection":active,
         "lab_state":state,"production_projection_state":projection_state,"production_streaming_verified":False,
         "vision_backend":"request_scoped_window_screenshot"}
 def projection_status(c):

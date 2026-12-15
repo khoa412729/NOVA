@@ -35,7 +35,7 @@ def classify(f,pkg):
     return peer.state(f,pkg)
 def ready(c):
     if (u.BASE/"visual-focus-pending.json").exists():raise RuntimeError("Pending input recovery")
-    if not rr.production_status(c)["verified"]:raise RuntimeError("Runtime not ready")
+    if not rr.production_status(c)["available"]["semantic"]:raise RuntimeError("Runtime not ready")
     if not c("ui-current").get("package"):raise RuntimeError("Foreground unavailable")
 def observe(c,pkg,*,open_app=True):
     ready(c)

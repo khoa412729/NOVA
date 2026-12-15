@@ -110,7 +110,7 @@ def discover():
             native["connected"]=True
             native["core"]=s.call("core")
             native["catalog"]=s.call("capability",{"op":"catalog"})
-            native["readiness"]=rr.production_status(s.call)
+            native["readiness"]=rr.production_status(s.call,core=native["core"],ping=s.handshake)
             advertised=native["catalog"]
             if "job_list" not in advertised.get("operations",()):info["native_jobs"].pop("list",None)
             if advertised.get("jobs",{}).get("actions"):
@@ -206,8 +206,12 @@ def guard(c,op):
     # No input or app changes during the locally consented stream or Lab.
     status=rr.production_status(c)
     if status["live_projection"]:return False
-    if not status["verified"]:
-        if status["checks"].get("accessibility_bound") is False:raise InteractionUnavailable("ACCESSIBILITY_UNBOUND")
+    capability=("visual" if op in {"locate_visual_template","locate_visual_variant","visual_switch_tab","locate_label_in_control"}
+                else "edit" if op in EDIT else "semantic")
+    if not status.get("available",{}).get(capability,status["verified"]):
+        for key,reason in (("accessibility_bound","ACCESSIBILITY_UNBOUND"),("unlocked","DEVICE_LOCKED"),
+                           ("window_available","NO_ACCESSIBLE_WINDOW")):
+            if status["checks"].get(key) is False:raise InteractionUnavailable(reason)
         raise RuntimeError("Runtime readiness not verified")
     try:pkg=c("ui-current").get("package")
     except RuntimeError as err:

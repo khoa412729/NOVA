@@ -42,6 +42,27 @@ class RebirthTests(unittest.TestCase):
         self.assertEqual(online["native_jobs"]["operations"],["assert"])
         self.assertFalse(online["native"]["readiness"]["verified"])
 
+    def test_readiness_distinguishes_transport_semantics_and_capture(self):
+        access={"bound":True,"locked":False,"window_available":True}
+        core={"accessibility":access,"protocol":2,"general_ui":True,"verified_edit":True,
+              "window_geometry":True,"window_screenshot":False}
+        def call(action):
+            return {"ping":{"pong":True},"core":core,"ui-current":{"package":"test.app"}}[action]
+        ready=ur.rr.production_status(call)
+        self.assertEqual(ready["available"],dict(transport=True,semantic=True,edit=True,visual=False))
+        self.assertTrue(gw.interaction_status(call)["available"])
+        self.assertTrue(ur.guard(call,"inspect_app"))
+        for key,value,reason in [("window_available",False,"NO_ACCESSIBLE_WINDOW"),
+                                 ("locked",True,"DEVICE_LOCKED"),("bound",False,"ACCESSIBILITY_UNBOUND")]:
+            with patch.dict(access,{key:value}):
+                ready=ur.rr.production_status(call)
+                self.assertTrue(ready["available"]["transport"])
+                self.assertFalse(ready["available"]["semantic"])
+                self.assertFalse(ready["verified"])
+                self.assertEqual(gw.interaction_status(call)["reason"],reason)
+                with self.assertRaisesRegex(ur.InteractionUnavailable,reason):
+                    ur.guard(call,"inspect_app")
+
     def test_eos(self):
         for text in ["", "  [end of text]  ","<|im_end|>\n</s>","[EOS]"]:
             self.assertEqual(local_ai.generated_text(text),"")

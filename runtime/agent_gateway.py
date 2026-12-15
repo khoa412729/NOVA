@@ -94,8 +94,13 @@ def file_editor_reference(step,key,source_op,source_field):
 def interaction_status(c):
     import realtime_runtime as real
     ready=real.production_status(c)
-    if not ready["verified"]:
-        return {"verified":True,"available":False,"reason":"CAPTURE_ACTIVE" if ready["live_projection"] else "RUNTIME_NOT_READY"}
+    if not ready["available"]["semantic"]:
+        checks=ready["checks"]
+        reason=("CAPTURE_ACTIVE" if ready["live_projection"] else
+                "ACCESSIBILITY_UNBOUND" if checks.get("accessibility_bound") is False else
+                "DEVICE_LOCKED" if checks.get("unlocked") is False else
+                "NO_ACCESSIBLE_WINDOW" if checks.get("window_available") is False else "RUNTIME_NOT_READY")
+        return {"verified":True,"available":False,"reason":reason}
     try:pkg=c("ui-current").get("package")
     except RuntimeError as err:
         if str(err) not in u.WINDOW_UNAVAILABLE:raise
