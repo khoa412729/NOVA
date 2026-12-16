@@ -45,7 +45,8 @@ test("a closed connection, uncertain effect or mismatched response is never retr
  }
 });
 test("every wire name exists in the native router",()=>{
- const dir=path.resolve(__dirname,"../../app/src/main/kotlin/com/mobilemcp/pro/service");
+ const source=process.env.NOVA_SOURCE_ROOT || path.resolve(__dirname,"../..");
+ const dir=path.resolve(source,"app/src/main/kotlin/com/mobilemcp/pro/service");
  const router=fs.readFileSync(path.join(dir,"UniversalExecutionCore.kt"),"utf8");
  const cases=router.slice(router.indexOf("when(r.command)"),router.indexOf("else -> fail(\"Unknown command"));
  for(const [alias,[command]] of Object.entries(aliases))assert.ok(cases.includes('"'+command+'"'),alias);
@@ -128,4 +129,33 @@ test("a rejected action leaves an open socket usable",async t=>{
  assert.equal(sent.length,2);
  assert.equal(results[0].ok,false);
  assert.equal(results[1].data.pong,true);
+});
+
+test("terminal exit completes a short command even when EOF crosses the exit frame", async t=>{
+ const {spawn}=require("node:child_process");
+ const {once}=require("node:events");
+ const dir=fs.mkdtempSync(path.join(require("node:os").tmpdir(),"nova-terminal-"));
+ t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+ fs.copyFileSync(path.resolve(__dirname,"../droidpilot-terminal.cjs"),path.join(dir,"terminal.cjs"));
+ fs.writeFileSync(path.join(dir,"droidpilot.token"),token,{mode:0o600});
+ const wss=new WS.Server({host:"127.0.0.1",port:0});
+ await once(wss,"listening");
+ t.after(()=>wss.close());
+ wss.on("connection",ws=>ws.once("message",data=>{
+  assert.equal(JSON.parse(data).params.op,"open");
+  for(const event of [{event:"ready"},{event:"stdout",data:Buffer.from("reply").toString("base64")},
+                      {event:"exit",code:7},{event:"error",message:"Terminal not open"}])
+   ws.send(JSON.stringify(event));
+ }));
+ const env={...process.env,POCO_PORT:String(wss.address().port),
+            NODE_PATH:path.dirname(path.dirname(require.resolve("ws/package.json")))};
+ const child=spawn(process.execPath,[path.join(dir,"terminal.cjs"),"-c","exit 7"],{env,timeout:8000});
+ const closed=once(child,"close");
+ let out="",err="";
+ child.stdout.on("data",chunk=>out+=chunk);
+ child.stderr.on("data",chunk=>err+=chunk);
+ child.stdin.end();
+ assert.equal((await closed)[0],7);
+ assert.equal(out,"reply");
+ assert.equal(err,"");
 });

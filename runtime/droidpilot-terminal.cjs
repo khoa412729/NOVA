@@ -13,18 +13,20 @@ function restoreTTY() { if(ttyRaw)process.stdin.setRawMode(false); }
 process.on("exit",restoreTTY);
 const argv = args[0] === "-c" ? ["/system/bin/sh","-c",args.slice(1).join(" ")] : args.length ? args : ["/system/bin/sh"];
 const ws = new WS("ws://127.0.0.1:"+(process.env.POCO_PORT || 8765),{headers:{Authorization:"Bearer "+token},handshakeTimeout:5000});
-let done=false,ready=false;
-const send = (op,extra={}) => { if(ws.readyState===WS.OPEN)ws.send(JSON.stringify({command:"terminal",params:{op,...extra}})); };
+let done=false;
+const send = (op,extra={}) => { if(!done && ws.readyState===WS.OPEN)ws.send(JSON.stringify({command:"terminal",params:{op,...extra}})); };
 function finish(code) {
  if(done)return;done=true;restoreTTY();process.stdin.pause();process.exitCode=code;ws.close();
 }
 ws.on("open",()=>send("open",{argv,...(useTTY?size():{})}));
 ws.on("message",raw=>{
+ // The server drains both output streams before exit. A late response to
+ // stdin EOF or resize may still arrive during the WebSocket close handshake.
+ if(done)return;
  try{
   const msg=JSON.parse(raw);
   switch(msg.event){
    case "ready":
-    ready=true;
     if(ttyRaw)process.stdin.setRawMode(true);
     if(useTTY)process.stdout.on("resize",()=>send("resize",size()));
     process.stdin.on("data",data=>send("stdin",{data:Buffer.from(data).toString("base64")}));
