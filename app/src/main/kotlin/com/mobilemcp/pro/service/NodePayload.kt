@@ -1,0 +1,128 @@
+package com.mobilemcp.pro.service
+
+import android.content.Context
+import android.system.Os
+import com.google.gson.JsonObject
+import com.google.gson.JsonParser
+import java.io.File
+import java.security.MessageDigest
+import java.security.DigestInputStream
+import java.util.zip.ZipInputStream
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+
+/** Native executables come only from the installed APK. No runtime download or chmod. */
+internal class NodePayload private constructor(val home: File, val tree: File, val node: File, val tmp: File) {
+    companion object {
+        private val streams = Executors.newCachedThreadPool()
+        private fun node(c: Context) = File(c.applicationInfo.nativeLibraryDir,"libnova_node.so")
+        fun available(c: Context) = node(c).canExecute()
+
+        @Synchronized fun prepare(c: Context): NodePayload {
+            val root = File(c.noBackupFilesDir,"computing").apply { mkdirs() }
+            val home = File(root,"home").apply { mkdirs() }
+            val digest = c.assets.open("nova-runtime.sha256").bufferedReader().use { it.readText().trim() }
+            require(digest.matches(Regex("[a-f0-9]{64}")))
+            val dest = File(root,"runtime-$digest")
+            if (!dest.isDirectory) {
+                val stage = File(root,"unpacking")
+                if (stage.exists()) check(stage.deleteRecursively())
+                check(stage.mkdir())
+                val hash = MessageDigest.getInstance("SHA-256")
+                DigestInputStream(c.assets.open("nova-runtime.zip").buffered(131072),hash).use { input ->
+                    val zip = ZipInputStream(input)
+                    val buffer = ByteArray(65536)
+                    while (true) {
+                        val item = zip.nextEntry ?: break
+                        require(!item.name.startsWith("/") && ".." !in item.name.split('/'))
+                        val target = File(stage,item.name)
+                        if (item.isDirectory) target.mkdirs() else {
+                            target.parentFile!!.mkdirs()
+                            target.outputStream().use { out ->
+                                while (true) {
+                                    val n = zip.read(buffer)
+                                    if (n < 0) break
+                                    out.write(buffer,0,n)
+                                }
+                            }
+                        }
+                    }
+                    // Consume central directory bytes not yet buffered by ZipInputStream.
+                    while (input.read(buffer) >= 0) {}
+                    zip.close()
+                }
+                check(hash.digest().joinToString("") { "%02x".format(it) } == digest)
+                check(stage.renameTo(dest))
+                root.listFiles()?.filter { it.name.startsWith("runtime-") && it != dest }?.forEach { it.deleteRecursively() }
+            }
+            val binary = node(c)
+            // APK install paths may change on replacement. Refresh SONAME links, not ELF files.
+            val bin = File(root,"bin").apply { mkdirs() }
+            fun link(alias: String, target: File) {
+                require(!alias.contains('/') && target.isFile)
+                val file = File(bin,alias)
+                if (runCatching { Os.readlink(file.path) }.getOrNull() != target.path) {
+                    file.delete()
+                    Os.symlink(target.path,file.path)
+                }
+            }
+            link("node",binary)
+            val libs = JsonParser.parseString(File(dest,"libraries.json").readText()).asJsonObject
+            for ((name,value) in libs.entrySet()) link(name, File(binary.parentFile,value.asString))
+            val token = checkNotNull(c.getSharedPreferences("local_pilot",Context.MODE_PRIVATE).getString("token",null))
+            require(token.matches(Regex("[0-9a-f]{64}")))
+            File(dest,"droidpilot.token").writeText(token)
+            return NodePayload(home,dest,binary,c.cacheDir)
+        }
+    }
+
+    fun process(vararg args: String): ProcessBuilder {
+        val bin = File(home.parentFile,"bin").path
+        return ProcessBuilder(listOf(node.path) + args).directory(home).apply {
+            environment().apply {
+                put("HOME",home.path)
+                put("TMPDIR",tmp.path)
+                put("SHELL","/system/bin/sh")
+                put("PATH","$bin:/system/bin:/system/xbin")
+                put("LD_LIBRARY_PATH",bin)
+                put("OPENSSL_CONF","/dev/null")
+                put("NOVA",File(tree,"nova.cjs").path)
+                put("NOVA_TERMINAL",File(tree,"droidpilot-terminal.cjs").path)
+                put("NOVA_ANDROID",File(tree,"droidpilot.cjs").path)
+                put("NODE_OPTIONS","--require="+File(tree,"host.cjs").path)
+            }
+        }
+    }
+
+    fun invoke(params: JsonObject): JsonObject {
+        RequestDeadline.checkTime()
+        val child = process(File(tree,"nova.cjs").path,"--json").start()
+        val output = streams.submit<String> { child.inputStream.bufferedReader().use { it.readText() } }
+        val errors = streams.submit<String> { child.errorStream.bufferedReader().use { reader ->
+            val first = reader.readLine()?.take(160).orEmpty()
+            val buffer = CharArray(4096)
+            while (reader.read(buffer) >= 0) {}
+            first
+        } }
+        try {
+            child.outputStream.bufferedWriter().use { it.write(params.toString()) }
+            val deadline = RequestDeadline.value()
+            if (deadline == null) child.waitFor()
+            else if (!child.waitFor(RequestDeadline.remaining(Long.MAX_VALUE),TimeUnit.MILLISECONDS))
+                throw java.util.concurrent.TimeoutException("Compute deadline")
+            val raw = output.get()
+            val reply = runCatching { JsonParser.parseString(raw).asJsonObject }.getOrNull()
+            if (reply != null) return reply
+            val diagnostic = errors.get()
+            val category = when {
+                "LINK EXECUTABLE" in diagnostic -> "NATIVE_LINK_FAILED"
+                "MODULE_NOT_FOUND" in diagnostic -> "NODE_MODULE_MISSING"
+                else -> "NODE_PROCESS_FAILED"
+            }
+            return NativeCapabilities.objectOf("error" to category, "process_exit" to child.exitValue(),
+                "library" to Regex("lib[\\w.+-]+\\.so[.0-9]*").find(diagnostic)?.value)
+        } finally {
+            if (child.isAlive) child.destroyForcibly()
+        }
+    }
+}

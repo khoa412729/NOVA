@@ -135,6 +135,7 @@ class ConnectionForegroundService : Service() {
             .build()
 
         startForeground(NOTIFICATION_ID, notification)
+        EmbeddedRdc.attach(this)
         openServer(port,token)
         return restartMode
     }
@@ -175,6 +176,7 @@ class ConnectionForegroundService : Service() {
     override fun onDestroy() {
         ++generation
         main.removeCallbacksAndMessages(null)
+        EmbeddedRdc.detach(this)
         WirelessAdb.stopRecovery()
         NativeNetworkClock.stop(this)
         server?.let { Thread({ it.shutdown() }, "ws-service-close").start() }

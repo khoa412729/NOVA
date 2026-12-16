@@ -2,7 +2,7 @@
 
 NOVA brings Android device interaction, application management, perception and job execution into one project. The Android app provides the on-device tools and authenticated local service. A companion runtime in Termux adds typed plans, file exchange, offline inference and virtual displays.
 
-**Unified connectivity on POCO** runs `5.1.50-nova` (version code 110, protocol 2). See [setup and reboot evidence](docs/acceptance/2026-12-16-Unified-Connectivity.md) and the [5.1.48 production record](docs/acceptance/2026-12-16-Production-Stabilization.md). See the [secondary display fix](docs/acceptance/2026-12-16-Virtual-Display-Geometry.md) and the [original engineering record](docs/rebirth.md) for earlier evidence and build instructions.
+**POCO runs 5.1.52-nova** (version code 112, protocol 2). The **NOVA** device in Desktop Commander runs in the Android app. It can run Linux tasks in Android's Debian Terminal VM. **POCO** still runs the original Termux companion. See [embedded RDC and Debian setup](embedded/README.md), [on-device acceptance](docs/acceptance/2026-12-16-Embedded-RDC-Debian.md), [setup and reboot evidence](docs/acceptance/2026-12-16-Unified-Connectivity.md) and the [5.1.48 production record](docs/acceptance/2026-12-16-Production-Stabilization.md). See the [secondary display fix](docs/acceptance/2026-12-16-Virtual-Display-Geometry.md) and the [original engineering record](docs/rebirth.md) for earlier evidence and build instructions.
 
 ## Use the Android app
 
@@ -18,6 +18,20 @@ Open **Workspace** in DroidPilot Nova. The existing package and update identity 
 The home screen shows service status and distinguishes an enabled accessibility service from an active connection and an available window. A running transport can answer health and job queries when interactive work is unavailable.
 
 Enable **Resume paired server after reconnect or update** to resume an already paired listener after unlock on boot, an app update or Accessibility reconnect. **Stop** pauses it across lifecycle events while retaining the preference. **Start Server** clears that pause. Disabling automatic resume leaves the current session running.
+
+## Choose a runtime
+
+Select **NOVA** in Remote Desktop Commander for the app's persistent private workspace. The default shell is Android's app shell. Run these commands there. The Debian commands use the previously enrolled guest account through Android Terminal's local port forward.
+
+```sh
+node "$NOVA" android core
+node "$NOVA" android capability '{"op":"computing","action":"status"}'
+node "$NOVA_TERMINAL" -c 'id -u' </dev/null
+node "$NOVA" exec 'python3 --version && git --version'
+node "$NOVA" pty 'bash -i'
+```
+
+**Device & tools → NOVA RDC** controls the app's remote client. **Debian · Linux Terminal** controls VM startup and provides an SSH check. Use **POCO** for the existing Termux workspace, typed plans, model files, Android builds and the existing virtual display workflows. Each device has its own home, processes and RDC enrollment.
 
 ## Connectivity on POCO
 
@@ -58,7 +72,7 @@ python -m unittest discover -s runtime/tests
 node client/retry-test.cjs
 ```
 
-On Termux use the native `aapt2` override shown in the [build and device guide](docs/rebirth.md#build-on-poco). Release output is unsigned. The device's signing identity, personal profiles, files, journals, private endpoints, model weights and runtime caches stay outside Git.
+The default build omits the optional Node payload. For the deployed variant see the [ARM64 packaging instructions](embedded/README.md#build-the-embedded-variant). On Termux use the native `aapt2` override shown in the [build and device guide](docs/rebirth.md#build-on-poco). Release output is unsigned. The device's signing identity, personal profiles, files, journals, private endpoints, model weights and runtime caches stay outside Git.
 
 ## Project history
 

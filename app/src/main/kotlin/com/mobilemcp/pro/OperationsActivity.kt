@@ -318,6 +318,37 @@ class OperationsActivity : AppCompatActivity() {
                 else "Chưa xác minh được shell. Kiểm tra Wi-Fi và Wireless Debugging."
             } }
         }
+        val compute = catalog.getAsJsonObject("computing")
+        if (compute["packaged"].asBoolean) {
+            fun action(verb: String) = cap("computing","action" to verb)
+            val vm = compute.getAsJsonObject("terminal")
+            val account = if (compute["enrollment_present"].asBoolean) "Đã lưu phiên" else "Chưa liên kết"
+            val linux = if (compute["debian_configured"].asBoolean) "Đã cấu hình SSH" else "Chưa cấu hình SSH"
+            card("NOVA RDC", account+" · "+compute.field("rdc_phase")+"\nChạy trong ứng dụng NOVA") {
+                button(if (compute["enabled"].asBoolean) "Dừng RDC" else "Bật RDC") {
+                    request({ action(if (compute["enabled"].asBoolean) "stop" else "start") }) { load() }
+                }
+                if (compute["pairing_available"].asBoolean) button("Liên kết Desktop Commander") {
+                    request({ action("authorize") }) { load() }
+                }
+                button("Làm mới") { load() }
+            }
+            card("Debian · Linux Terminal",linux+" · "+vm.field("launch")) {
+                button("Kiểm tra SSH") { report("Debian") {
+                    action("probe").metrics("stdout","stderr","exit_code","error")
+                } }
+                if (vm["available"].asBoolean) {
+                    button("Khởi động Debian trong nền") { report("Linux Terminal") {
+                        action("vm_start").metrics("launch","stdout","error")
+                    } }
+                    button("Mở Linux Terminal") { startActivity(com.mobilemcp.pro.service.VmStartup.intent()) }
+                    val enabled = vm["resume"].asBoolean
+                    button(if (enabled) "Tắt tự khởi động Debian" else "Khởi động Debian cùng NOVA") {
+                        request({ cap("computing","action" to "vm_resume","enabled" to !enabled) }) { load() }
+                    }
+                }
+            }
+        }
         val operations = catalog.getAsJsonArray("operations").map { it.asString }
         card("Native operations", "${operations.size} operations · Protocol "+catalog.field("protocol")) {
             button("Browse operations") { detail("Native catalog",operations.joinToString("\n")) }

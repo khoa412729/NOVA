@@ -18,9 +18,19 @@ android {
         applicationId = "com.mobilemcp.pro"
         minSdk = 30
         targetSdk = 34
-        versionCode = 110
+        versionCode = 112
         if (!universalApk) ndk { abiFilters.add("arm64-v8a") }
-        versionName = "5.1.50-nova"
+        versionName = "5.1.52-nova"
+    }
+
+    providers.gradleProperty("novaEmbeddedDir").orNull?.let { payload ->
+        val root = File(payload)
+        require(File(root, "assets/nova-runtime.zip").isFile) { "Run embedded/prepare.py first" }
+        sourceSets["main"].jniLibs.srcDir(File(root, "libs"))
+        sourceSets["main"].assets.srcDir(File(root, "assets"))
+        packaging.jniLibs.useLegacyPackaging = true
+        packaging.jniLibs.keepDebugSymbols += "**/libnova_*.so"
+        androidResources.noCompress += "zip"
     }
 
     packaging { resources { excludes += setOf("META-INF/DEPENDENCIES", "META-INF/LICENSE", "META-INF/LICENSE.txt", "META-INF/NOTICE", "META-INF/NOTICE.txt", "META-INF/versions/9/OSGI-INF/MANIFEST.MF") } }

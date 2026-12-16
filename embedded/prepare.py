@@ -1,0 +1,75 @@
+#!/usr/bin/env python3
+"""Build a private ARM64 APK payload from a Bionic Node and two clean npm trees."""
+import hashlib, json, os, pathlib, re, shutil, subprocess, sys, zipfile
+
+Path = pathlib.Path
+here = Path(__file__).resolve().parent
+runtime = here.parent / "runtime"
+prefix = Path(os.environ["PREFIX"])
+out = Path(sys.argv[1]).resolve()
+abi = "arm64-v8a"
+lib, assets = out / "libs" / abi, out / "assets"
+lib.mkdir(parents=True, exist_ok=True)
+assets.mkdir(parents=True, exist_ok=True)
+for old in lib.glob("libnova_*.so"):
+    old.unlink()
+aliases = {}
+def collect(file, dest):
+    info = subprocess.check_output(["readelf", "-d", file], text=True)
+    shutil.copyfile(file, lib / dest)
+    for name in re.findall(r"\(NEEDED\).*?\[([^\]]+)\]", info):
+        if name in aliases or name in ("libc.so","libm.so","libdl.so","liblog.so","libandroid.so"):
+            continue
+        artifact = "libnova_" + re.sub(r"[^a-zA-Z0-9_]", "_", name) + ".so"
+        aliases[name] = artifact
+        collect(prefix / "lib" / name, artifact)
+
+node = prefix / "bin/node"
+meta = subprocess.check_output([node,"-p","[process.platform,process.arch,process.versions.node].join(' ')"],text=True).strip()
+if not meta.startswith("android arm64 ") or tuple(map(int,meta.split()[-1].split("."))) < (24,5,0):
+    raise SystemExit("Use an Android ARM64 build of Node >=24.5")
+collect(node, "libnova_node.so")
+rg = Path(os.environ.get("NOVA_RIPGREP",prefix/"bin/rg"))
+if rg.is_file():
+    collect(rg,"libnova_rg.so")
+    aliases["rg"] = "libnova_rg.so"
+elif "NOVA_RIPGREP" in os.environ:
+    raise FileNotFoundError(rg)
+else:
+    print("No ripgrep supplied. RDC content search will be unavailable.",file=sys.stderr)
+# Only clean install directories with public lockfile entries. Never package a user home.
+targets = [(out/"clean", ""), (out/"js","compute/")]
+for root, folder in targets:
+    root.mkdir(exist_ok=True)
+    changed = False
+    for name in ("package.json","package-lock.json"):
+        expected = here / root.name / name
+        installed = root / name
+        if not installed.exists() or installed.read_bytes() != expected.read_bytes():
+            shutil.copyfile(expected,installed)
+            changed = True
+    lock = json.loads((root/"package-lock.json").read_text())
+    for key, entry in lock["packages"].items():
+        if key and (not entry.get("integrity") or not entry.get("resolved","").startswith("https://registry.npmjs.org/")):
+            raise ValueError("Expected public npm integrity metadata for " + key)
+    if changed or not (root/"node_modules").exists():
+        subprocess.run(["npm","ci","--ignore-scripts","--no-fund","--no-audit"],cwd=root,check=True)
+with zipfile.ZipFile(assets/"nova-runtime.zip","w",compression=zipfile.ZIP_DEFLATED,compresslevel=2) as z:
+    z.writestr("libraries.json",json.dumps(aliases))
+    for root,folder in targets:
+        for path in sorted((root/"node_modules").rglob("*")):
+            if path.is_symlink() or not path.is_file() or ".bin" in path.parts:
+                continue
+            if path.name in (".npmrc",".env","device.json","droidpilot.token"):
+                raise ValueError("Unexpected credential file in npm tree")
+            z.write(path,folder+str(path.relative_to(root)))
+    for path in here.glob("*.cjs"):
+        if path.name == "compute.cjs": continue
+        z.write(path,path.name)
+    for name in ["droidpilot.cjs","droidpilot-terminal.cjs","commands.json","legacy.cjs"]:
+        z.write(runtime/name,name)
+    z.write(here/"compute.cjs","compute/compute.cjs")
+with (assets/"nova-runtime.zip").open("rb") as f:
+    digest=hashlib.file_digest(f,"sha256").hexdigest()
+(assets/"nova-runtime.sha256").write_text(digest)
+print(meta, "libraries",len(aliases),"archive",digest)

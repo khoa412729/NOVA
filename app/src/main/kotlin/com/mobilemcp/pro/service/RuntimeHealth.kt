@@ -57,6 +57,7 @@ internal object RuntimeHealth {
         val bound = shell.get("connected").asBoolean
         return NativeCapabilities.objectOf(
             "operations" to NativeCapabilities.operations.sorted(),
+            "computing" to EmbeddedRdc.status(c),
             "connectivity" to Connectivity.status(c),
             "version" to BuildConfig.VERSION_NAME, "protocol" to 2,
             "accessibility" to accessibility(c),

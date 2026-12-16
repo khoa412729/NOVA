@@ -1,0 +1,47 @@
+'use strict';
+const fs = require('node:fs');
+const [action,...args]=process.argv.slice(2);
+async function main(){
+  const api=action==='--json';
+  const p=api?JSON.parse(fs.readFileSync(0,'utf8')):{action,command:args.join(' '),local:args[0],remote:args[1]};
+  if(p.action==='node')return {version:process.version,uid:process.getuid(),arch:process.arch,platform:process.platform};
+  if(p.action==='diagnostics'){
+    const path=require('node:path');
+    const {diagnostic}=require('./host.cjs');
+    const state={home:require('node:os').homedir()===process.env.HOME, node:process.versions.node};
+    try{state.remote=JSON.parse(fs.readFileSync(path.join(process.env.HOME,'.nova-rdc-state')));}catch{}
+    try{state.ssh2=typeof require('./compute/compute.cjs').perform;}catch(e){state.ssh2=diagnostic(e);}
+    try{
+      const r=await fetch('https://mcp.desktopcommander.app/',{method:'HEAD',signal:AbortSignal.timeout(7000)});
+      state.tls=r.status;
+    }catch(e){state.tls=diagnostic(e);}
+    try{
+      const test=require('node:child_process').spawnSync(process.execPath,['-p','process.getuid()'],{encoding:'utf8'});
+      state.child=test.stdout?.trim()===String(process.getuid());state.child_exit=test.status;
+    }catch(e){state.child=diagnostic(e);}
+    return state;
+  }
+  if(p.action==='android'){
+    const dc=require('./droidpilot.cjs');
+    return (await dc.call(args[0],dc.identity(),8765,args[1]?JSON.parse(args[1]):{})).data;
+  }
+  if(!p.action)return {actions:['node','android <operation> [json]','probe','exec <command>','pty <command>','put <local> <remote>','get <local> <remote>','exercise']};
+  const stream=!api&&['exec','pty'].includes(p.action);
+  const wake=async()=>{
+    const dc=require('./droidpilot.cjs');
+    const call=async action=>(await dc.call('capability',dc.identity(),8765,{op:'computing',action})).data;
+    if(!(await call('status')).terminal.resume)return false;
+    const state=await call('vm_start');
+    return state.launch==='background_requested'||state.exit_code===0;
+  };
+  // Never wake for a status query, and never replay an admitted operation.
+  const r=await require('./compute/compute.cjs').perform(p,stream,!api&&p.action!=='probe'?wake:null);
+  if(stream){process.exitCode=r.exit_code??1;return;}
+  return r;
+}
+main().then(r=>{if(r)console.log(JSON.stringify(r));}).catch(e=>{
+  const syscall=e.syscall||'';
+  const scope=e.path?.startsWith(process.env.HOME)?'home':e.path?.startsWith('/data/data/com.termux')?'builder':e.path?'system':undefined;
+  const source=String(e.stack).split('\n').slice(1,5).map(s=>s.match(/[a-zA-Z0-9_.-]+\.[cm]?js:\d+/)?.[0]).filter(Boolean);
+  console.log(JSON.stringify({error:e.code||e.level||e.name,syscall,scope,source}));process.exitCode=1;
+});
