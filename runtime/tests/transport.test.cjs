@@ -159,3 +159,25 @@ test("terminal exit completes a short command even when EOF crosses the exit fra
  assert.equal(out,"reply");
  assert.equal(err,"");
 });
+
+test("Unix transport samples Android clock before dispatch even when guest time differs",async t=>{
+ const os=require("node:os");
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),"nova-clock-"));
+ const sock=path.join(dir,"bridge.sock");
+ const before=process.env.NOVA_ANDROID_SOCKET;
+ const http=require("node:http").createServer();
+ const wss=new WS.Server({server:http});
+ const hostOffset=38000;
+ const seen=[];
+ wss.on("connection",ws=>ws.on("message",b=>{
+  const req=JSON.parse(b);seen.push(req);
+  ws.send(JSON.stringify({id:req.id,success:true,data:{pong:true,server_time_ms:Date.now()+hostOffset}}));
+ }));
+ await new Promise(r=>http.listen(sock,r));
+ process.env.NOVA_ANDROID_SOCKET=sock;
+ t.after(()=>{if(before===undefined)delete process.env.NOVA_ANDROID_SOCKET;else process.env.NOVA_ANDROID_SOCKET=before;wss.close();http.close();fs.rmSync(dir,{recursive:true,force:true})});
+ const r=await call("ping",token);
+ assert.equal(r.data.pong,true);assert.equal(seen.length,2);
+ assert.equal(seen[0].expiresAtMs,undefined);
+ assert.ok(seen[1].expiresAtMs-Date.now()>hostOffset+10000);
+});

@@ -190,16 +190,17 @@ internal object EmbeddedRdc {
         phase = "stopped"
     }
     fun shutdown(c: Context): String {
-        prefs(c).edit().putLong("remote_shutdown_requested_ms",System.currentTimeMillis()).commit()
+        val requestedAt=System.currentTimeMillis()
+        prefs(c).edit().putLong("remote_shutdown_requested_ms",requestedAt).commit()
         val old = synchronized(this) {
             running = false
             ++attachment
-            val p = child
-            halt(c)
-            p
+            child
         }
         val host=payload
         try {
+            try { host?.requestRemoteShutdown(requestedAt) }
+            finally { synchronized(this) { halt(c) } }
             if (old != null && !old.waitFor(9,TimeUnit.SECONDS)) {
                 old.destroyForcibly()
                 old.waitFor(2,TimeUnit.SECONDS)

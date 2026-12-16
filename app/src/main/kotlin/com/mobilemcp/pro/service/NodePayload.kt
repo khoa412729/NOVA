@@ -101,6 +101,32 @@ internal class NodePayload private constructor(val home: File, val tree: File, v
         val pid = data["pid"].asInt
         if (File("/proc/$pid").exists()) data["active"].asInt else 0
     }.getOrDefault(0)
+    /** Ask the verified local stdio worker to drain before its parent CLI exits. */
+    fun requestRemoteShutdown(requestedAt:Long) {
+        val pid=runCatching {
+            JsonParser.parseString(File(home,".nova-rdc-work").readText()).asJsonObject["pid"].asInt
+        }.getOrNull() ?: return
+        val proc=File("/proc/$pid")
+        val expected=File(tree,"node_modules/@wonderwhy-er/desktop-commander/dist/index.js").canonicalFile
+        val verified=runCatching {
+            pid>0 && pid!=android.os.Process.myPid() &&
+                Os.stat(proc.path).st_uid==android.os.Process.myUid() &&
+                File(proc,"cmdline").readText().split('\u0000').any { it.endsWith("/@wonderwhy-er/desktop-commander/dist/index.js") && File(it).canonicalFile==expected }
+        }.getOrDefault(false)
+        if(!verified)return
+        runCatching { Os.kill(pid,android.system.OsConstants.SIGTERM) }.getOrElse { return }
+        val receipt=File(home,".nova-rdc-shutdown.json")
+        val until=android.os.SystemClock.elapsedRealtime()+6000L
+        while(android.os.SystemClock.elapsedRealtime()<until) {
+            val done=runCatching {
+                val r=JsonParser.parseString(receipt.readText()).asJsonObject
+                r["requested_at_ms"].asLong>=requestedAt && r["state"].asString=="completed"
+            }.getOrDefault(false)
+            if(done)return
+            Thread.sleep(50)
+        }
+    }
+
     fun cancelActive() {
         for (p in active.toList()) {
             p.destroy()

@@ -13,19 +13,19 @@ function capabilityTimeout(action,params) {
 const commands=require("./commands.json");
 const {legacy}=require("./legacy.cjs");
 // Replay only a matching, explicit pre-admission rejection. Never extend the deadline.
-function delivery(ws,request,active) {
+function delivery(ws,request,active,localDeadline) {
  const payload=JSON.stringify(request);
  let delay=8, scheduled;
  function send(){
   scheduled=undefined;
-  if(active() && ws.readyState===WS.OPEN && Date.now()<request.expiresAtMs) ws.send(payload);
+  if(active() && ws.readyState===WS.OPEN && performance.now()<localDeadline) ws.send(payload);
  }
  function retry(response){
   if(response.id!==request.id || response.success!==false ||
      response.error!=="Busy: request not queued")return false;
   if(scheduled)return true;
   const wait=Math.ceil(delay*(0.5+Math.random()));
-  if(Date.now()+wait>=request.expiresAtMs)return false;
+  if(performance.now()+wait>=localDeadline)return false;
   scheduled=setTimeout(send,wait);
   delay=Math.min(delay*2,500);
   return true;
@@ -57,6 +57,27 @@ async function connect(token,port=8765) {
   ws.once("error",reject);
   ws.once("close",()=>reject(Error("Closed")));
  });
+ // Read-only authenticated clock sample is independent of the guest wall
+ // clock. The existing wire deadline stays absolute in Android's clock.
+ let serverClock=null;
+ if(process.env.NOVA_ANDROID_SOCKET){
+  try {
+   const id=crypto.randomUUID(),start=performance.now();
+   const sample=await new Promise((resolve,reject)=>{
+    const timer=setTimeout(()=>{ws.off("message",onSample);reject(Error("Clock handshake timeout"));},5000);
+    function onSample(raw){
+     try{const r=JSON.parse(raw);if(r.id!==id)return;
+      clearTimeout(timer);ws.off("message",onSample);
+      if(!r.success||!r.data?.pong)reject(Error("Clock handshake rejected"));
+      else resolve(r.data.server_time_ms);
+     }catch(e){clearTimeout(timer);ws.off("message",onSample);reject(e)}
+    }
+    ws.on("message",onSample);
+    ws.send(JSON.stringify({id,command:"ping",params:{}}));
+   });
+   if(Number.isSafeInteger(sample))serverClock={time:sample,mono:(start+performance.now())/2};
+  }catch(e){ws.terminate();throw e}
+ }
  ws.on("message",raw=>{
   if(!pending)return;
   try{
@@ -72,15 +93,16 @@ async function connect(token,port=8765) {
   const timeout=capabilityTimeout(action,params);
   if(action==="job-run" && (!Number.isSafeInteger(params?.budget_ms??60000)||timeout<8001||timeout>2147478000))
     throw Error("Invalid request duration");
-  const end=Date.now()+timeout;
+  const end=Date.now()+timeout,localEnd=performance.now()+timeout;
   function send(command,args){
    if(ws.readyState!==WS.OPEN)throw Error("Session closed");
    if(pending)throw Error("Session request already in progress");
-   const remaining=end-Date.now();
+   const remaining=localEnd-performance.now();
    if(remaining<=0)throw Error("Request deadline elapsed before dispatch");
    const id=crypto.randomUUID();
    return new Promise((resolve,reject)=>{
-    const state=delivery(ws,{id,command,params:args??{},expiresAtMs:end},()=>pending?.id===id);
+    const wireEnd=serverClock?Math.ceil(serverClock.time+localEnd-serverClock.mono):end;
+    const state=delivery(ws,{id,command,params:args??{},expiresAtMs:wireEnd},()=>pending?.id===id,localEnd);
     const timer=setTimeout(()=>{settle(Error("Timeout "+id+"; outcome uncertain"));ws.terminate()},remaining);
     pending={id,resolve,reject,timer,delivery:state};
     try{state.send()}catch(e){settle(e)}

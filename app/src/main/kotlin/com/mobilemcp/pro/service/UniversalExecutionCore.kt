@@ -43,7 +43,7 @@ private fun Context.executeCommand(r:CommandRequest, jobBinding:AccessibilityRun
     fun missing() = RuntimeHealth.missingBinding(this,id)
     return try {
         when(r.command){
-            "ping" -> done{addProperty("pong",true)}
+            "ping" -> done{addProperty("pong",true);addProperty("server_time_ms",System.currentTimeMillis())}
             "core_info" -> CommandResponse.success(id,RuntimeHealth.core(this,binding()?.inputStarts?.get()))
             "open_fixture" -> {
                 if(getSystemService(KeyguardManager::class.java).isDeviceLocked)return fail("Device locked")
