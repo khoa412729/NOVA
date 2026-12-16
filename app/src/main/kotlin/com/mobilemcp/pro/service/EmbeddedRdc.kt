@@ -185,16 +185,18 @@ internal object EmbeddedRdc {
             halt(c)
             p
         }
-        if (old != null && !old.waitFor(9,TimeUnit.SECONDS)) {
-            old.destroyForcibly()
-            old.waitFor(2,TimeUnit.SECONDS)
+        val host=payload
+        try {
+            if (old != null && !old.waitFor(9,TimeUnit.SECONDS)) {
+                old.destroyForcibly()
+                old.waitFor(2,TimeUnit.SECONDS)
+            }
+            host?.cancelActive()
+            return if (host != null) VmStartup.shutdown(c, host) else "runtime_not_ready"
+        } finally {
+            try { VmStartup.close(); ManagedSecondaryDisplay.closeAll() }
+            finally { payload=null }
         }
-        val host = payload
-        host?.cancelActive()
-        val result = try { if (host != null) VmStartup.shutdown(c, host) else "runtime_not_ready" }
-            finally { VmStartup.close(); ManagedSecondaryDisplay.closeAll() }
-        payload = null
-        return result
     }
 
     @Synchronized fun detach(c: Context) {

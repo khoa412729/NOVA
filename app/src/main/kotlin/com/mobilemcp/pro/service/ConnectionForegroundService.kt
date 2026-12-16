@@ -262,6 +262,7 @@ class ConnectionForegroundService : Service() {
             step("adb_recovery") { WirelessAdb.stopRecovery() }
             step("network") { NativeNetworkClock.stop(this) }
             step("listener") { previous?.shutdown() }
+            step("native_jobs_drain") { NativeJobEngine.get(this).cancelAll() }
             step("rdc_debian") {
                 val result = EmbeddedRdc.shutdown(this)
                 if (result !in setOf("poweroff_ssh_closed","not_configured")) errors.add("debian:$result")

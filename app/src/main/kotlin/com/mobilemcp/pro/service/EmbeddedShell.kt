@@ -59,6 +59,10 @@ internal object EmbeddedShell {
         }finally{data.recycle();reply.recycle()}
     }
     fun start(c:Context):JsonObject=synchronized(startLock) {
+        if(ConnectionForegroundService.policy(c).manuallyStopped) {
+            lastError="NOVA disconnected"
+            return@synchronized status()
+        }
         if(remote?.isBinderAlive!=true) {
             val token=UUID.randomUUID().toString()
             val latch=CountDownLatch(1)
@@ -92,7 +96,9 @@ internal object EmbeddedShell {
     }
     @Suppress("DEPRECATION")
     internal fun spawn(c:Context,argv:List<String>,mergeError:Boolean=true,rows:Int=0,cols:Int=0):RemoteProcess {
+        check(!ConnectionForegroundService.policy(c).manuallyStopped) { "NOVA disconnected" }
         start(c)
+        check(!ConnectionForegroundService.policy(c).manuallyStopped) { "NOVA disconnected" }
         val b=remote?:error(lastError?:"Embedded shell unavailable")
         val r=transaction(b,IBinder.FIRST_CALL_TRANSACTION+3,argv=argv.toTypedArray(),mergeError=mergeError,rows=rows,cols=cols)
         return RemoteProcess(r.getBinder("process")?:error("Missing process handle"),

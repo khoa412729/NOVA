@@ -13,6 +13,7 @@ import java.util.concurrent.Executors
 internal class TerminalTransport(private val context:Context) {
     private val sessions=ConcurrentHashMap<WebSocket,Session>()
     private val workers=Executors.newCachedThreadPool()
+    private var closed=false
     private fun send(conn:WebSocket,event:String,vararg fields:Pair<String,Any>) {
         if(!conn.isOpen)return
         val json=JsonObject().apply{
@@ -33,6 +34,7 @@ internal class TerminalTransport(private val context:Context) {
         fun start(argv:List<String>) {
             workers.execute{
                 try{
+                    if(closed)return@execute
                     val p=EmbeddedShell.spawn(context,argv,mergeError=false,rows=rows,cols=cols)
                     synchronized(this){
                         if(closed){p.terminate();p.close();return@execute}
@@ -80,14 +82,18 @@ internal class TerminalTransport(private val context:Context) {
             val p=synchronized(this){if(closed)return;closed=true;process}
             inputWorker.shutdownNow()
             // The child belongs to this authenticated socket; release it on disconnect.
-            workers.execute{
+            val cleanup=Runnable {
                 try{if(p?.status()?.getBoolean("alive")==true)p.terminate()}catch(_:Exception){}
                 try{input?.close()}catch(_:Exception){}
                 try{p?.close()}catch(_:Exception){}
             }
+            // A socket-close callback can race transport shutdown.
+            try { workers.execute(cleanup) }
+            catch(_:java.util.concurrent.RejectedExecutionException) { cleanup.run() }
         }
     }
-    fun handle(conn:WebSocket,params:JsonObject?) {
+    @Synchronized fun handle(conn:WebSocket,params:JsonObject?) {
+        if(closed)return
         try{
             val p=params?:error("Missing terminal parameters")
             when(p.get("op")?.asString){
@@ -107,5 +113,10 @@ internal class TerminalTransport(private val context:Context) {
         }catch(e:Exception){send(conn,"error","message" to (e.message?:e.javaClass.simpleName))}
     }
     fun close(conn:WebSocket){sessions.remove(conn)?.close()}
-    fun shutdown(){for(conn in sessions.keys.toList())close(conn)}
+    @Synchronized fun shutdown(){
+        if(closed)return
+        closed=true
+        for(conn in sessions.keys.toList())close(conn)
+        workers.shutdown()
+    }
 }

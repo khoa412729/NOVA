@@ -46,7 +46,7 @@ internal object VmStartup {
                 val now=android.os.SystemClock.elapsedRealtime()
                 if (stage == "background_requested" && ManagedSecondaryDisplay.id(c,DISPLAY_KEY)!=null &&
                     now-launchAt < 30000) return status(c)
-                ManagedSecondaryDisplay.launch(c,DISPLAY_KEY,PACKAGE,listOf("-a",ACTION,"-p",PACKAGE))
+                ManagedSecondaryDisplay.launch(c,DISPLAY_KEY,PACKAGE,listOf("--activity-exclude-from-recents","-a",ACTION,"-p",PACKAGE))
                 launchAt=android.os.SystemClock.elapsedRealtime()
                 "background_requested"
             }

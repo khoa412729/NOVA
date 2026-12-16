@@ -11,6 +11,7 @@ internal object ManagedSecondaryDisplay {
     private data class Session(val id: Int, val process: EmbeddedShell.RemoteProcess)
     private val sessions = java.util.concurrent.ConcurrentHashMap<String,Session>()
     private val generation = java.util.concurrent.atomic.AtomicLong(0)
+    private val ownership=Any()
     const val ANDROID = "android"
     // Notification/status reads must never wait on a starting display or a closing Binder.
     fun peekId(c:Context,key:String):Int? = sessions[key]?.id?.takeIf {
@@ -80,8 +81,10 @@ internal object ManagedSecondaryDisplay {
             val deadline=android.os.SystemClock.elapsedRealtime()+RequestDeadline.remaining(2000)
             while(display>0 && !alive(c,s) && android.os.SystemClock.elapsedRealtime()<deadline) Thread.sleep(50)
             check(display>0 && alive(c,s)) { "Secondary display unavailable" }
-            check(ConnectionForegroundService.policy(c).allowed && epoch==generation.get()) { "NOVA disconnected" }
-            sessions[key]=s
+            synchronized(ownership) {
+                check(ConnectionForegroundService.policy(c).allowed && epoch==generation.get()) { "NOVA disconnected" }
+                sessions[key]=s
+            }
             return display
         } catch(e:Exception) {
             release(Session(found.get(),child))
@@ -126,8 +129,14 @@ internal object ManagedSecondaryDisplay {
         else sessions.remove(key)?.let { Thread({release(it)},"nova-display-release").start() }
     }
     fun closeAll(wait:Boolean=true) {
-        generation.incrementAndGet()
-        if(wait) synchronized(this) { sessions.keys.toList().forEach { close(it,true) } }
-        else sessions.keys.toList().forEach { close(it,false) }
+        val owned=synchronized(ownership) {
+            generation.incrementAndGet()
+            sessions.values.toList().also { sessions.clear() }
+        }
+        if(wait) {
+            owned.forEach(::release)
+            // An in-flight creation observes the invalidated generation and releases itself.
+            synchronized(this) { Unit }
+        } else owned.forEach { s -> Thread({release(s)},"nova-display-release").start() }
     }
 }

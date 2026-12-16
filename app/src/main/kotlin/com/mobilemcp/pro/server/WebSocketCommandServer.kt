@@ -36,6 +36,7 @@ class WebSocketCommandServer(
     private val capabilityExecutor = lane()
     private val statusExecutor = lane(processors)
     private val adbExecutor = lane()
+    private val closing=java.util.concurrent.atomic.AtomicBoolean(false)
     private val connectedClients = java.util.concurrent.ConcurrentHashMap.newKeySet<WebSocket>()
 
     init { setReuseAddr(true); require(authToken.matches(Regex("[0-9a-f]{64}"))) }
@@ -54,6 +55,7 @@ class WebSocketCommandServer(
         }
 
         synchronized(connectedClients) {
+            if(closing.get()) { conn.close(1001,"Server stopping"); return }
             connectedClients.add(conn)
         }
         onConnectionChange(connectedClients.size)
@@ -75,6 +77,7 @@ class WebSocketCommandServer(
     }
 
     override fun onMessage(conn: WebSocket, message: String) {
+        if (closing.get()) { conn.close(1001,"Server stopping"); return }
         if (!synchronized(connectedClients) { connectedClients.contains(conn) }) {
             conn.close(4001, "Unauthorized")
             return
@@ -105,7 +108,7 @@ class WebSocketCommandServer(
         else if(preliminary.command=="capability" && capabilityOp in setOf("adb_probe","adb_connect","adb_disconnect","embedded_shell_probe")) adbExecutor
         else if(preliminary.command=="capability" && capabilityOp !in setOf("intent_view","intent_settings","file_share","audio_set","notification_reply","media_control")) capabilityExecutor else executor
         try { lane.submit {
-            if (!conn.isOpen || !synchronized(connectedClients) { connectedClients.contains(conn) }) return@submit
+            if (closing.get() || !conn.isOpen || !synchronized(connectedClients) { connectedClients.contains(conn) }) return@submit
             try {
                 if ((preliminary.expiresAtMs ?: Long.MAX_VALUE) <= System.currentTimeMillis()) {
                     sendError(conn, preliminary.id, "Expired before execution")
@@ -176,12 +179,13 @@ class WebSocketCommandServer(
     }
 
     fun shutdown() {
+        if(!closing.compareAndSet(false,true))return
         try {
-            terminal.shutdown()
             executor.shutdownNow()
             capabilityExecutor.shutdownNow()
             statusExecutor.shutdownNow()
             adbExecutor.shutdownNow()
+            terminal.shutdown()
             stop(1000)
         } catch (e: Exception) {
             Log.e(TAG, "Error shutting down", e)
