@@ -8,6 +8,7 @@ import android.widget.*
 import android.view.View
 import androidx.appcompat.app.AppCompatActivity
 import com.mobilemcp.pro.service.WirelessAdb
+import com.mobilemcp.pro.service.Connectivity
 
 class WirelessAdbActivity:AppCompatActivity(){
     override fun onCreate(savedInstanceState:Bundle?){
@@ -56,6 +57,35 @@ class WirelessAdbActivity:AppCompatActivity(){
         }
         layout.addView(TextView(this).apply{text="Wireless ADB";textSize=24f})
         layout.addView(status)
+        label("Tự kết nối")
+        val boot = Connectivity.status(this)
+        layout.addView(CheckBox(this).apply {
+            text = "Khôi phục ADB sau khi khởi động hoặc Wi-Fi trở lại, chuẩn bị Embedded Shell"
+            isChecked = boot["autonomous"].asBoolean
+            setOnCheckedChangeListener { _, enabled -> Connectivity.configure(this@WirelessAdbActivity, enabled) }
+        })
+        label(if (boot["write_secure_settings"].asBoolean)
+            "Android quản lý ghép đôi và xác nhận mạng. Ngắt kết nối để dừng tự kết nối."
+            else "Tự bật Wireless Debugging cần quyền WRITE_SECURE_SETTINGS. Vẫn dùng được các kết nối đã mở.")
+        button("Khôi phục kết nối") { b ->
+            task(b) {
+                val result = Connectivity.handle(this, com.google.gson.JsonObject().apply {
+                    addProperty("action", "restore")
+                })
+                runOnUiThread {
+                    val message = when {
+                        !result["autonomous"].asBoolean -> "Tự kết nối đang tắt."
+                        !result["wifi"].asBoolean -> "Chưa kết nối Wi-Fi."
+                        !result["auto_reconnect"].asBoolean -> "Hãy kết nối lại ADB để tiếp tục."
+                        result["native_adb"].asBoolean -> "ADB đã kết nối."
+                        result["last_restore"].asString == "denied" -> "Android yêu cầu quyền hoặc bật Wireless Debugging trong Cài đặt."
+                        else -> "Đang tìm ADB. Chọn Refresh status để kiểm tra."
+                    }
+                    Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+                }
+                WirelessAdb.status(this)
+            }
+        }
         button("Open developer options"){startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))}
         label("1. Pair new device")
         button("Pair from notification"){

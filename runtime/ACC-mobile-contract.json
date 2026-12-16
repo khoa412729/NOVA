@@ -43,8 +43,8 @@
   "local_semantic_recognition": "ML Kit Latin and Tesseract via --discover",
   "timed_wait": "bounded read-only",
   "unattended_rewards": false,
-  "release": "5.1.48-nova",
-  "active_release": "5.1.48-nova",
+  "release": "5.1.49-nova",
+  "active_release": "5.1.49-nova",
   "endpoint": "ws://127.0.0.1:8765",
   "authentication": "local bearer token"
 }

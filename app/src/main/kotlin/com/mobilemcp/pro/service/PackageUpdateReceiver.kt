@@ -4,11 +4,17 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 
-/** Resume the already enabled paired server after this application's own update. */
+/** Credentials live in the user's normal unlocked storage. */
 class PackageUpdateReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) {
-            ConnectionForegroundService.resumeIfEnabled(context, "package_update")
+        val source = when (intent.action) {
+            Intent.ACTION_MY_PACKAGE_REPLACED -> "package_update"
+            Intent.ACTION_BOOT_COMPLETED -> "boot"
+            else -> return
         }
+        context.getSharedPreferences("local_pilot", Context.MODE_PRIVATE).edit()
+            .putString("last_bootstrap_event", source)
+            .putLong("last_bootstrap_ms", System.currentTimeMillis()).apply()
+        ConnectionForegroundService.resumeIfEnabled(context, source)
     }
 }

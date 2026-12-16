@@ -303,6 +303,21 @@ class OperationsActivity : AppCompatActivity() {
             } }
             button("Wireless ADB") { startActivity(Intent(context,WirelessAdbActivity::class.java)) }
         }
+        val connectivity = catalog.getAsJsonObject("connectivity")
+        val age = connectivity["companion_age_ms"].asLong
+        fun link(name: String) = if (connectivity[name]?.asBoolean == true) "đã kết nối" else "chưa kết nối"
+        val companion = if (age < 0) "Chưa nhận trạng thái từ Termux" else
+            "Termux báo cách đây ${age / 1000} giây · RDC " +
+            (if (connectivity["rdc_process_seen"].asBoolean) "đang chạy" else "đã dừng") +
+            "\nADB trong Termux: " + link("termux_adb_seen")
+        card("Kết nối nền", companion + "\nADB trong Nova: " + link("native_adb") +
+            "\nEmbedded Shell: " + link("embedded_shell")) {
+            button("Kiểm tra lại") { report("Kiểm tra kết nối") {
+                val check = cap("embedded_shell_probe")
+                if (check["outcome_verified"]?.asBoolean == true) "Đã chạy lệnh và kiểm tra phản hồi."
+                else "Chưa xác minh được shell. Kiểm tra Wi-Fi và Wireless Debugging."
+            } }
+        }
         val operations = catalog.getAsJsonArray("operations").map { it.asString }
         card("Native operations", "${operations.size} operations · Protocol "+catalog.field("protocol")) {
             button("Browse operations") { detail("Native catalog",operations.joinToString("\n")) }

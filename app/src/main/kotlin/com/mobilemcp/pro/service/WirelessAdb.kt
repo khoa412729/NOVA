@@ -14,6 +14,8 @@ import java.security.cert.Certificate
 import java.security.cert.CertificateFactory
 import java.security.spec.PKCS8EncodedKeySpec
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.CountDownLatch
+import io.github.muntashirakon.adb.android.AdbMdns
 import java.util.Date
 import java.math.BigInteger
 import javax.crypto.Cipher
@@ -39,7 +41,10 @@ internal object WirelessAdb {
         recovery=java.util.concurrent.Executors.newSingleThreadScheduledExecutor().also{
             it.scheduleWithFixedDelay({
                 try{
+                    val policy = Connectivity.prepare(app)
                     synchronized(lock) { recoverIfIdle(app) }
+                    // Binder activation borrows a stream. Never hold lock across its rendezvous.
+                    if (policy.warmShell && status(app)["connected"].asBoolean) EmbeddedShell.start(app)
                 }catch(e:Exception){lastError=e.javaClass.simpleName}
             },0,5,TimeUnit.SECONDS)
         }
@@ -52,9 +57,11 @@ internal object WirelessAdb {
         RequestDeadline.checkTime()
         try { manager?.disconnect() } catch (_: Exception) {}
         manager = null
+        if (preferences(c).getBoolean("discovered", false) && Connectivity.wireless(c) == false) return
         val saved = preferences(c).getString("last_success", null)
         val ep = saved?.let { runCatching { parseEndpoint(it) }.getOrNull() }
-        val direct = ep?.let { connect(c, it.second, it.first) }
+        val direct = ep?.takeUnless { preferences(c).getBoolean("discovered", false) }
+            ?.let { connect(c, it.second, it.first) }
         RequestDeadline.checkTime()
         val result = if (direct?.get("connected")?.asBoolean == true) direct else connect(c, null)
         if (result.get("connected").asBoolean) {
@@ -70,6 +77,24 @@ internal object WirelessAdb {
     @Volatile private var manager:AbsAdbConnectionManager?=null
     @Volatile private var lastError:String?=null
     @Volatile private var lastEndpoint:String?=null
+    @Volatile private var localEndpoint:String?=null
+
+    // The same libadb Android discovery used by connectTls filters for this device.
+    // Retain its resolved port so Termux builds without mDNS can also connect.
+    private fun discover(c: Context): Pair<String, Int> {
+        val found = CountDownLatch(1)
+        val result = java.util.concurrent.atomic.AtomicReference<Pair<String, Int>>()
+        val mdns = AdbMdns(c, AdbMdns.SERVICE_TYPE_TLS_CONNECT) { address, port ->
+            val host = address?.hostAddress
+            if (host != null && port in 1..65535 && result.compareAndSet(null, host to port)) found.countDown()
+        }
+        try {
+            mdns.start()
+            check(found.await(RequestDeadline.remaining(10000), TimeUnit.MILLISECONDS)) { "No local ADB announcement" }
+            return result.get()
+        } finally { mdns.stop() }
+    }
+
     fun parseEndpoint(raw:String):Pair<String,Int>{
         val text=raw.trim()
         val host=if(text.contains(":"))text.substringBeforeLast(":").removePrefix("[").removeSuffix("]") else "127.0.0.1"
@@ -131,6 +156,7 @@ internal object WirelessAdb {
         addProperty("identity_created",java.io.File(c.filesDir,"wireless-adb.identity").isFile)
         addProperty("connected",connected)
         addProperty("endpoint",lastEndpoint)
+        if (connected) addProperty("local_endpoint",localEndpoint)
         addProperty("last_error",lastError)
         addProperty("recovery_pending",needsReconnect)
         addProperty("auto_reconnect",preferences(c).getBoolean("reconnect",false))
@@ -150,8 +176,18 @@ internal object WirelessAdb {
     fun connect(c:Context,port:Int?,host:String="127.0.0.1"):JsonObject=synchronized(lock){
         try{
             val m=client(c)
-            lastEndpoint=if(port==null)"mDNS discovery" else "$host:$port"
-            val ok=if(port==null)m.connectTls(c,10000) else m.connect(host,port)
+            val ep = if (port == null) discover(c) else host to port
+            RequestDeadline.checkTime()
+            val resolved = if (':' in ep.first) "[${ep.first}]:${ep.second}" else "${ep.first}:${ep.second}"
+            val ok = m.connect(ep.first, ep.second)
+            if (ok) {
+                lastEndpoint = resolved
+                localEndpoint = if (port == null || runCatching {
+                    val address = java.net.InetAddress.getByName(ep.first)
+                    address.isLoopbackAddress || java.net.NetworkInterface.getByInetAddress(address) != null
+                }.getOrDefault(false)) resolved else null
+                preferences(c).edit().putBoolean("discovered",port == null).apply()
+            }
             lastError=if(ok || m.isConnected)null else "ADB connection not established"
             if(ok && port!=null)preferences(c).edit().putString("last_success","$host:$port").apply()
             if (ok) needsReconnect = false

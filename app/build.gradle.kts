@@ -18,9 +18,9 @@ android {
         applicationId = "com.mobilemcp.pro"
         minSdk = 30
         targetSdk = 34
-        versionCode = 108
+        versionCode = 109
         if (!universalApk) ndk { abiFilters.add("arm64-v8a") }
-        versionName = "5.1.48-nova"
+        versionName = "5.1.49-nova"
     }
 
     packaging { resources { excludes += setOf("META-INF/DEPENDENCIES", "META-INF/LICENSE", "META-INF/LICENSE.txt", "META-INF/NOTICE", "META-INF/NOTICE.txt", "META-INF/versions/9/OSGI-INF/MANIFEST.MF") } }
