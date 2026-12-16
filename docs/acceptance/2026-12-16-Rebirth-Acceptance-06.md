@@ -1,0 +1,20 @@
+# NOVA — Independent Acceptance 06: Runtime Independence and Background Isolation
+
+2026-12-16 ICT, from 19:38. Verdict: PASS for directly tested embedded connectivity, Debian computing, managed secondary launch and observation; PARTIAL for overall Unified Lifecycle. 5.1.57 candidate is not accepted.
+
+## Installed baseline
+5.1.56-nova, versionCode 116, last update 17:52:45. Installed base APK matches signed Download/NOVA-5.1.56-arm64.apk SHA-256 e6dea0bb85e47bc4f3b0a923ddd27668fd13bec1cf30be55f1d28828d13ac5ac. Local clean rebirth HEAD 797b6502a7fdc969bb8330f3dfa4b9d1652e8a54, local tracking ref 62fe9fb, ahead 4 at inspection. Full source-to-APK build provenance was not independently rebuilt. The separate router57/src candidate declares 5.1.57/code117. Its observed build log recorded failure at :app:compileDebugUnitTestKotlin, no unit XML reports. No installation of candidate observed. Concurrent development was not modified.
+
+## Independent live acceptance
+- Fresh hosted RDC request selected NOVA, Android app UID 10333, persistent private HOME, Bionic Node v24.23.0; direct Android API core version 5.1.56. RDC embedded connected, enrollment retained, Debian configured, resume enabled, managed_secondary display 2, launch ready.
+- Android boot count 35, listener start_source=boot, bootstrap_event=boot, Accessibility enabled/bound. Native ADB and Embedded Shell available, no restore pending. This verifies current post-boot state, not independently induced cold reboot.
+- Direct guest computation Python sum(range(1,101))=5050, Git 2.39.5, aarch64, computing exercise pty=true and concurrent=true; Android terminal UID 2000. Jobs 57 total, 0 active, bridge 28 files. Both NOVA and legacy POCO RDC online; no Termux shutdown was induced.
+- Explicit primary read returns ChatGPT display 0. First open-app alias invocation failed on hosted client; correct ui-open succeeded on the existing managed display 3, without explicit display parameter. Native response foreground_verified=true, confirmed Clock in display 3 via ui-current and 39 nodes observed, verified bounds [0,0,720,1280], geometry display_id=3, rotation=0. Physical primary remained ChatGPT, mTopFocusedDisplayId=0 and FocusedDisplayId=0 at checkpoints. Debian remained on display 2. Managed displays deliberately retained as app-owned resources; Clock was left on the secondary display. No real alarm/timer started.
+- Initial default ui-current and initial unsupported alias failed before the correct route; no physical fallback observed. No claim that all commands or all background tasks work.
+
+## Unresolved
+- 5.1.56 WebSocketCommandServer still checks MobileAccessibilityService.instance for commands other than capability and ping/core/device. Source confirms global dependency; no live unbind test during concurrent development. 5.1.57 router removes the old direct gate in candidate source, but compilation failed in observed build. Do not claim fix deployed.
+- Raw Terminal task record has intent flags 0x10800000; this alone does not prove actual HyperOS Clear All guest continuity. Live Clear All, active-job shutdown, Force Stop/rebind, notification/app Disconnect & Exit, new reboot, full network loss and locked recovery not independently induced on this APK, to avoid interrupting concurrent implementation/current phone use.
+- Prior Codex lifecycle report contains mixed-version evidence including 5.1.53 force-stop failure and 5.1.55/56 candidate backend checks; it does not itself prove 5.1.56 lifecycle acceptance. Current live 5.1.56 is newer than that report's installation statement. No UX/UI acceptance.
+
+No source edits, new deployment, permissions change, stop, reboot or merge by independent reviewer. Evidence: NOVA direct processes 4128,4761,5824,6114,6424,7421; POCO processes 4000,4285,4561,4685,5582,5756,6325,7087,7340. Local engineering report docs/acceptance/2026-12-16-Runtime-Independence-Unified-Lifecycle.md.
