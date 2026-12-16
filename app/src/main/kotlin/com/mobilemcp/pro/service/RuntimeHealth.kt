@@ -22,7 +22,8 @@ internal object RuntimeHealth {
             service?.rootInActiveWindow?.let { it.recycle(); true } == true
         }.getOrDefault(false)
         return NativeCapabilities.objectOf("enabled" to enabled, "bound" to bound,
-            "locked" to locked, "window_available" to window)
+            "locked" to locked, "window_available" to window,
+            "cached_secondary_displays" to (service?.cachedSecondaryDisplays ?: 0), "generation" to MobileAccessibilityService.generation)
     }
 
     fun core(c: Context, starts: Long? = null) = JsonObject().apply {
@@ -39,6 +40,13 @@ internal object RuntimeHealth {
                 "projection_pilots_retired")) addProperty(field, true)
         starts?.let { addProperty("input_starts", it) }
         add("accessibility", accessibility(c))
+        val policy = ConnectionForegroundService.policy(c)
+        add("listener", NativeCapabilities.objectOf(
+            "state" to ConnectionForegroundService.state,
+            "start_source" to ConnectionForegroundService.startSource,
+            "auto_resume" to policy.enabled, "manually_stopped" to policy.manuallyStopped,
+            "resume_allowed" to policy.allowed))
+        add("window_capture", CaptureStats.snapshot())
     }
 
     fun catalog(c: Context): JsonObject {

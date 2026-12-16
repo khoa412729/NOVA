@@ -113,6 +113,7 @@ private fun AccessibilityRuntime.windowGeometry(selected: SelectedRoot): WindowG
 }
 
 internal fun AccessibilityRuntime.resolveUiWindow(pkg: String, display: Int): UiWindow? {
+    if (!attached) return null
     val selected = (if (display == 0) physicalWindow(pkg) else virtualWindow(pkg, display)) ?: return null
     try {
         return UiWindow(selected.root, windowGeometry(selected))

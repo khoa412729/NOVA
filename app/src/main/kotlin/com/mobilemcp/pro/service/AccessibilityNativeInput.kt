@@ -36,6 +36,7 @@ internal fun AccessibilityRuntime.inputBinding(expected:String):InputBinding? {
     // Lifecycle callbacks are delivered on the service main looper. Read
     // the binding there; do potentially blocking IPC only on the worker.
     val task=java.util.concurrent.FutureTask<InputBinding?> {
+        if (!attached) return@FutureTask null
         val im=service.inputMethod ?: return@FutureTask null
         val info=im.currentInputEditorInfo ?: return@FutureTask null
         if(!im.currentInputStarted || info.packageName!=expected)return@FutureTask null

@@ -39,20 +39,30 @@ internal object WirelessAdb {
         recovery=java.util.concurrent.Executors.newSingleThreadScheduledExecutor().also{
             it.scheduleWithFixedDelay({
                 try{
-                    synchronized(lock){
-                        if(preferences(app).getBoolean("reconnect",false) && activeStreams==0 && (manager?.isConnected!=true || needsReconnect)){
-                            try{manager?.disconnect()}catch(_:Exception){}
-                            val saved=preferences(app).getString("last_success",null)
-                            val ep=saved?.let { runCatching { parseEndpoint(it) }.getOrNull() }
-                            val direct=ep?.let { connect(app,it.second,it.first) }
-                            val r=if(direct?.get("connected")?.asBoolean==true) direct else connect(app,null)
-                            if(r.get("connected").asBoolean){needsReconnect=false;lastRecoveredAt=System.currentTimeMillis();recoveries++}
-                        }
-                    }
+                    synchronized(lock) { recoverIfIdle(app) }
                 }catch(e:Exception){lastError=e.javaClass.simpleName}
             },0,5,TimeUnit.SECONDS)
         }
     }
+    // Called under lock before borrowing a stream or from the periodic health check.
+    // Restore the connection only. Never execute a caller's action twice.
+    private fun recoverIfIdle(c: Context) {
+        if (activeStreams != 0 || !preferences(c).getBoolean("reconnect", false)) return
+        if (!needsReconnect && manager?.isConnected == true) return
+        RequestDeadline.checkTime()
+        try { manager?.disconnect() } catch (_: Exception) {}
+        manager = null
+        val saved = preferences(c).getString("last_success", null)
+        val ep = saved?.let { runCatching { parseEndpoint(it) }.getOrNull() }
+        val direct = ep?.let { connect(c, it.second, it.first) }
+        RequestDeadline.checkTime()
+        val result = if (direct?.get("connected")?.asBoolean == true) direct else connect(c, null)
+        if (result.get("connected").asBoolean) {
+            lastRecoveredAt = System.currentTimeMillis()
+            recoveries++
+        }
+    }
+
     @Synchronized fun stopRecovery(){
         recovery?.shutdownNow();recovery=null
     }
@@ -116,12 +126,13 @@ internal object WirelessAdb {
     }
     fun status(c:Context)=JsonObject().apply{
         val m=manager
-        val connected=try{m?.isConnected==true}catch(_:Exception){false}
+        val connected=try{!needsReconnect && m?.isConnected==true}catch(_:Exception){false}
         addProperty("client","libadb-android 3.1.1")
         addProperty("identity_created",java.io.File(c.filesDir,"wireless-adb.identity").isFile)
         addProperty("connected",connected)
         addProperty("endpoint",lastEndpoint)
         addProperty("last_error",lastError)
+        addProperty("recovery_pending",needsReconnect)
         addProperty("auto_reconnect",preferences(c).getBoolean("reconnect",false))
         addProperty("recovery_count",recoveries)
         addProperty("last_recovery_ms",lastRecoveredAt)
@@ -143,12 +154,15 @@ internal object WirelessAdb {
             val ok=if(port==null)m.connectTls(c,10000) else m.connect(host,port)
             lastError=if(ok || m.isConnected)null else "ADB connection not established"
             if(ok && port!=null)preferences(c).edit().putString("last_success","$host:$port").apply()
-            if(ok || m.isConnected)preferences(c).edit().putBoolean("reconnect",true).apply()
+            if (ok) needsReconnect = false
+            if (ok || m.isConnected) preferences(c).edit().putBoolean("reconnect",true).apply()
         }catch(e:Exception){lastError=e.javaClass.simpleName}
         status(c)
     }
     fun <T> withConnection(c:Context,action:(AbsAdbConnectionManager)->T):T {
         val m=synchronized(lock){
+            RequestDeadline.checkTime()
+            recoverIfIdle(c)
             RequestDeadline.checkTime()
             client(c).also {
                 check(it.isConnected){"ADB not connected"}
@@ -156,10 +170,16 @@ internal object WirelessAdb {
             }
         }
         try { return action(m) }
-        finally { synchronized(lock){activeStreams--} }
+        catch (error: java.io.IOException) {
+            synchronized(lock) {
+                if (manager === m && (error is java.net.SocketException || error is java.io.EOFException || !m.isConnected))
+                    needsReconnect = true
+            }
+            throw error
+        } finally { synchronized(lock){activeStreams--} }
     }
     fun probe(c:Context):JsonObject {
-        val result=status(c)
+        val result=JsonObject()
         try {
             // Only id is read-only and safe to repeat after a truncated ADB response.
             val output=withConnection(c){m->
@@ -175,16 +195,16 @@ internal object WirelessAdb {
                 @Suppress("UNREACHABLE_CODE")
                 error("Missing identity")
             }
-            needsReconnect=false
             result.addProperty("shell_identity",output.trim())
             result.addProperty("outcome_verified",Regex("uid=2000\\(shell\\)").containsMatchIn(output))
         }catch(e:Exception){
             if(e is java.io.IOException && manager?.isConnected==true)needsReconnect=true
             result.addProperty("outcome_verified",false);result.addProperty("probe_error",e.message?:e.javaClass.simpleName)}
-        return result
+        return status(c).apply { result.entrySet().forEach { add(it.key, it.value) } }
     }
     fun disconnect(c:Context):JsonObject=synchronized(lock){
         preferences(c).edit().putBoolean("reconnect",false).apply()
+        needsReconnect=false
         try{manager?.disconnect();lastError=null}catch(e:Exception){lastError=e.javaClass.simpleName}
         status(c)
     }

@@ -4,6 +4,13 @@ import ui_agent as u,graph_runner as gr,recipe_runner as rr
 import local_vision as lv,vision_agent as v
 import json,sys,time,subprocess,select,fcntl,uuid,statistics,os,re
 BASE=u.BASE
+class CommandError(RuntimeError):
+    """Preserve native receipts, including partial and cancelled jobs."""
+    def __init__(self, response):
+        super().__init__(response.get("error", "Rejected"))
+        self.status = response.get("status")
+        self.data = response.get("data")
+
 class Session:
     def _start(self):
         self._last_window_shot_started=None
@@ -20,14 +27,17 @@ class Session:
             except subprocess.TimeoutExpired:p.kill();p.wait(timeout=2)
         if p.stdout:p.stdout.close()
     def __enter__(self):
+        self._establish()
+        return self
+    def _establish(self):
         # Establish a read-only handshake before exposing any operation to callers.
         # Only a classified pre-dispatch network failure allows one fresh connection.
         for attempt in range(2):
             self._start()
             try:
-                self.handshake=self.call("ping")
+                self.handshake=self._exchange("ping")["data"]
                 if self.handshake.get("pong") is not True:raise RuntimeError("Session ping not verified")
-                return self
+                return
             except Exception as err:
                 self._close()
                 if attempt or str(err)!="Session handshake transient; no dispatch":raise
@@ -35,10 +45,16 @@ class Session:
         raise RuntimeError("Session unavailable")
     def __exit__(self,*args):
         self._close()
+        self.p=None
     def call(self,action,params=None):
         return self.response(action,params)["data"]
     def response(self,action,params=None):
-        if self.p.poll() is not None:raise RuntimeError("Session ended")
+        if self.p is None:raise RuntimeError("Session ended")
+        if self.p.poll() is not None:
+            self._close()
+            self._establish()
+        return self._exchange(action,params)
+    def _exchange(self,action,params=None):
         if action in {"window-shot","screenshot"}:
             # Android AccessibilityService requires >333 ms between requests
             # to the same window. Use a short transport margin, not a retry loop.
@@ -47,13 +63,20 @@ class Session:
                 delay=.40-(time.monotonic()-last)
                 if delay>0:time.sleep(delay)
             self._last_window_shot_started=time.monotonic()
-        self.p.stdin.write(json.dumps({"action":action,"params":params},ensure_ascii=False)+"\n");self.p.stdin.flush()
-        if not select.select([self.p.stdout],[],[],u.request_timeout(action,params)+3)[0]:
-            self.p.terminate();raise RuntimeError("Transport timeout; outcome uncertain")
+        timeout=u.request_timeout(action,params)+3
+        try:
+            self.p.stdin.write(json.dumps({"action":action,"params":params},ensure_ascii=False)+"\n")
+            self.p.stdin.flush()
+        except OSError as err:
+            self._close()
+            raise RuntimeError("Connection closed; outcome uncertain") from err
+        if not select.select([self.p.stdout],[],[],timeout)[0]:
+            self.p.terminate();self._close();raise RuntimeError("Transport timeout; outcome uncertain")
         raw=self.p.stdout.readline()
-        if not raw:raise RuntimeError("Connection closed; outcome uncertain")
+        if not raw:
+            self._close();raise RuntimeError("Connection closed; outcome uncertain")
         d=json.loads(raw)
-        if not d.get("ok"):raise RuntimeError(d.get("error","Rejected"))
+        if not d.get("ok"):raise CommandError(d)
         return d
 def geometry_valid(f):
     g=f.get("geometry",{});b=g.get("window_bounds",[]);size=g.get("display_size",[])

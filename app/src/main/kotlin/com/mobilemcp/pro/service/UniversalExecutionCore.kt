@@ -11,8 +11,6 @@ import android.os.SystemClock
 import android.view.accessibility.AccessibilityNodeInfo as Node
 import com.google.gson.JsonObject
 import com.mobilemcp.pro.model.*
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 
 private fun JsonObject.str(k:String)=get(k)?.asString.orEmpty()
 private fun JsonObject.flag(k:String)=get(k)?.asBoolean==true
@@ -20,7 +18,7 @@ private fun result(id:String?,status:ExecutionStatus=ExecutionStatus.COMPLETED,b
     CommandResponse.success(id,JsonObject().apply(block),status)
 
 internal fun AccessibilityRuntime.rootFor(pkg:String,display:Int):Node? {
-    if(getSystemService(KeyguardManager::class.java)?.isDeviceLocked==true)return null
+    if(!attached || getSystemService(KeyguardManager::class.java)?.isDeviceLocked==true)return null
     if(display!=0)return virtualEditorRoot(pkg,display)
     val root=service.rootInActiveWindow ?: return null
     if(pkg.isNotBlank() && root.packageName?.toString()!=pkg){root.recycle();return null}
@@ -47,6 +45,7 @@ private fun AccessibilityRuntime.executeCommand(r:CommandRequest):CommandRespons
                     .putExtra("input_lab",input).putExtra("gesture_lab",!input && p.flag("gesture_lab"))
                 val options=android.app.ActivityOptions.makeBasic().setLaunchDisplayId(p.get("display_id")?.asInt ?: 0)
                 RequestDeadline.checkTime()
+                if (!attached) return fail("Accessibility temporarily unavailable")
                 startActivity(intent,options.toBundle())
                 result(id,ExecutionStatus.DISPATCHED){
                     addProperty("launch_requested",target.name);addProperty("outcome_verified",false)
@@ -75,6 +74,7 @@ private fun AccessibilityRuntime.executeCommand(r:CommandRequest):CommandRespons
                 val intent=packageManager.getLaunchIntentForPackage(pkg)?:return fail("No launch activity for $pkg")
                 intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 RequestDeadline.checkTime()
+                if (!attached) return fail("Accessibility temporarily unavailable")
                 if(display==0) startActivity(intent)
                 else {
                     val dm=getSystemService(android.hardware.display.DisplayManager::class.java)
@@ -83,6 +83,7 @@ private fun AccessibilityRuntime.executeCommand(r:CommandRequest):CommandRespons
                         return fail("Android does not allow this activity on requested display")
                     val options=android.app.ActivityOptions.makeBasic().setLaunchDisplayId(display)
                     RequestDeadline.checkTime()
+                    if (!attached) return fail("Accessibility temporarily unavailable")
                     startActivity(intent,options.toBundle())
                 }
                 val duration=p.get("wait_ms")?.asLong?:1500L
@@ -91,7 +92,7 @@ private fun AccessibilityRuntime.executeCommand(r:CommandRequest):CommandRespons
                     val root=rootFor(pkg,display)
                     if(root!=null){root.recycle();verified=true;break}
                     val remaining=RequestDeadline.remaining((duration-(SystemClock.elapsedRealtime()-start)).coerceAtLeast(0L))
-                    if(remaining<=0)break
+                    if(!attached || remaining<=0)break
                     synchronized(uiChange){uiChange.wait(minOf(remaining,100L))}
                 }while(true)
                 result(id,if(verified)ExecutionStatus.COMPLETED else ExecutionStatus.DISPATCHED){
@@ -127,6 +128,7 @@ private fun AccessibilityRuntime.globalKey(id:String?,key:String):CommandRespons
         else->return CommandResponse.error(id,"Unknown navigation key")
     }
     if(getSystemService(KeyguardManager::class.java)?.isDeviceLocked==true)return CommandResponse.error(id,"Device locked")
+    if (!attached) return CommandResponse.error(id,"Accessibility temporarily unavailable")
     return if(service.performGlobalAction(action))result(id,ExecutionStatus.DISPATCHED){addProperty("performed",key);addProperty("outcome_verified",false)}
     else CommandResponse.error(id,"Android rejected global action")
 }
@@ -150,19 +152,13 @@ private fun AccessibilityRuntime.observeWindow(id: String?, p: JsonObject, pkg: 
         } finally {
             window.root.recycle()
         }
+        if (!attached) return CommandResponse.error(id, "Accessibility temporarily unavailable")
         if (sample != null) {
             RequestDeadline.checkTime()
             val (data, frame) = sample
             val page = observationPage(id, data, p)
-            if (page.success) {
-                if (display == 0) {
-                    uiFrame = frame
-                    uiObservation = data
-                } else {
-                    virtualEditorFrames[display] = frame
-                    virtualObservations[display] = data
-                }
-            }
+            if (page.success && !publish(display, frame, data))
+                return CommandResponse.error(id, "Requested window unavailable")
             return page
         }
         // Share the original observation and request budgets across attempts.
@@ -189,9 +185,8 @@ private fun AccessibilityRuntime.executeUi(r:CommandRequest,p:JsonObject):Comman
         val actual=root.packageName?.toString().orEmpty()
         val capture=r.command in setOf("ui_screenshot","screenshot")
         if(observe){
-            val frame=if(display==0)uiFrame else virtualEditorFrames[display]
-            val data=if(display==0)uiObservation else virtualObservations[display]
-            if(frame==null||data==null||frame.token!=p.str("page_snapshot")||frame.pkg!=actual||frame.window!=root.windowId)return fail("Observation unavailable")
+            val (frame, data) = observations[display] ?: return fail("Observation unavailable")
+            if(frame.token!=p.str("page_snapshot")||frame.pkg!=actual||frame.window!=root.windowId)return fail("Observation unavailable")
             if (display != 0 && geometryMismatch(frame,window.geometry.json(gson).toString()) != null)
                 return fail("Observation unavailable")
             return observationPage(id,data,p)
@@ -200,8 +195,7 @@ private fun AccessibilityRuntime.executeUi(r:CommandRequest,p:JsonObject):Comman
         val navigation=isNavigationAction(action)
         platformInteractionError(actual,action,effect,capture)?.let { return fail(it) }
         if(pkg.isBlank())return fail("Target package required for interaction")
-        val frame=if(display==0)uiFrame else virtualEditorFrames[display]
-        if(frame==null)return fail("Target observation changed")
+        val frame = observations[display]?.first ?: return fail("Target observation changed")
         observationMismatch(frame,p.str("snapshot"),actual,root.windowId)?.let { return fail(it) }
         geometryMismatch(frame,window.geometry.json(gson).toString())?.let { return fail(it) }
         sensitiveFrameError(frame)?.let { return fail(it) }
@@ -210,7 +204,7 @@ private fun AccessibilityRuntime.executeUi(r:CommandRequest,p:JsonObject):Comman
                 read={snapshot(window,false,frame.budget).second},
                 recheck={currentGeometry(actual,display)}) ?: return fail("Window geometry changed")
             captureFrameError(fresh)?.let { return fail(it) }
-            return captureAppWindow(root.windowId,actual,id,frame.geometry,display)
+            return captureAppWindow(fresh,id,display)
         }
         actionAuthorizationError(effect, { p.flag("confirmed") })?.let { return fail(it) }
         if(navigation){
@@ -223,8 +217,9 @@ private fun AccessibilityRuntime.executeUi(r:CommandRequest,p:JsonObject):Comman
                 read={snapshot(window,false,frame.budget).second},
                 recheck={currentGeometry(actual,display)}) ?: return fail("Window geometry changed")
             gestureFrameError(frame,fresh)?.let { return fail(it) }
+            if (!attached) return fail("Accessibility temporarily unavailable")
             val answer=gesture(id,p,frame,display)
-            if(display==0)uiFrame=null else virtualEditorFrames.remove(display)
+            observations.remove(display)
             return answer
         }
         val target=frame.targets[p.str("node")]?:return fail("Node not in observation")
@@ -236,6 +231,7 @@ private fun AccessibilityRuntime.executeUi(r:CommandRequest,p:JsonObject):Comman
             actionEffectError(action,effect,label)?.let { return fail(it) }
             var verified=false
             RequestDeadline.checkTime()
+            if (!attached) return fail("Accessibility temporarily unavailable")
             val accepted=when(action){
                 "click"->n.performAction(Node.ACTION_CLICK)
                 "long_click"->n.performAction(Node.ACTION_LONG_CLICK)
@@ -285,6 +281,8 @@ private fun AccessibilityRuntime.executeUi(r:CommandRequest,p:JsonObject):Comman
                     }
                     val (binding,reason)=awaitVerifiedBinding(actual,original,start,end,::valid)
                     if(binding==null||!valid()||inputGeneration.get()!=binding.generation)return fail(reason)
+                    RequestDeadline.checkTime()
+                    if (!attached) return fail("Accessibility temporarily unavailable")
                     val conn=binding.connection
                     when(action){
                         "ime_search"->{
@@ -324,7 +322,7 @@ private fun AccessibilityRuntime.executeUi(r:CommandRequest,p:JsonObject):Comman
                 }
                 else->return fail("Unknown action: $action")
             }
-            if(display==0)uiFrame=null else virtualEditorFrames.remove(display)
+            observations.remove(display)
             return if(accepted)result(id,if(verified)ExecutionStatus.COMPLETED else ExecutionStatus.DISPATCHED){
                 addProperty("performed",action);addProperty("outcome_verified",verified);addProperty("display_id",display)
             }else fail("Android rejected action")
@@ -373,14 +371,23 @@ private fun AccessibilityRuntime.gesture(id:String?,p:JsonObject,frame:UiFrame,d
             else->return fail("Unknown gesture")
         }
     }
-    val latch=CountDownLatch(1);var completed=false
-    RequestDeadline.checkTime()
-    val accepted=service.dispatchGesture(builder.build(),object:AccessibilityService.GestureResultCallback(){
-        override fun onCompleted(g:GestureDescription?){completed=true;latch.countDown()}
-        override fun onCancelled(g:GestureDescription?){latch.countDown()}
-    },null)
-    if(!accepted)return fail("Android rejected gesture")
-    val received=latch.await(RequestDeadline.remaining(total+5000),TimeUnit.MILLISECONDS)
-    if(received&&!completed)return fail("Android cancelled gesture")
+    val pending = PendingCallback<Boolean> {}
+    callbacks.add(pending)
+    val completed = try {
+        RequestDeadline.checkTime()
+        if (!attached) return fail("Accessibility temporarily unavailable")
+        val accepted = service.dispatchGesture(builder.build(), object : AccessibilityService.GestureResultCallback() {
+            override fun onCompleted(g: GestureDescription?) = pending.deliver(true)
+            override fun onCancelled(g: GestureDescription?) = pending.deliver(false)
+        }, null)
+        if (!accepted) return fail("Android rejected gesture")
+        pending.take(RequestDeadline.remaining(total + 5000))
+    } finally {
+        callbacks.remove(pending)
+        pending.close()
+    }
+    if (completed == false) return fail("Android cancelled gesture")
+    // A detached binding cannot confirm an input that Android already accepted.
+    val received = completed == true
     return result(id,if(received)ExecutionStatus.COMPLETED else ExecutionStatus.PENDING){addProperty("performed",action);addProperty("gesture_completed",received);addProperty("outcome_verified",false)}
 }

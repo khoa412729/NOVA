@@ -18,7 +18,6 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
     private var isServerRunning = false
-    private var resumeAttempted = false
     private val localPrefs get() = getSharedPreferences("local_pilot", MODE_PRIVATE)
     private val folderPicker=registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()){ result ->
         val data=result.data
@@ -48,12 +47,11 @@ class MainActivity : AppCompatActivity() {
     }
     override fun onResume() {
         super.onResume()
-        if(ConnectionForegroundService.state=="STOPPED" || ConnectionForegroundService.state=="ERROR")resumeAttempted=false
         updateAccessibilityStatus()
         updateIPAddress()
         refresh.removeCallbacks(refreshStatus)
         refresh.post(refreshStatus)
-        resumeServerIfEnabled()
+        ConnectionForegroundService.resumeIfEnabled(this, "activity_resume")
     }
 
     override fun onPause() {
@@ -62,11 +60,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupUI() {
-        binding.switchResumeServer.isChecked = localPrefs.getBoolean("resume_server_on_open", false)
+        binding.switchResumeServer.isChecked = ConnectionForegroundService.policy(this).enabled
         binding.switchResumeServer.setOnCheckedChangeListener { _, enabled ->
-            localPrefs.edit().putBoolean("resume_server_on_open", enabled).apply()
-            resumeAttempted = false
-            if (enabled) resumeServerIfEnabled()
+            if (enabled != ConnectionForegroundService.policy(this).enabled)
+                ConnectionForegroundService.setResume(this, enabled)
         }
         binding.btnToggleServer.setOnClickListener {
             if (isServerRunning) stopServer() else startServer()
@@ -108,18 +105,9 @@ class MainActivity : AppCompatActivity() {
         updateIPAddress()
     }
 
-    private fun resumeServerIfEnabled() {
-        if (resumeAttempted || isServerRunning || !localPrefs.getBoolean("resume_server_on_open", false)) return
-        val token = localPrefs.getString("token", null) ?: return
-        if (!token.matches(Regex("[0-9a-f]{64}"))) return
-        resumeAttempted = true
-        startServerWithToken(token)
-    }
-
     private fun startServer() {
         val saved = localPrefs.getString("token", null)
         if (saved != null && saved.matches(Regex("[0-9a-f]{64}"))) {
-            resumeAttempted = true
             startServerWithToken(saved)
             return
         }
@@ -161,20 +149,18 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun stopServer() {
-        localPrefs.edit().putBoolean("resume_server_on_open", false).apply()
-        resumeAttempted = true
-        binding.switchResumeServer.isChecked = false
-        stopService(Intent(this, ConnectionForegroundService::class.java))
+        ConnectionForegroundService.manualStop(this)
         syncServiceState()
     }
 
     private fun syncServiceState() {
         val state = ConnectionForegroundService.state
         isServerRunning = state == "STARTING" || state == "RUNNING"
-        val resumeEnabled = localPrefs.getBoolean("resume_server_on_open", false)
+        val resumeEnabled = ConnectionForegroundService.policy(this).enabled
         if (binding.switchResumeServer.isChecked != resumeEnabled) binding.switchResumeServer.isChecked = resumeEnabled
         binding.btnToggleServer.text = getString(if(isServerRunning) R.string.btn_stop_server else R.string.btn_start_server)
-        binding.tvStatus.text = state
+        val paused = state == "STOPPED" && resumeEnabled && ConnectionForegroundService.policy(this).manuallyStopped
+        binding.tvStatus.text = if (paused) "Stopped · start to resume" else state
         setStatusColor(when(state){
             "RUNNING" -> R.color.status_connected
             "STARTING" -> R.color.status_waiting

@@ -43,7 +43,11 @@ class VirtualSession:
         self.did=None;self.scrcpy=None;self.xserver=None;self.tmp=None;self.log=None;self.xlog=None
         self.closed=False;self.seq=0;self.diagnostics={};self.sdk_controls=bool(sdk_controls);self.local_ime=bool(local_ime);self.title="POCO-Virtual-"+secrets.token_hex(8)
     def __enter__(self):
-        self.before=displays(self.serial);self.host=activities(self.serial).get(0)
+        try:self.before=displays(self.serial)
+        except (RuntimeError,subprocess.TimeoutExpired):
+            ensure_paired_transport(self.serial)
+            self.before=displays(self.serial)
+        self.host=activities(self.serial).get(0)
         if self.host==self.package:raise RuntimeError("Target is active on physical display; choose distinct app")
         self.tmp=tempfile.TemporaryDirectory(prefix="poco-virtual-")
         folder=Path(self.tmp.name);auth=folder/"Xauthority";auth.touch(mode=0o600)
@@ -195,9 +199,8 @@ def physical_foreground(call=None):
 def choose_backend(serial,package):
     if physical_foreground()==package:
         return {"backend":"physical","display":0,"package":package,"reason":"target_already_foreground","transport":"droidpilot_local"}
-    try:available=adb(serial,"get-state",timeout=3).strip()=="device"
-    except (RuntimeError,subprocess.TimeoutExpired):available=False
-    if not available:
+    try:ensure_paired_transport(serial)
+    except (OSError,RuntimeError,subprocess.TimeoutExpired):
         import local_virtual_backend as local
         if local.available():return {"backend":"virtual","package":package,"reason":"preserve_physical_foreground","transport":"embedded_local"}
         raise RuntimeError("Neither paired ADB nor embedded shell transport is available; physical workflow remains available")

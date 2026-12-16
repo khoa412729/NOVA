@@ -364,12 +364,7 @@ def serve_virtual(serial,package,*,sdk_controls=False,auto=False,local=False):
         nonlocal connection
         if connection is None:
             connection=pool.enter_context(rt.Session())
-        try:return connection.call(action,params)
-        except (OSError,RuntimeError):
-            # Reconnection is for a later request only.
-            pool.close()
-            connection=None
-            raise
+        return connection.call(action,params)
     if local:
         import local_virtual_backend as lb
         route["transport"]="embedded_local"
@@ -385,7 +380,7 @@ def serve_virtual(serial,package,*,sdk_controls=False,auto=False,local=False):
                 if op=="close":break
                 if op not in commands:raise ValueError("Operation unavailable on selected backend")
                 recovery=None
-                if (auto or local) and not physical and op!="recover":
+                if not physical and op!="recover":
                     sess,recovery=vb.preflight_recovery(sess)
                     if recovery is not None and op not in ("status","frame","observe"):
                         print(json.dumps({"ok":False,"op":op,"state":"REOBSERVE_REQUIRED","recovery":recovery,"action_dispatched":False}),flush=True)

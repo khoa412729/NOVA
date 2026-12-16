@@ -1,80 +1,156 @@
 package com.mobilemcp.pro.service
 
 import android.accessibilityservice.AccessibilityService
-import android.accessibilityservice.GestureDescription
-import android.content.Intent
+import android.accessibilityservice.AccessibilityService.ScreenshotResult
+import android.accessibilityservice.AccessibilityService.TakeScreenshotCallback
 import android.graphics.Bitmap
-import android.graphics.Path
 import android.os.Build
 import android.util.Base64
-import android.util.Log
-import android.view.accessibility.AccessibilityEvent
-import android.view.accessibility.AccessibilityNodeInfo
-import com.google.gson.Gson
 import com.google.gson.JsonObject
-import com.mobilemcp.pro.model.CommandRequest
 import com.mobilemcp.pro.model.CommandResponse
-import com.mobilemcp.pro.model.UINode
-import com.mobilemcp.pro.server.WebSocketCommandServer
-import kotlinx.coroutines.*
 import java.io.ByteArrayOutputStream
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
+import java.util.concurrent.Executor
+import java.util.concurrent.atomic.AtomicLong
 
-import android.accessibilityservice.AccessibilityService.*
-import android.content.ContextWrapper
+internal object CaptureStats {
+    val requests = AtomicLong()
+    val timeouts = AtomicLong()
+    val retries = AtomicLong()
+    val intervalErrors = AtomicLong()
+    val recoveredTimeouts = AtomicLong()
+    val internalErrors = AtomicLong()
+    val recoveredInternal = AtomicLong()
+    val discarded = AtomicLong()
+    fun snapshot() = NativeCapabilities.objectOf(
+        "requests" to requests.get(), "callback_timeouts" to timeouts.get(),
+        "interval_rejections" to intervalErrors.get(), "timeout_recoveries" to recoveredTimeouts.get(),
+        "internal_errors" to internalErrors.get(), "internal_recoveries" to recoveredInternal.get(),
+        "read_retries" to retries.get(), "discarded_buffers" to discarded.get())
+}
+
+// A rate rejection never started a capture. Keep its retry independent
+// of callback loss and Android's transient internal capture failure.
+internal enum class CaptureFailure { INTERVAL, TIMEOUT, INTERNAL }
+
+internal fun captureFailure(error: Int?): CaptureFailure? = when (error) {
+    null -> CaptureFailure.TIMEOUT
+    AccessibilityService.ERROR_TAKE_SCREENSHOT_INTERVAL_TIME_SHORT -> CaptureFailure.INTERVAL
+    AccessibilityService.ERROR_TAKE_SCREENSHOT_INTERNAL_ERROR -> CaptureFailure.INTERNAL
+    else -> null
+}
+
+private data class Capture(val result: ScreenshotResult? = null, val error: Int? = null)
+// Callback only transfers ownership. Copying pixels and JPEG encoding stay on the request worker.
+private val handoff = Executor { it.run() }
 
 @android.annotation.TargetApi(34)
-internal fun AccessibilityRuntime.captureAppWindow(window:Int,pkg:String,id:String?,expectedGeometry:String,display:Int=0):CommandResponse {
-    val latch=CountDownLatch(1)
-    val lock=Any()
-    var expired=false
-    var result:Bitmap?=null
-    var failure=-1
-    RequestDeadline.checkTime()
-    service.takeScreenshotOfWindow(window,mainExecutor,object:TakeScreenshotCallback{
-        override fun onSuccess(s:ScreenshotResult){
-            var copy:Bitmap?=null
-            try{
-                val b=Bitmap.wrapHardwareBuffer(s.hardwareBuffer,s.colorSpace)
-                copy=b?.copy(Bitmap.Config.ARGB_8888,false);b?.recycle()
-            }finally{
-                s.hardwareBuffer.close()
-                synchronized(lock){if(expired)copy?.recycle() else result=copy}
-                latch.countDown()
-            }
+private fun AccessibilityRuntime.requestScreenshot(window: Int): Capture? {
+    val pending = PendingCallback<Capture> {
+        it.result?.hardwareBuffer?.let { buffer ->
+            buffer.close()
+            CaptureStats.discarded.incrementAndGet()
         }
-        override fun onFailure(errorCode:Int){synchronized(lock){failure=errorCode};latch.countDown()}
-    })
-    if(!latch.await(RequestDeadline.remaining(5000),TimeUnit.MILLISECONDS)){
-        synchronized(lock){expired=true;result?.recycle();result=null}
-        return CommandResponse.error(id,"Screenshot timeout")
     }
-    val b=synchronized(lock){result} ?: return CommandResponse.error(id,"Window screenshot unavailable (code "+failure+")")
-    try{
-        val current=currentGeometry(pkg,display) ?: return CommandResponse.error(id,"App changed")
-        if (current.rootWindowId != window || !current.validFor(display))
-            return CommandResponse.error(id,"Window geometry changed; observe again")
-        val geo=current.json(gson)
-        if(geo.toString()!=expectedGeometry)return CommandResponse.error(id,"Window geometry changed; observe again")
-        val out=ByteArrayOutputStream()
-        for(quality in listOf(65,55,45,35,25,15)) {
+    callbacks.add(pending)
+    try {
+        RequestDeadline.checkTime()
+        if (!attached) return null
+        CaptureStats.requests.incrementAndGet()
+        service.takeScreenshotOfWindow(window, handoff, object : TakeScreenshotCallback {
+            override fun onSuccess(s: ScreenshotResult) = pending.deliver(Capture(result = s))
+            override fun onFailure(errorCode: Int) = pending.deliver(Capture(error = errorCode))
+        })
+        return pending.take(RequestDeadline.remaining(5000))
+    } finally {
+        callbacks.remove(pending)
+        pending.close()
+    }
+}
+
+private fun AccessibilityRuntime.unchangedForCapture(frame: UiFrame, display: Int): Boolean {
+    val current = resolveUiWindow(frame.pkg, display) ?: return false
+    try {
+        if (current.root.windowId != frame.window || current.geometry.json(gson).toString() != frame.geometry)
+            return false
+        val checked = stableObservation(display, current.geometry,
+            read = { snapshot(current, false, frame.budget).second },
+            recheck = { currentGeometry(frame.pkg, display) }) ?: return false
+        return captureFrameError(checked) == null && frame.fingerprint == checked.fingerprint
+    } finally {
+        current.root.recycle()
+    }
+}
+
+@android.annotation.TargetApi(34)
+internal fun AccessibilityRuntime.captureAppWindow(frame: UiFrame, id: String?, display: Int): CommandResponse {
+    fun fail(message: String) = CommandResponse.error(id, message)
+    if (Build.VERSION.SDK_INT < 34) return fail("Window screenshot unavailable on this Android version")
+    val retried = mutableSetOf<CaptureFailure>()
+    var shot: ScreenshotResult
+    while (true) {
+        val capture = requestScreenshot(frame.window)
+        if (capture?.result != null) {
+            shot = capture.result
+            break
+        }
+        if (!attached) return fail("Accessibility temporarily unavailable")
+        val reason = captureFailure(capture?.error)
+        when (reason) {
+            CaptureFailure.INTERVAL -> CaptureStats.intervalErrors.incrementAndGet()
+            CaptureFailure.TIMEOUT -> CaptureStats.timeouts.incrementAndGet()
+            CaptureFailure.INTERNAL -> CaptureStats.internalErrors.incrementAndGet()
+            null -> return fail("Window screenshot unavailable (code ${capture?.error})")
+        }
+        if (!retried.add(reason) || RequestDeadline.remaining(5000) == 0L)
+            return fail(if (capture == null) "Screenshot timeout" else "Window screenshot unavailable (code ${capture.error})")
+        // A failed callback can also consume Android's per-window interval.
+        // Timeout has already waited longer than that interval.
+        if (reason != CaptureFailure.TIMEOUT) Thread.sleep(RequestDeadline.remaining(400))
+        RequestDeadline.checkTime()
+        if (!unchangedForCapture(frame, display)) return fail("Window changed; observe again")
+        CaptureStats.retries.incrementAndGet()
+    }
+
+    val buffer = shot.hardwareBuffer
+    val bitmap = try {
+        if (!attached) return fail("Accessibility temporarily unavailable")
+        RequestDeadline.checkTime()
+        val hardware = Bitmap.wrapHardwareBuffer(buffer, shot.colorSpace)
+            ?: return fail("Screenshot buffer unavailable")
+        try { hardware.copy(Bitmap.Config.ARGB_8888, false) } finally { hardware.recycle() }
+    } finally {
+        buffer.close()
+    } ?: return fail("Screenshot copy failed")
+    try {
+        val current = currentGeometry(frame.pkg, display) ?: return fail("App changed")
+        val geo = current.json(gson)
+        if (current.rootWindowId != frame.window || !current.validFor(display) || geo.toString() != frame.geometry)
+            return fail("Window geometry changed; observe again")
+        val out = ByteArrayOutputStream()
+        for (quality in listOf(65,55,45,35,25,15)) {
             RequestDeadline.checkTime()
             out.reset()
-            if(!b.compress(Bitmap.CompressFormat.JPEG,quality,out))return CommandResponse.error(id,"Screenshot encoding failed")
-            if(out.size()<=1400000)break
+            if (!bitmap.compress(Bitmap.CompressFormat.JPEG, quality, out)) return fail("Screenshot encoding failed")
+            if (out.size() <= 1400000) break
         }
-        if(out.size()>1400000)return CommandResponse.error(id,"Screenshot too large")
-        return CommandResponse.success(id,JsonObject().apply{
-            addProperty("image",Base64.encodeToString(out.toByteArray(),Base64.NO_WRAP))
-            addProperty("width",b.width);addProperty("height",b.height);addProperty("format","jpeg")
-            add("geometry",geo)
-            // Android's window capture is mapped only when its dimensions agree with the actual bounds.
-            val wb=geo.getAsJsonArray("window_bounds")
-            val mapped=wb!=null && b.width==wb[2].asInt-wb[0].asInt && b.height==wb[3].asInt-wb[1].asInt
-            addProperty("coordinate_mapping_verified",mapped)
-            if(mapped)add("image_bounds_screen",wb)
-
+        if (out.size() > 1400000) return fail("Screenshot too large")
+        if (!attached) return fail("Accessibility temporarily unavailable")
+        if (CaptureFailure.TIMEOUT in retried) CaptureStats.recoveredTimeouts.incrementAndGet()
+        if (CaptureFailure.INTERNAL in retried) CaptureStats.recoveredInternal.incrementAndGet()
+        return CommandResponse.success(id, JsonObject().apply {
+            addProperty("image", Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP))
+            addProperty("width", bitmap.width)
+            addProperty("height", bitmap.height)
+            addProperty("format", "jpeg")
+            addProperty("capture_retried", retried.isNotEmpty())
+            add("geometry", geo)
+            val wb = geo.getAsJsonArray("window_bounds")
+            val mapped = wb != null && bitmap.width == wb[2].asInt - wb[0].asInt &&
+                bitmap.height == wb[3].asInt - wb[1].asInt
+            addProperty("coordinate_mapping_verified", mapped)
+            if (mapped) add("image_bounds_screen", wb)
         })
-    }finally{b.recycle()}
+    } finally {
+        bitmap.recycle()
+    }
 }

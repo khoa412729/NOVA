@@ -70,7 +70,7 @@ class WebSocketCommandServer(
         onConnectionChange(connectedClients.size)
     }
 
-    private val offlineCapabilities by lazy {
+    private val capabilities by lazy {
         com.mobilemcp.pro.service.NativeCapabilities.get(context)
     }
 
@@ -99,7 +99,9 @@ class WebSocketCommandServer(
             return
         }
         val capabilityOp=preliminary.params?.get("op")?.takeIf{it.isJsonPrimitive && it.asJsonPrimitive.isString}?.asString
-        val lane=if(preliminary.command=="capability" && capabilityOp in setOf("device","network","catalog","adb_status","audio_get")) statusExecutor
+        // Health checks must remain reachable during a long job or a binding transition.
+        val lane=if(preliminary.command in setOf("ping","core_info","get_device_info") ||
+            preliminary.command=="capability" && capabilityOp in setOf("device","network","catalog","adb_status","audio_get","jobs","job_list")) statusExecutor
         else if(preliminary.command=="capability" && capabilityOp in setOf("adb_probe","adb_connect","adb_disconnect","embedded_shell_probe")) adbExecutor
         else if(preliminary.command=="capability" && capabilityOp !in setOf("intent_view","intent_settings","file_share","audio_set","notification_reply","media_control")) capabilityExecutor else executor
         try { lane.submit {
@@ -122,14 +124,14 @@ class WebSocketCommandServer(
                     val response = when (request.command) {
                         "ping" -> CommandResponse.success(request.id, com.google.gson.JsonObject().apply { addProperty("pong",true) })
                         "core_info" -> CommandResponse.success(request.id, com.mobilemcp.pro.service.RuntimeHealth.core(context))
-                        else -> offlineCapabilities.handle(request.copy(command="capability",
+                        else -> capabilities.handle(request.copy(command="capability",
                             params=com.google.gson.JsonObject().apply { addProperty("op","device") }))
                     }
                     conn.send(gson.toJson(response))
                     return@submit
                 }
-                if (service == null && request.command == "capability") {
-                    conn.send(gson.toJson(offlineCapabilities.handle(request).copy(id=request.id)))
+                if (request.command == "capability") {
+                    conn.send(gson.toJson(capabilities.handle(request).copy(id=request.id)))
                     return@submit
                 }
                 if (service == null) {

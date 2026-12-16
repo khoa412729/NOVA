@@ -91,3 +91,41 @@ test("page gaps do not produce partial search results",async()=>{
   has_more:!p.page_snapshot,next_offset:1,page_offset:p.page_snapshot?2:0}});
  await assert.rejects(legacy("find",{text:"x"},send,Date.now()+500),/page changed/);
 });
+
+test("persistent transport replaces a lost socket only for the next request",async t=>{
+ const {serve}=require("../ui_session.cjs");
+ const {sent,port}=await server(t,(req,n)=>n===1?null:{success:true,data:{pong:true}});
+ const results=[];
+ await serve(['{"action":"act"}','{"action":"ping"}'],r=>results.push(r),()=>connect(token,port));
+ assert.deepEqual(sent.map(r=>r.command),["ui_act","ping"]);
+ assert.match(results[0].error,/outcome uncertain/);
+ assert.equal(results[1].data.pong,true);
+});
+
+test("connection refusal and authorization are classified without dispatch",async()=>{
+ const {serve}=require("../ui_session.cjs");
+ const results=[];
+ let n=0;
+ await serve(['{"action":"act"}','{"action":"act"}'],r=>results.push(r),async()=>{
+  if(++n===1)throw Object.assign(Error("unavailable"),{code:"ECONNREFUSED"});
+  throw Error("Unexpected server response: 403");
+ });
+ assert.equal(n,2);
+ assert.equal(results[0].error,"Session handshake transient; no dispatch");
+ assert.equal(results[1].error,"Session authorization rejected; no retry");
+});
+
+test("a rejected action leaves an open socket usable",async t=>{
+ const {serve}=require("../ui_session.cjs");
+ const {sent,port}=await server(t,(req,n)=>n===1?
+  {success:false,error:"Requested window unavailable"}:{success:true,data:{pong:true}});
+ let opened=0;
+ const results=[];
+ await serve(['{"action":"observe"}','{"action":"ping"}'],r=>results.push(r),()=>{
+  opened++;return connect(token,port);
+ });
+ assert.equal(opened,1);
+ assert.equal(sent.length,2);
+ assert.equal(results[0].ok,false);
+ assert.equal(results[1].data.pong,true);
+});

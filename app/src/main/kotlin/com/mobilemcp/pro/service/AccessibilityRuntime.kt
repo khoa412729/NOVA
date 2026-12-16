@@ -1,28 +1,12 @@
 package com.mobilemcp.pro.service
 
-import android.accessibilityservice.AccessibilityService
-import android.accessibilityservice.GestureDescription
-import android.content.Intent
-import android.graphics.Bitmap
-import android.graphics.Path
-import android.os.Build
-import android.util.Base64
-import android.util.Log
+import android.content.ContextWrapper
+import android.hardware.display.DisplayManager
 import android.view.accessibility.AccessibilityEvent
-import android.view.accessibility.AccessibilityNodeInfo
 import com.google.gson.Gson
 import com.google.gson.JsonObject
-import com.mobilemcp.pro.model.CommandRequest
-import com.mobilemcp.pro.model.CommandResponse
-import com.mobilemcp.pro.model.UINode
-import com.mobilemcp.pro.server.WebSocketCommandServer
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.*
-import java.io.ByteArrayOutputStream
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
-
-import android.accessibilityservice.AccessibilityService.*
-import android.content.ContextWrapper
 
 internal const val ACCESSIBILITY_RUNTIME_TAG = "MobileAccessibility"
 
@@ -52,7 +36,7 @@ internal class AccessibilityRuntime(val service: MobileAccessibilityService) : C
     internal fun signalInput() { synchronized(inputSignal){inputSignal.notifyAll()} }
     internal fun awaitInputSignal(generation:Long,millis:Long) {
         synchronized(inputSignal) {
-            if(inputGeneration.get()==generation)inputSignal.wait(millis)
+            if(attached && inputGeneration.get()==generation && millis>0)inputSignal.wait(millis)
         }
     }
 
@@ -73,10 +57,26 @@ internal class AccessibilityRuntime(val service: MobileAccessibilityService) : C
             }
         }
 
-    internal var uiFrame: UiFrame?=null
-    internal var uiObservation: JsonObject?=null
-    internal val virtualObservations=mutableMapOf<Int,JsonObject>()
-    internal val virtualEditorFrames=mutableMapOf<Int,UiFrame>()
+    // Publish the frame and its pages together. Removed displays must not retain
+    // UI data for the rest of a long-running service's lifetime.
+    internal val observations = ConcurrentHashMap<Int, Pair<UiFrame, JsonObject>>()
+    private val displays = getSystemService(DisplayManager::class.java)
+    private val displayListener = object : DisplayManager.DisplayListener {
+        override fun onDisplayAdded(displayId: Int) {}
+        override fun onDisplayChanged(displayId: Int) {}
+        override fun onDisplayRemoved(displayId: Int) { observations.remove(displayId) }
+    }
+
+    init {
+        displays?.registerDisplayListener(displayListener, android.os.Handler(mainLooper))
+    }
+
+    internal fun publish(display: Int, frame: UiFrame, data: JsonObject): Boolean {
+        observations[display] = frame to data
+        if (attached && (display == 0 || displays?.getDisplay(display)?.isValid == true)) return true
+        observations.remove(display)
+        return false
+    }
 
     internal fun receiveAccessibilityEvent(event: AccessibilityEvent?) {
         nativeEventClock.signal(event?.packageName?.toString())
@@ -88,7 +88,19 @@ internal class AccessibilityRuntime(val service: MobileAccessibilityService) : C
         }
     }
 
+    internal val callbacks = ConcurrentHashMap.newKeySet<PendingCallback<*>>()
+    internal val attached get() = service.owns(this)
+
     internal fun close() {
+        displays?.unregisterDisplayListener(displayListener)
+        observations.clear()
+        callbacks.forEach { it.close() }
+        synchronized(uiChange) {
+            uiEpoch++
+            uiChange.notifyAll()
+        }
+        inputGeneration.incrementAndGet()
+        signalInput()
         serviceScope.cancel()
     }
 }

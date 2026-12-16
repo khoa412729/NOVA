@@ -2,7 +2,9 @@
 """Request-scoped UI driver; the caller decides actions using observed state."""
 import sys,json,time,pathlib,subprocess,fcntl,base64,re,os,math
 BASE=pathlib.Path(__file__).resolve().parent
-WINDOW_UNAVAILABLE={"No accessible app window","Requested window unavailable or device locked","Requested window unavailable"}
+WINDOW_UNAVAILABLE={"No accessible app window","Requested window unavailable or device locked","Requested window unavailable",
+                    "Accessibility temporarily unavailable","Accessibility service is not running. Enable it in Settings.",
+                    "Window geometry unavailable"}
 COMMANDS=json.loads((BASE/"commands.json").read_text())
 def supported_protocol(core):
     return type(core.get("protocol")) is int and core["protocol"] in (1,2)

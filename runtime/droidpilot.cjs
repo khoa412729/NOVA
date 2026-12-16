@@ -88,7 +88,7 @@ async function connect(token,port=8765) {
   const r=mode==="legacy"?await legacy(action,params??{},send,end):await send(command,defaults?{...params,...defaults}:params);
   return {ok:true,action,status:r.status,data:r.data};
  }
- return {execute,close:()=>ws.terminate()};
+ return {execute,isOpen:()=>ws.readyState===WS.OPEN,close:()=>ws.terminate()};
 }
 async function call(action,token,port=8765,params) {
  const connection=await connect(token,port);

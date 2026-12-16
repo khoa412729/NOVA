@@ -8,7 +8,7 @@ import android.content.Intent
 class PackageUpdateReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) {
-            ConnectionForegroundService.resumeIfEnabled(context)
+            ConnectionForegroundService.resumeIfEnabled(context, "package_update")
         }
     }
 }

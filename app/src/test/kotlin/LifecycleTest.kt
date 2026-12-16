@@ -1,0 +1,82 @@
+package com.mobilemcp.pro.service
+
+import org.junit.Assert.*
+import org.junit.Test
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
+
+class LifecycleTest {
+    @Test fun explicitStopWinsUntilANewStart() {
+        assertTrue(ResumePolicy(true, false).allowed)
+        assertFalse(ResumePolicy(true, true).allowed)
+        assertFalse(ResumePolicy(false, false).allowed)
+        assertFalse(ResumePolicy(false, true).allowed)
+    }
+
+    @Test fun rateLimitDoesNotConsumeCallbackRecovery() {
+        assertEquals(CaptureFailure.INTERVAL, captureFailure(3))
+        assertEquals(CaptureFailure.TIMEOUT, captureFailure(null))
+        assertEquals(CaptureFailure.INTERNAL, captureFailure(1))
+    }
+
+    @Test fun unrelatedCaptureErrorsAreTerminal() {
+        // Access denied, invalid display/window, protected content and unknown errors.
+        for (code in listOf(2, 4, 5, 6, 999)) assertNull(captureFailure(code))
+    }
+
+    @Test fun successfulTransferHasOneOwner() {
+        val released = mutableListOf<Int>()
+        val capture = PendingCallback<Int> { released.add(it) }
+        capture.deliver(1)
+        capture.deliver(2)
+        assertEquals(1, capture.take(0))
+        capture.close()
+        capture.deliver(3)
+        assertEquals(listOf(2, 3), released)
+    }
+
+    @Test fun lateBufferIsReleasedAfterTimeout() {
+        val released = mutableListOf<Int>()
+        val capture = PendingCallback<Int> { released.add(it) }
+        assertNull(capture.take(0))
+        capture.deliver(42)
+        assertEquals(listOf(42), released)
+    }
+
+    @Test fun unbindClosesReceivedButUnclaimedBufferExactlyOnce() {
+        val released = mutableListOf<Int>()
+        val capture = PendingCallback<Int> { released.add(it) }
+        capture.deliver(42)
+        capture.close()
+        capture.close()
+        assertNull(capture.take(0))
+        assertEquals(listOf(42), released)
+    }
+
+    @Test fun unbindWakesBlockedWorker() {
+        val capture = PendingCallback<Int> { fail() }
+        val done = CountDownLatch(1)
+        val worker = thread {
+            assertNull(capture.take(30000))
+            done.countDown()
+        }
+        capture.close()
+        assertTrue(done.await(2, TimeUnit.SECONDS))
+        worker.join()
+    }
+
+    @Test fun interruptedWorkerDoesNotLeakNewCallback() {
+        val released = mutableListOf<Int>()
+        val capture = PendingCallback<Int> { released.add(it) }
+        val interrupted = CountDownLatch(1)
+        val worker = thread {
+            Thread.currentThread().interrupt()
+            try { capture.take(1000) } catch (_: InterruptedException) { interrupted.countDown() }
+        }
+        worker.join()
+        assertEquals(0L, interrupted.count)
+        capture.deliver(1)
+        assertEquals(listOf(1), released)
+    }
+}

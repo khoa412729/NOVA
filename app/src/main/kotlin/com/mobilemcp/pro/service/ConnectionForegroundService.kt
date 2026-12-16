@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
+import android.content.Context
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import com.mobilemcp.pro.MainActivity
@@ -14,18 +15,49 @@ import com.mobilemcp.pro.server.WebSocketCommandServer
 import android.os.Handler
 import android.os.Looper
 
+internal data class ResumePolicy(val enabled: Boolean, val manuallyStopped: Boolean) {
+    val allowed get() = enabled && !manuallyStopped
+}
+
 class ConnectionForegroundService : Service() {
 
     companion object {
-        internal fun resumeIfEnabled(context: android.content.Context) {
+        private const val ENABLED = "resume_server_on_open"
+        private const val STOPPED = "server_stopped_by_user"
+        private const val SOURCE = "resume_source"
+        private const val REFRESH = "com.mobilemcp.pro.REFRESH_RESUME"
+        @Volatile var startSource = "none"
+            private set
+
+        private fun preferences(c: Context) = c.getSharedPreferences("local_pilot", Context.MODE_PRIVATE)
+        internal fun policy(c: Context) = preferences(c).let {
+            ResumePolicy(it.getBoolean(ENABLED, false), it.getBoolean(STOPPED, false))
+        }
+
+        internal fun setResume(c: Context, enabled: Boolean) {
+            preferences(c).edit().putBoolean(ENABLED, enabled).apply {
+                if (enabled) remove(STOPPED)
+            }.apply()
+            if (state == "RUNNING" || state == "STARTING") {
+                // Update Android's sticky restart mode without rebinding the socket.
+                c.startService(Intent(c, ConnectionForegroundService::class.java).setAction(REFRESH))
+            } else if (enabled) resumeIfEnabled(c, "preference")
+        }
+
+        internal fun manualStop(c: Context) {
+            preferences(c).edit().putBoolean(STOPPED, true).apply()
+            c.stopService(Intent(c, ConnectionForegroundService::class.java))
+        }
+
+        internal fun resumeIfEnabled(context: Context, source: String) {
             if (state == "STARTING" || state == "RUNNING") return
-            val prefs = context.getSharedPreferences("local_pilot", android.content.Context.MODE_PRIVATE)
-            if (!prefs.getBoolean("resume_server_on_open", false)) return
+            val prefs = preferences(context)
+            if (!policy(context).allowed) return
             val token = prefs.getString("token", null) ?: return
             if (!token.matches(Regex("[0-9a-f]{64}"))) return
             try {
                 androidx.core.content.ContextCompat.startForegroundService(context,
-                    Intent(context, ConnectionForegroundService::class.java))
+                    Intent(context, ConnectionForegroundService::class.java).putExtra(SOURCE, source))
             } catch (e: Exception) {
                 android.util.Log.w("DroidPilotServer", "Lifecycle resume unavailable: " + e.javaClass.simpleName)
             }
@@ -54,20 +86,33 @@ class ConnectionForegroundService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val prefs = preferences(this)
         if (intent?.action == ACTION_STOP) {
-            getSharedPreferences("local_pilot", MODE_PRIVATE).edit().putBoolean("resume_server_on_open", false).apply()
+            prefs.edit().putBoolean(STOPPED, true).apply()
             stopSelf()
             return START_NOT_STICKY
         }
         val port = intent?.getIntExtra(EXTRA_PORT, 8765) ?: 8765
-        val prefs=getSharedPreferences("local_pilot",MODE_PRIVATE)
-        val token = intent?.getStringExtra(EXTRA_TOKEN) ?: if(prefs.getBoolean("resume_server_on_open",false))prefs.getString("token",null) else null
-        if (server != null) return if(prefs.getBoolean("resume_server_on_open",false)) START_STICKY else START_NOT_STICKY
+        val provided = intent?.getStringExtra(EXTRA_TOKEN)
+        val policy = policy(this)
+        if (provided == null && intent?.action != REFRESH && !policy.allowed) {
+            if (server == null && !retryPending) stopSelf()
+            return START_NOT_STICKY
+        }
+        val token = provided ?: prefs.getString("token", null)
         if (port != 8765 || token == null || !token.matches(Regex("[0-9a-f]{64}"))) {
             state = "ERROR"
             stopSelf()
             return START_NOT_STICKY
         }
+        if (provided != null) prefs.edit().remove(STOPPED).apply()
+        val restartMode = if (policy.enabled) START_STICKY else START_NOT_STICKY
+        if (server != null || retryPending) return restartMode
+        if (intent?.action == REFRESH && !policy.allowed) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        startSource = if (provided != null) "manual" else intent?.getStringExtra(SOURCE) ?: "sticky"
         state = "STARTING"
         val stopIntent = PendingIntent.getService(this, 1,
             Intent(this, ConnectionForegroundService::class.java).setAction(ACTION_STOP),
@@ -90,9 +135,8 @@ class ConnectionForegroundService : Service() {
             .build()
 
         startForeground(NOTIFICATION_ID, notification)
-        if (state == "STARTING" && retryPending) return START_STICKY
         openServer(port,token)
-        return if(prefs.getBoolean("resume_server_on_open",false)) START_STICKY else START_NOT_STICKY
+        return restartMode
     }
 
     private var retryPending = false
@@ -117,7 +161,7 @@ class ConnectionForegroundService : Service() {
             server = WebSocketCommandServer(
                 port = port, authToken = token, context = this,
                 onLog = { android.util.Log.d("DroidPilotServer",it) },
-                onConnectionChange = { connections = it },
+                onConnectionChange = { count -> main.post { if (id == generation && !retryPending) connections = count } },
                 onStarted = { main.post { if(id == generation && !retryPending) { state = "RUNNING"; delayMs = 1000L } } },
                 onFatal = { main.post { recover() } }
             )
