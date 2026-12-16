@@ -2,7 +2,7 @@
 
 NOVA brings Android device interaction, application management, perception and job execution into one project. The Android app provides the on-device tools and authenticated local service. A companion runtime in Termux adds typed plans, file exchange, offline inference and virtual displays.
 
-**Production stabilization on POCO** runs `5.1.48-nova` (version code 108, protocol 2). The installed ARM64 APK matches the signed device build by SHA-256. The [device record](docs/acceptance/2026-12-16-Production-Stabilization.md) covers live Clock and Settings workflows, service recovery and regression results. See the [secondary display fix](docs/acceptance/2026-12-16-Virtual-Display-Geometry.md) and the [original engineering record](docs/rebirth.md) for earlier evidence and build instructions.
+**Unified connectivity on POCO** runs `5.1.50-nova` (version code 110, protocol 2). See [setup and reboot evidence](docs/acceptance/2026-12-16-Unified-Connectivity.md) and the [5.1.48 production record](docs/acceptance/2026-12-16-Production-Stabilization.md). See the [secondary display fix](docs/acceptance/2026-12-16-Virtual-Display-Geometry.md) and the [original engineering record](docs/rebirth.md) for earlier evidence and build instructions.
 
 ## Use the Android app
 
@@ -17,7 +17,13 @@ Open **Workspace** in DroidPilot Nova. The existing package and update identity 
 
 The home screen shows service status and distinguishes an enabled accessibility service from an active connection and an available window. A running transport can answer health and job queries when interactive work is unavailable.
 
-Enable **Resume paired server after reconnect or update** to resume an already paired listener after an app update or Accessibility reconnect. **Stop** pauses it across lifecycle events while retaining the preference. **Start Server** clears that pause. Disabling automatic resume leaves the current session running.
+Enable **Resume paired server after reconnect or update** to resume an already paired listener after unlock on boot, an app update or Accessibility reconnect. **Stop** pauses it across lifecycle events while retaining the preference. **Start Server** clears that pause. Disabling automatic resume leaves the current session running.
+
+## Connectivity on POCO
+
+**Device & tools → Kết nối nền** shows native ADB, Embedded Shell and the age of the last Termux report. The remote process indicator is local evidence. A successful command from ChatGPT verifies the cloud connection. **Wireless ADB → Tự kết nối** controls preparation of the shell and restoration after boot or a Wi-Fi return. Android controls network trust and pairing.
+
+From the configured Termux account, `~/bin/nova-connect status` reads a summary without changing connections. `ensure` reconnects the companion ADB client using the live local address discovered by Nova. `restore` requests the opted-in Android wireless recovery as well. `pause` stops the supervised RDC client and suppresses automatic restart. Run `start` locally to resume it. The control panel and start widget use the same runtime.
 
 ## Use the runtime
 
