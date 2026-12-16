@@ -12,3 +12,8 @@
 - Physical ChatGPT foreground restored after app/notification tests; no production code edits, no new APK installed.
 ## Pending at checkpoint
 Full network loss, cold phone reboot/after unlock, lock recovery and comprehensive UX/UI; final active cancellation receipt. Termux remains stopped after Clear All at this checkpoint. No claim of universal OEM behavior.
+
+## Network and lock follow-up
+- Full network loss induced via airplane mode and Wi-Fi off with a local detached restoration command. At 20:17:38 active network 105; 20:17:46 airplane=1 Wi-Fi=0, active default network none; 20:17:51 airplane=0 Wi-Fi=1, default network 114. At 20:17:57 fresh hosted NOVA call succeeded, same PID 5918, same guest boot ID fbcb8283-86c3-4acf-80be-02f1e02e6071, Python 42. Original mobile_data=1 unchanged. Termux remained stopped. Process 15666 exit 0. PASS short network outage and reconnect.
+- Screen sleep/lock: core locked=true and window_available=false; listener RUNNING, authenticated Debian returned 42 and unchanged boot ID. Wake issued; later core locked=false/window_available=true, ChatGPT primary, same PID and display. No unlock bypass. Processes 15811,16414. PASS locked background computing and observed unlocked recovery, no claim of UI actions while locked.
+- Cold reboot baseline boot_count=35. Full UX and final client cancellation receipt remain pending.
