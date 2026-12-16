@@ -15,6 +15,11 @@ import com.mobilemcp.pro.server.WebSocketCommandServer
 import android.os.Handler
 import android.os.Looper
 
+internal fun explicitForceStop(reason:Int, description:String?, pkg:String):Boolean =
+    reason == android.app.ApplicationExitInfo.REASON_USER_REQUESTED &&
+        description?.let { it.contains("stop $pkg due to",ignoreCase=true) ||
+            it.contains("force stop",ignoreCase=true) } == true
+
 internal data class ResumePolicy(val enabled: Boolean, val manuallyStopped: Boolean) {
     val allowed get() = enabled && !manuallyStopped
 }
@@ -24,6 +29,7 @@ class ConnectionForegroundService : Service() {
     companion object {
         private const val ENABLED = "resume_server_on_open"
         private const val STOPPED = "server_stopped_by_user"
+        private const val LAST_OPEN = "last_explicit_open_ms"
         private const val SOURCE = "resume_source"
         const val ACTION_EXITED = "com.mobilemcp.pro.NOVA_EXITED"
         private const val REFRESH = "com.mobilemcp.pro.REFRESH_RESUME"
@@ -45,9 +51,26 @@ class ConnectionForegroundService : Service() {
             } else if (enabled) resumeIfEnabled(c, "preference")
         }
 
+        // HyperOS can rebind an enabled Accessibility/Notification service
+        // after force-stop, clearing the package stopped flag. ExitInfo remains
+        // evidence of the user's action. Do not confuse task removal or an APK
+        // replacement with force-stop; only a new explicit open clears it.
+        internal fun observeForceStop(c: Context): Boolean {
+            val prefs = preferences(c)
+            val lastOpen = prefs.getLong(LAST_OPEN,0L)
+            val exits = runCatching {
+                c.getSystemService(android.app.ActivityManager::class.java)
+                    .getHistoricalProcessExitReasons(c.packageName,0,if(lastOpen == 0L) 1 else 16)
+            }.getOrDefault(emptyList())
+            val forced = exits.any { it.timestamp > lastOpen &&
+                it.processName == c.packageName && explicitForceStop(it.reason,it.description,c.packageName) }
+            if (forced) prefs.edit().putBoolean(STOPPED,true).commit()
+            return forced
+        }
+
         internal fun open(c: Context) {
             if (state == "SHUTTING_DOWN") return
-            preferences(c).edit().putBoolean(ENABLED,true).remove(STOPPED).commit()
+            preferences(c).edit().putBoolean(ENABLED,true).putLong(LAST_OPEN,System.currentTimeMillis()).remove(STOPPED).commit()
             EmbeddedRdc.enableForOpen(c)
             resumeIfEnabled(c,"activity_open")
         }
@@ -92,7 +115,7 @@ class ConnectionForegroundService : Service() {
         internal fun resumeIfEnabled(context: Context, source: String) {
             if (state == "STARTING" || state == "RUNNING" || state == "SHUTTING_DOWN") return
             val prefs = preferences(context)
-            if (!policy(context).allowed) return
+            if (observeForceStop(context) || !policy(context).allowed) return
             val token = prefs.getString("token", null) ?: return
             if (!token.matches(Regex("[0-9a-f]{64}"))) return
             try {
@@ -131,6 +154,7 @@ class ConnectionForegroundService : Service() {
             return START_NOT_STICKY
         }
         if (state == "SHUTTING_DOWN") return START_NOT_STICKY
+        if (observeForceStop(this)) { stopSelf(); return START_NOT_STICKY }
         val port = intent?.getIntExtra(EXTRA_PORT, 8765) ?: 8765
         val provided = intent?.getStringExtra(EXTRA_TOKEN)
         val policy = policy(this)
@@ -195,6 +219,10 @@ class ConnectionForegroundService : Service() {
     private val refreshNotification = object : Runnable {
         override fun run() {
             if (state == "STOPPED") return
+            if (state != "SHUTTING_DOWN" && startSource !in setOf("activity_open","manual") && observeForceStop(this@ConnectionForegroundService)) {
+                stopSelf()
+                return
+            }
             val snapshot = summary(this@ConnectionForegroundService)
             if (snapshot != lastNotification) {
                 lastNotification = snapshot

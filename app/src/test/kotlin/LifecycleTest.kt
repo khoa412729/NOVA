@@ -7,6 +7,16 @@ import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
 class LifecycleTest {
+    @Test fun forceStopIsNotTaskRemovalOrPackageUpdate() {
+        val pkg = "com.mobilemcp.pro"
+        val requested = android.app.ApplicationExitInfo.REASON_USER_REQUESTED
+        assertTrue(explicitForceStop(requested,"stop $pkg due to from process:25562",pkg))
+        assertTrue(explicitForceStop(requested,"Force stop",pkg))
+        assertFalse(explicitForceStop(requested,"remove task",pkg))
+        assertFalse(explicitForceStop(android.app.ApplicationExitInfo.REASON_PACKAGE_UPDATED,"stop $pkg due to installPackageLI",pkg))
+        assertFalse(explicitForceStop(requested,null,pkg))
+    }
+
     @Test fun explicitStopWinsUntilANewStart() {
         assertTrue(ResumePolicy(true, false).allowed)
         assertFalse(ResumePolicy(true, true).allowed)
