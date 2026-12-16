@@ -18,6 +18,9 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
     private var isServerRunning = false
+    private val exitReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: android.content.Context?, intent: Intent?) { finishAndRemoveTask() }
+    }
     private val localPrefs get() = getSharedPreferences("local_pilot", MODE_PRIVATE)
     private val folderPicker=registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()){ result ->
         val data=result.data
@@ -39,7 +42,12 @@ class MainActivity : AppCompatActivity() {
         setContentView(binding.root)
 
         setupUI()
+        ContextCompat.registerReceiver(this,exitReceiver,android.content.IntentFilter(ConnectionForegroundService.ACTION_EXITED),ContextCompat.RECEIVER_NOT_EXPORTED)
         updateAccessibilityStatus()
+        if (ConnectionForegroundService.state != "SHUTTING_DOWN") {
+            ConnectionForegroundService.open(this)
+            if (localPrefs.getString("token",null).isNullOrEmpty()) startServer()
+        }
     }
 
     private fun showInstallerConnection() {
@@ -51,7 +59,7 @@ class MainActivity : AppCompatActivity() {
         updateIPAddress()
         refresh.removeCallbacks(refreshStatus)
         refresh.post(refreshStatus)
-        ConnectionForegroundService.resumeIfEnabled(this, "activity_resume")
+        syncServiceState()
     }
 
     override fun onPause() {
@@ -60,14 +68,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupUI() {
-        binding.switchResumeServer.isChecked = ConnectionForegroundService.policy(this).enabled
-        binding.switchResumeServer.setOnCheckedChangeListener { _, enabled ->
-            if (enabled != ConnectionForegroundService.policy(this).enabled)
-                ConnectionForegroundService.setResume(this, enabled)
-        }
-        binding.btnToggleServer.setOnClickListener {
-            if (isServerRunning) stopServer() else startServer()
-        }
+        binding.switchResumeServer.visibility = android.view.View.GONE
+        binding.btnToggleServer.setOnClickListener { stopServer() }
 
         binding.tvAppVersion.text = getString(R.string.app_name) + "  " + packageManager.getPackageInfo(packageName,0).versionName
         binding.btnWirelessAdb.setOnClickListener { startActivity(Intent(this,WirelessAdbActivity::class.java)) }
@@ -137,6 +139,7 @@ class MainActivity : AppCompatActivity() {
         if (!MobileAccessibilityService.isRunning) appendLog("UI commands waiting for Accessibility")
 
         getSharedPreferences("local_pilot", MODE_PRIVATE).edit().putString("token", token).apply()
+        ConnectionForegroundService.open(this)
         try {
             val intent = Intent(this, ConnectionForegroundService::class.java)
                 .putExtra(ConnectionForegroundService.EXTRA_PORT, 8765)
@@ -156,11 +159,11 @@ class MainActivity : AppCompatActivity() {
     private fun syncServiceState() {
         val state = ConnectionForegroundService.state
         isServerRunning = state == "STARTING" || state == "RUNNING"
-        val resumeEnabled = ConnectionForegroundService.policy(this).enabled
-        if (binding.switchResumeServer.isChecked != resumeEnabled) binding.switchResumeServer.isChecked = resumeEnabled
-        binding.btnToggleServer.text = getString(if(isServerRunning) R.string.btn_stop_server else R.string.btn_start_server)
-        val paused = state == "STOPPED" && resumeEnabled && ConnectionForegroundService.policy(this).manuallyStopped
-        binding.tvStatus.text = if (paused) "Stopped · start to resume" else state
+        binding.btnToggleServer.text = "Disconnect & Exit"
+        binding.btnToggleServer.isEnabled = state != "SHUTTING_DOWN"
+        val summary = ConnectionForegroundService.summary(this)
+        binding.tvStatus.text = summary.first
+        binding.tvCapabilities.text = summary.second
         setStatusColor(when(state){
             "RUNNING" -> R.color.status_connected
             "STARTING" -> R.color.status_waiting
@@ -169,7 +172,7 @@ class MainActivity : AppCompatActivity() {
         binding.tvConnections.text = ConnectionForegroundService.connections.toString()
         val folder=if(com.mobilemcp.pro.service.NativeCapabilities.treeUri(this)!=null) "Granted" else "Not selected"
         val notify=if(com.mobilemcp.pro.service.NativeCapabilities.accessGranted(this)) "Granted" else "Not granted"
-        binding.tvCapabilities.text="Native jobs • File bridge • Device • Native OCR\nShared folder: "+folder+"\nNotification / media: "+notify
+        binding.tvCapabilities.append("\nShared folder: "+folder+"\nNotification / media: "+notify)
     }
 
     private fun updateAccessibilityStatus() {
@@ -218,6 +221,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         refresh.removeCallbacks(refreshStatus)
+        unregisterReceiver(exitReceiver)
         super.onDestroy()
     }
 }

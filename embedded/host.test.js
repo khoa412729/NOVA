@@ -47,3 +47,17 @@ test("a nested command with a remote argument cannot overwrite device state",t=>
   assert.equal(r.status,0,r.stderr);
   assert.deepEqual(JSON.parse(fs.readFileSync(file)),{step:"connected"});
 });
+
+test('worker reports running child count and clears it on exit',t=>{
+  const home=fs.mkdtempSync(path.join(os.tmpdir(),'nova-work-'));
+  t.after(()=>fs.rmSync(home,{recursive:true,force:true}));
+  const r=spawnSync(process.execPath,['-e',[
+    'require("./host.cjs");',
+    'const cp=require("node:child_process"),fs=require("node:fs"),a=require("node:assert/strict");',
+    'const state=()=>JSON.parse(fs.readFileSync(process.env.HOME+"/.nova-rdc-work"));',
+    'const p=cp.spawn(process.execPath,["-e","setTimeout(()=>{},150)"]);',
+    'a.equal(state().active,1);p.on("close",()=>{a.equal(state().active,0);console.log("WORK_COUNT_OK")});'
+  ].join('\n'),'/payload/node_modules/@wonderwhy-er/desktop-commander/dist/index.js'],
+    {cwd:__dirname,env:{...process.env,HOME:home,DC_REMOTE_DEVICE:'true'},encoding:'utf8'});
+  assert.equal(r.status,0,r.stderr);assert.match(r.stdout,/WORK_COUNT_OK/);
+});

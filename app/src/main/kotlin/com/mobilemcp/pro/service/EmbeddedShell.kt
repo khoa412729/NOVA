@@ -77,6 +77,12 @@ internal object EmbeddedShell {
         }
         status()
     }
+    fun stop() = synchronized(startLock) {
+        val b = remote
+        remote = null
+        if (b?.isBinderAlive == true) runCatching { transaction(b, IBinder.FIRST_CALL_TRANSACTION+4) }
+        Unit
+    }
     internal class RemoteProcess(private val handle:IBinder, val stdout:ParcelFileDescriptor, val stdin:ParcelFileDescriptor,val stderr:ParcelFileDescriptor?=null):java.io.Closeable {
         private fun call(code:Int)=transaction(handle,code,descriptor=EmbeddedShellMain.CHILD_DESCRIPTOR)
         fun status()=call(IBinder.FIRST_CALL_TRANSACTION)

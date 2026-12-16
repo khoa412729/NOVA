@@ -26,7 +26,7 @@ public final class EmbeddedShellMain extends Binder {
     EmbeddedShellMain(int uid, String apkPath) { ownerUid = uid; this.apkPath = apkPath; attachInterface(null, DESCRIPTOR); }
 
     @Override protected boolean onTransact(int code, Parcel data, Parcel reply, int flags) throws RemoteException {
-        if (code < FIRST_CALL_TRANSACTION || code > FIRST_CALL_TRANSACTION + 3)
+        if (code < FIRST_CALL_TRANSACTION || code > FIRST_CALL_TRANSACTION + 4)
             return super.onTransact(code, data, reply, flags);
         if (Binder.getCallingUid() != ownerUid) throw new SecurityException("DroidPilot owner UID required");
         data.enforceInterface(DESCRIPTOR);
@@ -66,6 +66,12 @@ public final class EmbeddedShellMain extends Binder {
                     result.putLong("version_code", info.getLongVersionCode());
                     result.putString("version_name", info.versionName);
                 }
+            } else if (code == FIRST_CALL_TRANSACTION + 4) {
+                for (java.lang.Process child : children) child.destroyForcibly();
+                reply.writeNoException();
+                reply.writeBundle(result);
+                new Thread(() -> System.exit(0), "shell-stop").start();
+                return true;
             } else {
                 // App-private process API. Transfer streams through Binder file descriptors.
                 String[] argv = data.createStringArray();

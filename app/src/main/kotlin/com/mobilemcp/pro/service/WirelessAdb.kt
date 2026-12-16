@@ -253,8 +253,8 @@ internal object WirelessAdb {
             result.addProperty("outcome_verified",false);result.addProperty("probe_error",e.message?:e.javaClass.simpleName)}
         return status(c).apply { result.entrySet().forEach { add(it.key, it.value) } }
     }
-    fun disconnect(c:Context):JsonObject=synchronized(lock){
-        preferences(c).edit().putBoolean("reconnect",false).apply()
+    fun disconnect(c:Context, preserveResume:Boolean=false):JsonObject=synchronized(lock){
+        if (!preserveResume) preferences(c).edit().putBoolean("reconnect",false).apply()
         Connectivity.disconnected(c)
         needsReconnect=false
         try{manager?.disconnect();lastError=null}catch(e:Exception){lastError=e.javaClass.simpleName}

@@ -90,6 +90,11 @@ internal class NativeJobEngine private constructor(
         }
         r
     }
+    fun cancelAll() = synchronized(monitor) {
+        cancelled.addAll(active)
+        events.wake()
+    }
+    fun activeCount() = synchronized(monitor) { active.size }
     private fun cancel(id: String): JsonObject = synchronized(monitor) {
         val r=status(id)
         if(id in active) { cancelled.add(id); events.wake(); r.addProperty("cancel_requested",true) }

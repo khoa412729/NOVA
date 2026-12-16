@@ -94,9 +94,25 @@ internal class NodePayload private constructor(val home: File, val tree: File, v
         }
     }
 
+    private val active = java.util.concurrent.ConcurrentHashMap.newKeySet<Process>()
+    fun activeCount() = active.size
+    fun remoteProcessCount(): Int = runCatching {
+        val data = JsonParser.parseString(File(home,".nova-rdc-work").readText()).asJsonObject
+        val pid = data["pid"].asInt
+        if (File("/proc/$pid").exists()) data["active"].asInt else 0
+    }.getOrDefault(0)
+    fun cancelActive() {
+        for (p in active.toList()) {
+            p.destroy()
+            if (!p.waitFor(1,TimeUnit.SECONDS)) p.destroyForcibly()
+        }
+    }
+
     fun invoke(params: JsonObject): JsonObject {
         RequestDeadline.checkTime()
         val child = process(File(tree,"nova.cjs").path,"--json").start()
+        val tracked = params.get("action")?.asString != "probe"
+        if (tracked) active.add(child)
         val output = streams.submit<String> { child.inputStream.bufferedReader().use { it.readText() } }
         val errors = streams.submit<String> { child.errorStream.bufferedReader().use { reader ->
             val first = reader.readLine()?.take(160).orEmpty()
@@ -123,6 +139,7 @@ internal class NodePayload private constructor(val home: File, val tree: File, v
                 "library" to Regex("lib[\\w.+-]+\\.so[.0-9]*").find(diagnostic)?.value)
         } finally {
             if (child.isAlive) child.destroyForcibly()
+            active.remove(child)
         }
     }
 }

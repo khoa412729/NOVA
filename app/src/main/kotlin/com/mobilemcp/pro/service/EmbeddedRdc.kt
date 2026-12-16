@@ -28,6 +28,12 @@ internal object EmbeddedRdc {
     @Volatile private var pairing: Uri? = null
     @Volatile private var restarts = 0
     private fun prefs(c: Context) = c.getSharedPreferences("embedded_runtime",Context.MODE_PRIVATE)
+    fun enableForOpen(c: Context) {
+        val configured = File(c.noBackupFilesDir,"computing/home/.nova-debian/profile.json").isFile
+        prefs(c).edit().putBoolean("rdc",true).apply {
+            if (configured) putBoolean("vm_resume",true)
+        }.apply()
+    }
     private fun enabled(c: Context) = prefs(c).getBoolean("rdc",false)
     private fun enrolled(c: Context) = File(c.noBackupFilesDir,"computing/home/.desktop-commander-device/device.json").isFile
 
@@ -36,6 +42,8 @@ internal object EmbeddedRdc {
         "enabled" to enabled(c), "enrollment_present" to enrolled(c),
         "rdc_phase" to phase, "diagnostic" to detail, "pairing_available" to (pairing != null),
         "restarts" to restarts, "execution" to "android_app",
+        "active_compute" to (payload?.activeCount() ?: 0),
+        "active_remote_processes" to if (phase == "connected") (payload?.remoteProcessCount() ?: 0) else 0,
         "debian_configured" to File(c.noBackupFilesDir,"computing/home/.nova-debian/profile.json").isFile,
         "terminal" to VmStartup.status(c))
 
@@ -57,7 +65,7 @@ internal object EmbeddedRdc {
                 }
                 // A slow or unavailable guest must never delay the remote CLI.
                 Thread({
-                    if (payload === host) VmStartup.resume(app)
+                    if (payload === host && ConnectionForegroundService.policy(app).allowed) VmStartup.resume(app)
                 }, "nova-debian-resume").start()
             } catch (e:Exception) {
                 synchronized(this) {
@@ -169,6 +177,25 @@ internal object EmbeddedRdc {
         }.start()
         phase = "stopped"
     }
+    fun shutdown(c: Context): String {
+        val old = synchronized(this) {
+            running = false
+            ++attachment
+            val p = child
+            halt(c)
+            p
+        }
+        if (old != null && !old.waitFor(9,TimeUnit.SECONDS)) {
+            old.destroyForcibly()
+            old.waitFor(2,TimeUnit.SECONDS)
+        }
+        val host = payload
+        host?.cancelActive()
+        val result = if (host != null) VmStartup.shutdown(c, host) else "runtime_not_ready"
+        payload = null
+        return result
+    }
+
     @Synchronized fun detach(c: Context) {
         running = false
         ++attachment
@@ -179,7 +206,10 @@ internal object EmbeddedRdc {
 
     fun handle(c: Context,p: JsonObject): JsonObject {
         val app = c.applicationContext
-        when (p.get("action")?.asString ?: "status") {
+        val action = p.get("action")?.asString ?: "status"
+        if (action != "status" && ConnectionForegroundService.policy(app).manuallyStopped)
+            return NativeCapabilities.objectOf("error" to "NOVA_DISCONNECTED")
+        when (action) {
             "status" -> Unit
             "start" -> synchronized(this) {
                 prefs(app).edit().putBoolean("rdc",true).apply()

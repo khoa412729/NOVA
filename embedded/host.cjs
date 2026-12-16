@@ -13,6 +13,31 @@ const home = process.env.HOME;
 if(process.env.DC_REMOTE_DEVICE==='true' &&
     process.argv[1]?.endsWith('/@wonderwhy-er/desktop-commander/dist/index.js')) {
   process.chdir(home);
+  // The existing stdio executor owns its child processes. Expose only
+  // their count to the app's unified status; no command or output is saved.
+  const cp = require('node:child_process');
+  const work = path.join(home,'.nova-rdc-work');
+  const active = new Set();
+  const update=()=>{try{const tmp=work+'.'+process.pid;
+    fs.writeFileSync(tmp,JSON.stringify({pid:process.pid,active:active.size}),{mode:0o600});fs.renameSync(tmp,work);
+  }catch{}};
+  update();
+  const spawn=cp.spawn;
+  cp.spawn=function(...args){
+    const child=spawn.apply(this,args);
+    active.add(child);update();
+    const done=()=>{active.delete(child);update();};
+    child.once('exit',done);child.once('error',done);
+    return child;
+  };
+  // Preserve the upstream process-tree termination semantics during full
+  // service exit as well as individual kill_process requests.
+  process.once('SIGTERM',async()=>{
+    try {
+      const {terminateProcessTree}=await import(path.join(path.dirname(process.argv[1]),'utils/process-tree.js'));
+      await Promise.allSettled([...active].map(child=>terminateProcessTree(child)));
+    } finally { process.exit(0); }
+  });
 }
 os.hostname = () => process.env.NOVA_DEVICE_NAME || 'NOVA';
 require('node:module').syncBuiltinESMExports();

@@ -25,6 +25,7 @@ class ConnectionForegroundService : Service() {
         private const val ENABLED = "resume_server_on_open"
         private const val STOPPED = "server_stopped_by_user"
         private const val SOURCE = "resume_source"
+        const val ACTION_EXITED = "com.mobilemcp.pro.NOVA_EXITED"
         private const val REFRESH = "com.mobilemcp.pro.REFRESH_RESUME"
         @Volatile var startSource = "none"
             private set
@@ -44,13 +45,52 @@ class ConnectionForegroundService : Service() {
             } else if (enabled) resumeIfEnabled(c, "preference")
         }
 
+        internal fun open(c: Context) {
+            if (state == "SHUTTING_DOWN") return
+            preferences(c).edit().putBoolean(ENABLED,true).remove(STOPPED).commit()
+            EmbeddedRdc.enableForOpen(c)
+            resumeIfEnabled(c,"activity_open")
+        }
+
         internal fun manualStop(c: Context) {
-            preferences(c).edit().putBoolean(STOPPED, true).apply()
-            c.stopService(Intent(c, ConnectionForegroundService::class.java))
+            preferences(c).edit().putBoolean(STOPPED, true).commit()
+            if (state == "STOPPED") {
+                c.sendBroadcast(Intent(ACTION_EXITED).setPackage(c.packageName))
+            } else if (state != "SHUTTING_DOWN") {
+                c.startService(Intent(c,ConnectionForegroundService::class.java).setAction(ACTION_STOP))
+            }
+        }
+
+        internal fun summary(c: Context): Pair<String,String> {
+            val rdc = EmbeddedRdc.status(c)
+            val phase = rdc["rdc_phase"].asString
+            val guest = rdc.getAsJsonObject("terminal")["launch"].asString
+            val configured = rdc["debian_configured"].asBoolean
+            val androidReady = state == "RUNNING" && MobileAccessibilityService.isRunning
+            val adb = WirelessAdb.status(c)["connected"].asBoolean
+            val jobs = NativeJobEngine.get(c).activeCount()
+            val compute = rdc["active_compute"].asInt
+            val remote = rdc["active_remote_processes"].asInt
+            val title = when {
+                state == "SHUTTING_DOWN" -> "Shutting Down"
+                state == "STOPPED" -> "Stopped"
+                state == "STARTING" || phase in setOf("preparing","starting","authenticated") -> "Starting"
+                phase in setOf("reconnecting","retry_wait") -> "Reconnecting"
+                jobs + compute + remote > 0 -> "Working"
+                androidReady && phase == "connected" && (!configured || guest == "ready") && adb -> "Ready"
+                else -> "Partially Connected"
+            }
+            val android = if (androidReady) "ready" else state.lowercase()
+            val detail = "RDC: $phase · Android: $android / ADB: "+(if(adb) "ready" else "offline")+" · Debian: "+(if(configured) guest else "not configured")+
+                (if (jobs > 0) " · $jobs native job(s)" else "")+
+                (if (compute > 0) " · $compute compute operation(s)" else "")+
+                (if (remote > 0) " · $remote remote process(es)" else "")+
+                (if (rdc["diagnostic"].asString.isNotBlank()) " · "+rdc["diagnostic"].asString else "")
+            return title to detail
         }
 
         internal fun resumeIfEnabled(context: Context, source: String) {
-            if (state == "STARTING" || state == "RUNNING") return
+            if (state == "STARTING" || state == "RUNNING" || state == "SHUTTING_DOWN") return
             val prefs = preferences(context)
             if (!policy(context).allowed) return
             val token = prefs.getString("token", null) ?: return
@@ -81,17 +121,16 @@ class ConnectionForegroundService : Service() {
     override fun onCreate() {
         super.onCreate()
         createNotificationChannel()
-        NativeNetworkClock.start(this)
-        WirelessAdb.startRecovery(this)
+
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val prefs = preferences(this)
         if (intent?.action == ACTION_STOP) {
-            prefs.edit().putBoolean(STOPPED, true).apply()
-            stopSelf()
+            beginShutdown()
             return START_NOT_STICKY
         }
+        if (state == "SHUTTING_DOWN") return START_NOT_STICKY
         val port = intent?.getIntExtra(EXTRA_PORT, 8765) ?: 8765
         val provided = intent?.getStringExtra(EXTRA_TOKEN)
         val policy = policy(this)
@@ -114,6 +153,16 @@ class ConnectionForegroundService : Service() {
         }
         startSource = if (provided != null) "manual" else intent?.getStringExtra(SOURCE) ?: "sticky"
         state = "STARTING"
+        startForeground(NOTIFICATION_ID, notification())
+        NativeNetworkClock.start(this)
+        WirelessAdb.startRecovery(this)
+        EmbeddedRdc.attach(this)
+        openServer(port,token)
+        main.post(refreshNotification)
+        return restartMode
+    }
+
+    private fun notification(): Notification {
         val stopIntent = PendingIntent.getService(this, 1,
             Intent(this, ConnectionForegroundService::class.java).setAction(ACTION_STOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
@@ -125,19 +174,82 @@ class ConnectionForegroundService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val notification = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle(getString(R.string.notification_title))
-            .setContentText(getString(R.string.notification_text, port))
+        val (title, detail) = summary(this)
+        return NotificationCompat.Builder(this, CHANNEL_ID)
+            .setContentTitle("NOVA · $title")
+            .setContentText(detail)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(detail))
+            .setOnlyAlertOnce(true)
+            .setSilent(true)
             .setSmallIcon(android.R.drawable.ic_menu_share)
             .setContentIntent(pendingIntent)
             .setOngoing(true)
-            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Stop", stopIntent)
+            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Disconnect & Exit", stopIntent)
             .build()
 
-        startForeground(NOTIFICATION_ID, notification)
-        EmbeddedRdc.attach(this)
-        openServer(port,token)
-        return restartMode
+    }
+
+    private var lastNotification: Pair<String,String>? = null
+    private var observingGuest = false
+    private var lastGuestProbe = 0L
+    private val refreshNotification = object : Runnable {
+        override fun run() {
+            if (state == "STOPPED") return
+            val snapshot = summary(this@ConnectionForegroundService)
+            if (snapshot != lastNotification) {
+                lastNotification = snapshot
+                getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID,notification())
+            }
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (state != "SHUTTING_DOWN" && !observingGuest && now-lastGuestProbe >= 10000 &&
+                EmbeddedRdc.status(this@ConnectionForegroundService)["debian_configured"].asBoolean) {
+                lastGuestProbe = now
+                observingGuest = true
+                Thread({
+                    try { VmStartup.observe(this@ConnectionForegroundService) }
+                    finally { main.post { observingGuest = false } }
+                },"nova-guest-status").start()
+            }
+            main.postDelayed(this,2000)
+        }
+    }
+
+    private fun beginShutdown() {
+        if (state == "SHUTTING_DOWN") return
+        preferences(this).edit().putBoolean(STOPPED,true).commit()
+        state = "SHUTTING_DOWN"
+        ++generation
+        main.removeCallbacksAndMessages(null)
+        getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID,notification())
+        main.post(refreshNotification)
+        val previous = server
+        server = null
+        connections = 0
+        Thread({
+            val errors = mutableListOf<String>()
+            fun step(name:String, f:()->Unit) {
+                try { f() } catch(e:Exception) { errors.add("$name:"+e.javaClass.simpleName) }
+            }
+            step("native_jobs") { NativeJobEngine.get(this).cancelAll() }
+            step("adb_recovery") { WirelessAdb.stopRecovery() }
+            step("network") { NativeNetworkClock.stop(this) }
+            step("listener") { previous?.shutdown() }
+            step("rdc_debian") {
+                val result = EmbeddedRdc.shutdown(this)
+                if (result !in setOf("poweroff_ssh_closed","not_configured")) errors.add("debian:$result")
+                preferences(this).edit().putString("last_debian_shutdown",result).commit()
+            }
+            step("shell") { EmbeddedShell.stop() }
+            step("adb") { WirelessAdb.disconnect(this,true) }
+            preferences(this).edit().putString("last_shutdown_errors",errors.joinToString(";")).commit()
+            main.post {
+                state = "STOPPED"
+                main.removeCallbacksAndMessages(null)
+                sendBroadcast(Intent(ACTION_EXITED).setPackage(packageName))
+                stopForeground(STOP_FOREGROUND_REMOVE)
+                stopSelf()
+            }
+        },"nova-shutdown").start()
     }
 
     private var retryPending = false
@@ -155,7 +267,7 @@ class ConnectionForegroundService : Service() {
             server = null
             connections = 0
             previous?.let { Thread({ it.shutdown() }, "ws-recovery-close").start() }
-            main.postDelayed({ if (id == generation) openServer(port,token) },delayMs)
+            main.postDelayed({ if (id == generation && policy(this).allowed) openServer(port,token) },delayMs)
             delayMs = minOf(30000L,delayMs*2)
         }
         try {
