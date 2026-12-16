@@ -52,9 +52,11 @@ internal fun AccessibilityRuntime.captureAppWindow(window:Int,pkg:String,id:Stri
     }
     val b=synchronized(lock){result} ?: return CommandResponse.error(id,"Window screenshot unavailable (code "+failure+")")
     try{
-        val r=rootFor(pkg,display) ?: return CommandResponse.error(id,"App changed")
-        val geo=try { if(r.windowId==window)windowGeometry(r,display) else null }finally{r.recycle()}
-        if(geo==null || geo.toString()!=expectedGeometry)return CommandResponse.error(id,"Window geometry changed; observe again")
+        val current=currentGeometry(pkg,display) ?: return CommandResponse.error(id,"App changed")
+        if (current.rootWindowId != window || !current.validFor(display))
+            return CommandResponse.error(id,"Window geometry changed; observe again")
+        val geo=current.json(gson)
+        if(geo.toString()!=expectedGeometry)return CommandResponse.error(id,"Window geometry changed; observe again")
         val out=ByteArrayOutputStream()
         for(quality in listOf(65,55,45,35,25,15)) {
             RequestDeadline.checkTime()

@@ -1,29 +1,15 @@
 package com.mobilemcp.pro.service
 
-import android.accessibilityservice.AccessibilityService
-import android.accessibilityservice.GestureDescription
-import android.content.Intent
-import android.graphics.Bitmap
-import android.graphics.Path
-import android.os.Build
-import android.util.Base64
-import android.util.Log
-import android.view.accessibility.AccessibilityEvent
+import android.app.KeyguardManager
+import android.graphics.Point
+import android.graphics.Rect
+import android.hardware.display.DisplayManager
+import android.os.SystemClock
 import android.view.accessibility.AccessibilityNodeInfo
-import com.google.gson.Gson
+import android.view.accessibility.AccessibilityWindowInfo
 import com.google.gson.JsonObject
-import com.mobilemcp.pro.model.CommandRequest
 import com.mobilemcp.pro.model.CommandResponse
 import com.mobilemcp.pro.model.ExecutionStatus
-import com.mobilemcp.pro.model.UINode
-import com.mobilemcp.pro.server.WebSocketCommandServer
-import kotlinx.coroutines.*
-import java.io.ByteArrayOutputStream
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
-
-import android.accessibilityservice.AccessibilityService.*
-import android.content.ContextWrapper
 
 // General UI primitives. No unattended loops, no password fields, no lock-screen bypass.
 internal data class UiTarget(val path: List<Int>,val signature: String)
@@ -57,23 +43,90 @@ internal fun AccessibilityRuntime.observationBudget(p:JsonObject):ObservationBud
 }
 internal data class UiFrame(val token: String,val pkg: String,val window: Int,val created: Long,
     val targets: Map<String,UiTarget>,val fingerprint: String,val geometry: String,val complete:Boolean,val sensitive:Boolean,val budget:ObservationBudget)
-internal fun AccessibilityRuntime.virtualEditorRoot(expected:String,displayId:Int):AccessibilityNodeInfo? {
-    if(Build.VERSION.SDK_INT<30 || displayId<=0 ||
-        getSystemService(android.app.KeyguardManager::class.java)?.isDeviceLocked==true)return null
-    if(expected in setOf("com.android.systemui","com.android.permissioncontroller",
-        "com.google.android.permissioncontroller","com.android.packageinstaller","com.google.android.packageinstaller"))return null
-    val all=service.windowsOnAllDisplays
-    val matches=mutableListOf<AccessibilityNodeInfo>()
+private fun Rect.coordinates() = listOf(left, top, right, bottom)
+
+// Ownership of the selected root passes to the caller. The window list is
+// short-lived, so keep only the identity and bounds of the very window used.
+private data class SelectedRoot(
+    val root: AccessibilityNodeInfo,
+    val displayId: Int,
+    val windowId: Int?,
+    val bounds: List<Int>?
+)
+
+private fun AccessibilityRuntime.virtualWindow(expected: String, displayId: Int): SelectedRoot? {
+    if (displayId <= 0 || getSystemService(KeyguardManager::class.java)?.isDeviceLocked == true) return null
+    if (expected in setOf("com.android.systemui","com.android.permissioncontroller",
+        "com.google.android.permissioncontroller","com.android.packageinstaller","com.google.android.packageinstaller")) return null
+    val all = service.windowsOnAllDisplays
+    var selected: SelectedRoot? = null
     try {
-        for(w in all.get(displayId).orEmpty()){
-            if(w.displayId!=displayId || w.type!=android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION)continue
-            val root=w.root ?: continue
-            if(root.packageName?.toString()==expected && root.isVisibleToUser)matches.add(root) else root.recycle()
+        for (w in all.get(displayId).orEmpty()) {
+            if (w.displayId != displayId || w.type != AccessibilityWindowInfo.TYPE_APPLICATION) continue
+            val root = w.root ?: continue
+            try {
+                if (root.packageName?.toString() != expected || !root.isVisibleToUser) continue
+                if (selected != null) return null
+                val bounds = Rect().also { w.getBoundsInScreen(it) }
+                selected = SelectedRoot(root, w.displayId, w.id, bounds.coordinates())
+            } finally {
+                if (selected?.root !== root) root.recycle()
+            }
         }
-        if(matches.size==1)return matches[0]
-        matches.forEach{it.recycle()};return null
-    }finally{for(i in 0 until all.size())all.valueAt(i).forEach{it.recycle()}}
+        return selected.also { selected = null }
+    } finally {
+        selected?.root?.recycle()
+        for (i in 0 until all.size()) all.valueAt(i).forEach { it.recycle() }
+    }
 }
+
+internal fun AccessibilityRuntime.virtualEditorRoot(expected: String, displayId: Int) =
+    virtualWindow(expected, displayId)?.root
+
+private fun AccessibilityRuntime.physicalWindow(pkg: String): SelectedRoot? {
+    val root = rootFor(pkg, 0) ?: return null
+    try {
+        val windows = service.windows
+        try {
+            val w = windows.firstOrNull { it.displayId == 0 && it.id == root.windowId }
+            val bounds = w?.let { Rect().apply { it.getBoundsInScreen(this) }.coordinates() }
+            return SelectedRoot(root, 0, w?.id, bounds)
+        } finally {
+            windows.forEach { it.recycle() }
+        }
+    } catch (error: Throwable) {
+        root.recycle()
+        throw error
+    }
+}
+
+internal data class UiWindow(val root: AccessibilityNodeInfo, val geometry: WindowGeometry)
+
+private fun AccessibilityRuntime.windowGeometry(selected: SelectedRoot): WindowGeometry {
+    val rootBounds = Rect().also { selected.root.getBoundsInScreen(it) }
+    val display = getSystemService(DisplayManager::class.java)?.getDisplay(selected.displayId)
+    val size = Point()
+    display?.getRealSize(size)
+    return WindowGeometry(selected.displayId, selected.windowId, selected.root.windowId,
+        selected.bounds, rootBounds.coordinates(), size.x, size.y,
+        if (display?.isValid == true) display.rotation else -1)
+}
+
+internal fun AccessibilityRuntime.resolveUiWindow(pkg: String, display: Int): UiWindow? {
+    val selected = (if (display == 0) physicalWindow(pkg) else virtualWindow(pkg, display)) ?: return null
+    try {
+        return UiWindow(selected.root, windowGeometry(selected))
+    } catch (error: Throwable) {
+        selected.root.recycle()
+        throw error
+    }
+}
+
+internal fun AccessibilityRuntime.currentGeometry(pkg: String, display: Int): WindowGeometry? {
+    val current = resolveUiWindow(pkg, display) ?: return null
+    return try { current.geometry } finally { current.root.recycle() }
+}
+
 internal fun AccessibilityRuntime.hashUi(s:String):String = java.security.MessageDigest.getInstance("SHA-256")
     .digest(s.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it.toInt() and 255) }
 internal fun AccessibilityRuntime.sensitive(n:AccessibilityNodeInfo):Boolean {
@@ -82,49 +135,20 @@ internal fun AccessibilityRuntime.sensitive(n:AccessibilityNodeInfo):Boolean {
     return labels.contains("password") || labels.contains("passcode") || labels.contains("pin_code") ||
         labels.contains("otp_code") || labels.contains("verification_code")
 }
-// Obtain actual Android window geometry; never infer the origin from visible children.
-internal fun AccessibilityRuntime.windowGeometry(root:AccessibilityNodeInfo,explicitDisplay:Int?=null):JsonObject {
-    val rb=android.graphics.Rect();root.getBoundsInScreen(rb)
-    val wb=android.graphics.Rect()
-    var displayId=android.view.Display.DEFAULT_DISPLAY
-    var found=false
-    val ws=if(explicitDisplay==null)service.windows else {
-        val all=service.windowsOnAllDisplays
-        val selected=all.get(explicitDisplay).orEmpty()
-        for(i in 0 until all.size())if(all.keyAt(i)!=explicitDisplay)all.valueAt(i).forEach{it.recycle()}
-        selected
-    }
-    try {
-        val w=ws.firstOrNull { it.id==root.windowId }
-        if(w!=null) {
-            w.getBoundsInScreen(wb);found=!wb.isEmpty
-            if(Build.VERSION.SDK_INT>=30) displayId=w.displayId
-        }
-    } finally { ws.forEach { it.recycle() } }
-    val dm=getSystemService(android.hardware.display.DisplayManager::class.java)
-    val display=dm?.getDisplay(displayId)
-    val size=android.graphics.Point()
-    display?.getRealSize(size)
-    return JsonObject().apply {
-        add("root_bounds",gson.toJsonTree(listOf(rb.left,rb.top,rb.right,rb.bottom)))
-        if(found)add("window_bounds",gson.toJsonTree(listOf(wb.left,wb.top,wb.right,wb.bottom)))
-        addProperty("window_bounds_verified",found)
-        addProperty("display_id",displayId)
-        addProperty("rotation",display?.rotation ?: -1)
-        add("display_size",gson.toJsonTree(listOf(size.x,size.y)))
-    }
-}
 internal fun AccessibilityRuntime.signature(n:AccessibilityNodeInfo):String {
     val b=android.graphics.Rect();n.getBoundsInScreen(b)
     return hashUi(listOf(n.className,n.viewIdResourceName,n.text,n.contentDescription,n.hintText,
         b.flattenToString(),n.isEnabled,n.isVisibleToUser,n.isChecked,n.isSelected).joinToString("|"))
 }
-internal fun AccessibilityRuntime.snapshot(root:AccessibilityNodeInfo,includeText:Boolean,budget:ObservationBudget=ObservationBudget(),explicitDisplay:Int?=null):Pair<JsonObject,UiFrame> {
+internal fun AccessibilityRuntime.snapshot(
+    window: UiWindow, includeText: Boolean, budget: ObservationBudget,
+    started: Long = SystemClock.elapsedRealtime()
+): Pair<JsonObject, UiFrame> {
+    val root = window.root
     val pkg=root.packageName.toString(); val nodes=com.google.gson.JsonArray()
     val targets=linkedMapOf<String,UiTarget>();val signatures=mutableListOf<String>()
     // Keep the complete bounded traversal: no invisible-parent pruning or hidden-node actions.
     // Larger budgets cover dense UI trees; stop immediately on exhaustion and fail closed.
-    val started=android.os.SystemClock.elapsedRealtime()
     val maxDepth=budget.maxDepth;val maxVisited=budget.maxVisited;val maxTargets=budget.maxTargets;val maxMillis=budget.maxMillis
     var visited=0;var truncated=false;var secret=false;var deepest=0
     var truncationReason=""
@@ -207,7 +231,7 @@ internal fun AccessibilityRuntime.snapshot(root:AccessibilityNodeInfo,includeTex
         }
     }
     val token=java.util.UUID.randomUUID().toString()
-    val geometry=windowGeometry(root,explicitDisplay)
+    val geometry=window.geometry.json(gson)
     val frame=UiFrame(token,pkg,root.windowId,android.os.SystemClock.elapsedRealtime(),targets,hashUi(signatures.joinToString("|")),geometry.toString(),!truncated,secret,budget)
     return Pair(JsonObject().apply {
         addProperty("package",pkg);addProperty("window",root.windowId);addProperty("snapshot",token)

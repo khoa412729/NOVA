@@ -7,6 +7,16 @@ from universal_runtime import Session
 import native_vision, native_bridge as bridge
 PKG="com.mobilemcp.pro"
 
+def assert_geometry(data, display):
+    geo = data["geometry"]
+    assert display.did > 0 and geo["display_id"] == display.did, (display.did, geo)
+    assert geo["window_bounds_verified"] is True, geo
+    assert geo["display_size"] == [display.width, display.height], geo
+    assert geo["rotation"] in (0, 1, 2, 3), geo
+    for field in ("window_bounds", "root_bounds"):
+        left, top, right, bottom = geo[field]
+        assert left < right and top < bottom, geo
+
 def verify_image(call, raw):
     # Use the same pixels for all OCR paths. Keep images out of the repository.
     with tempfile.TemporaryDirectory() as folder:
@@ -38,13 +48,18 @@ def test_ui(serial,embedded=False):
         with factory(serial,PKG) as z:
             print("display",z.did,"embedded",embedded,flush=True)
             params={"display_id":z.did,"package":PKG}
+            observations = 0
+            unavailable = 0
             def wait(predicate,timeout=7):
+                nonlocal observations, unavailable
                 end=time.monotonic()+timeout
                 previous=None;since=None
                 while time.monotonic()<end:
                     try:
                         frame=call("observe",{**params,"include_text":True})
                         assert frame["geometry"]["display_id"]==z.did
+                        assert_geometry(frame, z)
+                        observations += 1
                         left,top,right,bottom=frame["geometry"]["window_bounds"]
                         visible=[n for n in frame["nodes"] if left<=n["bounds"][0]<right and top<=n["bounds"][1]<bottom]
                         geometry=[(n["view_id"],n["bounds"]) for n in visible]
@@ -55,6 +70,8 @@ def test_ui(serial,embedded=False):
                         else:previous=since=None
                     except RuntimeError as exc:
                         if "unavailable" not in str(exc).lower():raise
+                        unavailable += 1
+                        previous=since=None
                     time.sleep(.1)
                 raise AssertionError("Expected secondary screen not observed")
             def visible(label):
@@ -100,14 +117,23 @@ def test_ui(serial,embedded=False):
             assert call("focus",params)["element"]["text"]==marker+" 123"
             print("unicode readback verified",flush=True)
             shot=call("screenshot",params)
+            assert_geometry(shot, z)
             raw=base64.b64decode(shot["image"],validate=True)
             if os.getenv("NOVA_SCREEN_DIR"):
                 Path(os.environ["NOVA_SCREEN_DIR"],"lab.jpg").write_bytes(raw)
             call("set-text",{**params,"text":""})
             wait(lambda ns:any(n.get("editable") and (n["showing_hint"] or not n["text"]) for n in ns))
             assert z.check().get(0)==host
+            print("verified observations",observations,"temporary unavailability",unavailable,flush=True)
         assert call("ui-current")["package"]==host
         print("foreground unchanged",flush=True)
+        try:
+            call("observe", params)
+        except RuntimeError as exc:
+            assert "unavailable" in str(exc).lower(), str(exc)
+        else:
+            raise AssertionError("Observation succeeded after closing the secondary display")
+        print("removed display unavailable",flush=True)
         verify_image(call,raw)
 if __name__=="__main__":
     test_ui(sys.argv[1],"--embedded" in sys.argv)

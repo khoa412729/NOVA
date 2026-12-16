@@ -23,6 +23,8 @@ def check_console(call, display, name, job_id, digest):
             try:
                 frame = call("observe", {**params, "include_text": True})
                 assert frame["geometry"]["display_id"] == display.did
+                assert display.did > 0 and frame["geometry"]["window_bounds_verified"] is True
+                assert frame["geometry"]["display_size"] == [display.width, display.height]
                 l, t, r, b = frame["geometry"]["window_bounds"]
                 hits = [n for n in frame["nodes"] if n["text"] == label and
                         l <= n["bounds"][0] < r and t <= n["bounds"][1] < b]
@@ -37,6 +39,7 @@ def check_console(call, display, name, job_id, digest):
             except RuntimeError as exc:
                 if "unavailable" not in str(exc).lower():
                     raise
+                previous = None
             time.sleep(0.1)
         raise AssertionError("Missing console control " + label)
 

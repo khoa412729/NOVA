@@ -131,25 +131,69 @@ private fun AccessibilityRuntime.globalKey(id:String?,key:String):CommandRespons
     else CommandResponse.error(id,"Android rejected global action")
 }
 
+// Only a fresh, read-only observation may follow an activity transition.
+// A page, gesture, screenshot or semantic action is bound to its original frame.
+private fun AccessibilityRuntime.observeWindow(id: String?, p: JsonObject, pkg: String, display: Int): CommandResponse {
+    val budget = observationBudget(p)
+    val started = SystemClock.elapsedRealtime()
+    fun remaining() = RequestDeadline.remaining(
+        (budget.maxMillis - (SystemClock.elapsedRealtime() - started)).coerceAtLeast(0L))
+    do {
+        RequestDeadline.checkTime()
+        val epoch = uiEpoch
+        val window = resolveUiWindow(pkg, display)
+            ?: return CommandResponse.error(id, "Requested window unavailable")
+        val sample = try {
+            stableObservation(display, window.geometry,
+                read = { snapshot(window, p.flag("include_text"), budget, started) },
+                recheck = { currentGeometry(pkg, display) })
+        } finally {
+            window.root.recycle()
+        }
+        if (sample != null) {
+            RequestDeadline.checkTime()
+            val (data, frame) = sample
+            val page = observationPage(id, data, p)
+            if (page.success) {
+                if (display == 0) {
+                    uiFrame = frame
+                    uiObservation = data
+                } else {
+                    virtualEditorFrames[display] = frame
+                    virtualObservations[display] = data
+                }
+            }
+            return page
+        }
+        // Share the original observation and request budgets across attempts.
+        // A notification received during traversal already satisfies the wait.
+        synchronized(uiChange) {
+            val waitMs = minOf(remaining(), 100L)
+            if (uiEpoch == epoch && waitMs > 0) uiChange.wait(waitMs)
+        }
+    } while (remaining() > 0)
+    return CommandResponse.error(id, "Window geometry unavailable")
+}
+
 private fun AccessibilityRuntime.executeUi(r:CommandRequest,p:JsonObject):CommandResponse {
     val id=r.id
     fun fail(s:String)=CommandResponse.error(id,s)
     val display=p.get("display_id")?.asInt?:0
     val pkg=p.str("package")
-    val root=rootFor(pkg,display)?:return fail("Requested window unavailable")
+    val observe=r.command in setOf("ui_observe","get_ui_tree")
+    if (observe && !p.has("page_snapshot")) return observeWindow(id,p,pkg,display)
+    val window=resolveUiWindow(pkg,display)?:return fail("Requested window unavailable")
+    val root=window.root
     try{
+        if (!window.geometry.validFor(display)) return fail("Window geometry unavailable")
         val actual=root.packageName?.toString().orEmpty()
-        val observe=r.command in setOf("ui_observe","get_ui_tree")
         val capture=r.command in setOf("ui_screenshot","screenshot")
         if(observe){
-            if(p.has("page_snapshot")){
-                val frame=if(display==0)uiFrame else virtualEditorFrames[display]
-                val data=if(display==0)uiObservation else virtualObservations[display]
-                if(frame==null||data==null||frame.token!=p.str("page_snapshot")||frame.pkg!=actual||frame.window!=root.windowId)return fail("Observation unavailable")
-                return observationPage(id,data,p)
-            }
-            val (data,frame)=snapshot(root,p.flag("include_text"),observationBudget(p),display)
-            if(display==0){uiFrame=frame;uiObservation=data}else{virtualEditorFrames[display]=frame;virtualObservations[display]=data}
+            val frame=if(display==0)uiFrame else virtualEditorFrames[display]
+            val data=if(display==0)uiObservation else virtualObservations[display]
+            if(frame==null||data==null||frame.token!=p.str("page_snapshot")||frame.pkg!=actual||frame.window!=root.windowId)return fail("Observation unavailable")
+            if (display != 0 && geometryMismatch(frame,window.geometry.json(gson).toString()) != null)
+                return fail("Observation unavailable")
             return observationPage(id,data,p)
         }
         val action=p.str("action");val effect=p.str("effect")
@@ -159,10 +203,12 @@ private fun AccessibilityRuntime.executeUi(r:CommandRequest,p:JsonObject):Comman
         val frame=if(display==0)uiFrame else virtualEditorFrames[display]
         if(frame==null)return fail("Target observation changed")
         observationMismatch(frame,p.str("snapshot"),actual,root.windowId)?.let { return fail(it) }
-        geometryMismatch(frame,windowGeometry(root,display).toString())?.let { return fail(it) }
+        geometryMismatch(frame,window.geometry.json(gson).toString())?.let { return fail(it) }
         sensitiveFrameError(frame)?.let { return fail(it) }
         if(capture){
-            val fresh=snapshot(root,false,frame.budget,display).second
+            val fresh=stableObservation(display,window.geometry,
+                read={snapshot(window,false,frame.budget).second},
+                recheck={currentGeometry(actual,display)}) ?: return fail("Window geometry changed")
             captureFrameError(fresh)?.let { return fail(it) }
             return captureAppWindow(root.windowId,actual,id,frame.geometry,display)
         }
@@ -173,7 +219,9 @@ private fun AccessibilityRuntime.executeUi(r:CommandRequest,p:JsonObject):Comman
         }
         if(action.endsWith("_xy")){
             coordinateIntentError(effect)?.let { return fail(it) }
-            val fresh=snapshot(root,false,frame.budget,display).second
+            val fresh=stableObservation(display,window.geometry,
+                read={snapshot(window,false,frame.budget).second},
+                recheck={currentGeometry(actual,display)}) ?: return fail("Window geometry changed")
             gestureFrameError(frame,fresh)?.let { return fail(it) }
             val answer=gesture(id,p,frame,display)
             if(display==0)uiFrame=null else virtualEditorFrames.remove(display)
