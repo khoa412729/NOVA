@@ -25,8 +25,8 @@ async function main(){
     const dc=require('./droidpilot.cjs');
     return (await dc.call(args[0],dc.identity(),8765,args[1]?JSON.parse(args[1]):{})).data;
   }
-  if(!p.action)return {actions:['node','android <operation> [json]','probe','exec <command>','pty <command>','put <local> <remote>','get <local> <remote>','exercise']};
-  const stream=!api&&['exec','pty'].includes(p.action);
+  if(!p.action)return {actions:['node','android <operation> [json]','probe','exec <command>','exec-android <command>','pty <command>','put <local> <remote>','get <local> <remote>','exercise']};
+  const stream=!api&&['exec','exec-android','pty'].includes(p.action);
   const wake=async()=>{
     const dc=require('./droidpilot.cjs');
     const call=async action=>(await dc.call('capability',dc.identity(),8765,{op:'computing',action})).data;

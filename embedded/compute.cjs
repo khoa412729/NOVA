@@ -85,6 +85,31 @@ async function run(c, command, {pty,stdin,stream=false}={}) {
   }
 }
 
+async function runWithAndroid(c, command, opts) {
+  const net = require('node:net');
+  const sockets = new Set();
+  const onConnection = (info, accept, reject) => {
+    if (info.destPort !== 8765) { reject(); return; }
+    const channel = accept();
+    const socket = net.connect(8765, '127.0.0.1');
+    sockets.add(socket);
+    socket.on('error', () => channel.destroy());
+    channel.on('error', () => socket.destroy());
+    socket.on('close', () => { sockets.delete(socket); channel.destroy(); });
+    channel.on('close', () => socket.destroy());
+    channel.pipe(socket).pipe(channel);
+  };
+  c.on('tcp connection', onConnection);
+  try {
+    await promisify(c.forwardIn.bind(c))('127.0.0.1', 8765);
+    try { return await run(c, command, opts); }
+    finally { await promisify(c.unforwardIn.bind(c))('127.0.0.1', 8765); }
+  } finally {
+    c.off('tcp connection', onConnection);
+    for (const socket of sockets) socket.destroy();
+  }
+}
+
 async function transfer(c,op,local,remote) {
   const s = await promisify(c.sftp.bind(c))();
   const hash = crypto.createHash('sha256');
@@ -147,6 +172,7 @@ async function perform(p,stream=false,wake) {
     if(p.action==='probe')return await run(c,'id -un; uname -m; cat /proc/sys/kernel/random/boot_id; systemctl is-active nova-debian-bridge.service');
     if(p.action==='exercise')return await exercise(c);
     if(['put','get'].includes(p.action))return await transfer(c,p.action,p.local,p.remote);
+    if(p.action==='exec-android')return await runWithAndroid(c,p.command,{stream,stdin:p.stdin});
     if(p.action==='exec'||p.action==='pty')return await run(c,p.command,{stream,pty:p.action==='pty',stdin:p.stdin});
     throw failure('UNKNOWN_ACTION');
   } finally {c.end();}

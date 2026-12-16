@@ -5,38 +5,55 @@ import hashlib, json, os, pathlib, re, shutil, subprocess, sys, zipfile
 Path = pathlib.Path
 here = Path(__file__).resolve().parent
 runtime = here.parent / "runtime"
-prefix = Path(os.environ["PREFIX"])
+native = os.environ.get("NOVA_NATIVE_PAYLOAD")
+prefix = Path(os.environ["PREFIX"]) if not native else None
 out = Path(sys.argv[1]).resolve()
 abi = "arm64-v8a"
 lib, assets = out / "libs" / abi, out / "assets"
 lib.mkdir(parents=True, exist_ok=True)
 assets.mkdir(parents=True, exist_ok=True)
-for old in lib.glob("libnova_*.so"):
-    old.unlink()
-aliases = {}
-def collect(file, dest):
-    info = subprocess.check_output(["readelf", "-d", file], text=True)
-    shutil.copyfile(file, lib / dest)
-    for name in re.findall(r"\(NEEDED\).*?\[([^\]]+)\]", info):
-        if name in aliases or name in ("libc.so","libm.so","libdl.so","liblog.so","libandroid.so"):
-            continue
-        artifact = "libnova_" + re.sub(r"[^a-zA-Z0-9_]", "_", name) + ".so"
-        aliases[name] = artifact
-        collect(prefix / "lib" / name, artifact)
-
-node = prefix / "bin/node"
-meta = subprocess.check_output([node,"-p","[process.platform,process.arch,process.versions.node].join(' ')"],text=True).strip()
-if not meta.startswith("android arm64 ") or tuple(map(int,meta.split()[-1].split("."))) < (24,5,0):
-    raise SystemExit("Use an Android ARM64 build of Node >=24.5")
-collect(node, "libnova_node.so")
-rg = Path(os.environ.get("NOVA_RIPGREP",prefix/"bin/rg"))
-if rg.is_file():
-    collect(rg,"libnova_rg.so")
-    aliases["rg"] = "libnova_rg.so"
-elif "NOVA_RIPGREP" in os.environ:
-    raise FileNotFoundError(rg)
+if native:
+    source = Path(native).resolve()
+    if source == out:
+        raise ValueError("Use a separate output for payload regeneration")
+    source_lib = source / "libs" / abi
+    with zipfile.ZipFile(source / "assets" / "nova-runtime.zip") as previous:
+        aliases = json.loads(previous.read("libraries.json"))
+    for old in lib.glob("libnova_*.so"):
+        old.unlink()
+    for name in {"libnova_node.so", *aliases.values()}:
+        artifact = source_lib / name
+        shutil.copyfile(artifact, lib / name)
+    meta = "android arm64 (existing native payload)"
+    if not os.environ.get("NOVA_SCRCPY_SERVER"):
+        os.environ["NOVA_SCRCPY_SERVER"] = str(source / "assets" / "secondary-display" / "scrcpy-server.jar")
 else:
-    print("No ripgrep supplied. RDC content search will be unavailable.",file=sys.stderr)
+    for old in lib.glob("libnova_*.so"):
+        old.unlink()
+    aliases = {}
+    def collect(file, dest):
+        info = subprocess.check_output(["readelf", "-d", file], text=True)
+        shutil.copyfile(file, lib / dest)
+        for name in re.findall(r"\(NEEDED\).*?\[([^\]]+)\]", info):
+            if name in aliases or name in ("libc.so","libm.so","libdl.so","liblog.so","libandroid.so"):
+                continue
+            artifact = "libnova_" + re.sub(r"[^a-zA-Z0-9_]", "_", name) + ".so"
+            aliases[name] = artifact
+            collect(prefix / "lib" / name, artifact)
+
+    node = prefix / "bin/node"
+    meta = subprocess.check_output([node,"-p","[process.platform,process.arch,process.versions.node].join(' ')"],text=True).strip()
+    if not meta.startswith("android arm64 ") or tuple(map(int,meta.split()[-1].split("."))) < (24,5,0):
+        raise SystemExit("Use an Android ARM64 build of Node >=24.5")
+    collect(node, "libnova_node.so")
+    rg = Path(os.environ.get("NOVA_RIPGREP",prefix/"bin/rg"))
+    if rg.is_file():
+        collect(rg,"libnova_rg.so")
+        aliases["rg"] = "libnova_rg.so"
+    elif "NOVA_RIPGREP" in os.environ:
+        raise FileNotFoundError(rg)
+    else:
+        print("No ripgrep supplied. RDC content search will be unavailable.",file=sys.stderr)
 # Only clean install directories with public lockfile entries. Never package a user home.
 targets = [(out/"clean", ""), (out/"js","compute/")]
 for root, folder in targets:
