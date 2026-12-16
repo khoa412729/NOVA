@@ -2,6 +2,28 @@
 
 The optional ARM64 variant runs the upstream Desktop Commander remote CLI and its stdio server under NOVA's Android UID. It keeps the paired Android listener and existing Termux client. A Debian outage leaves Android commands and local files available. Only Debian requests use SSH.
 
+## Self-hosted build on NOVA 5.2.0 (Debian, no Termux installed)
+
+On the migrated POCO, use the Debian-local source checkout at `~/AI-Workspace/Repositories/NOVA`, the existing Android SDK and Gradle cache, Node 24, and the preserved Android ARM64 native payload. No Termux process or package is required for the following reassembly. The native Bionic executables are retained build inputs; this does not claim a full compiler-from-source rebuild of those executables.
+
+```sh
+cd "$HOME/AI-Workspace/Repositories/NOVA"
+E="$HOME/AI-Workspace/Environments"
+export PATH="$E/node24/node_modules/node/bin:$PATH"
+export GRADLE_USER_HOME="$E/gradle-home"
+export NOVA_NATIVE_PAYLOAD="$E/nova-payload"
+unset PREFIX
+stage="$E/nova-payload-post-removal"
+npm_config_offline=true python3 embedded/prepare.py "$stage"
+./gradlew --offline --no-daemon \
+  -Pandroid.aapt2FromMavenOverride="$E/bin/aapt2" \
+  -PnovaEmbeddedDir="$stage" :app:testDebugUnitTest :app:assembleRelease
+```
+
+Use the existing private signing identity, verify its certificate, transfer the signed APK with NOVA's SFTP client, and install using the authenticated native APK installer. Keep the signing key out of Git. The version remains 5.2.0/code 118 for the migration validation. Debian-to-Android ACC calls use `nova.cjs exec-android <command>` with a request-scoped SSH reverse forward to the existing authenticated Android listener. No persistent public listener is introduced by that transport.
+
+The original Termux-oriented build and enrollment instructions below are historical/alternate builder instructions, not prerequisites for the installed NOVA 5.2.0 runtime.
+
 ## Build the embedded variant
 
 Use the [POCO build prerequisites](../docs/rebirth.md#build-on-poco) and an Android ARM64 build environment with Bionic Node 24.5 or later, npm, Python 3.11 or later, readelf and the matching shared libraries in the build prefix. This device used Termux as the builder. Keep the staging tree outside the repository and use it only for the payload. The first run installs clean lockfiles using npm ci with scripts disabled. Start with an empty staging tree to reproduce a clean install.
