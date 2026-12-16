@@ -72,4 +72,20 @@ with zipfile.ZipFile(assets/"nova-runtime.zip","w",compression=zipfile.ZIP_DEFLA
 with (assets/"nova-runtime.zip").open("rb") as f:
     digest=hashlib.file_digest(f,"sha256").hexdigest()
 (assets/"nova-runtime.sha256").write_text(digest)
+# The same audited secondary-display server used by the existing POCO virtual backend.
+# It is a build input, never read from Termux at runtime.
+display_dir = assets / "secondary-display"
+display_dir.mkdir(exist_ok=True)
+display = display_dir / "scrcpy-server.jar"
+server = os.environ.get("NOVA_SCRCPY_SERVER")
+source = Path(server) if server else (runtime/"scrcpy-focus-server" if (runtime/"scrcpy-focus-server").is_file() else display)
+if source.is_file():
+    expected = "1573ae4addb8c6f9a37e5edcdabf1498edfca8b1fd1cd49a849b490ba1fa21ec"
+    with source.open("rb") as f:
+        if hashlib.file_digest(f,"sha256").hexdigest() != expected:
+            raise ValueError("Secondary display build input differs from the audited server")
+    if source.resolve()!=display.resolve(): shutil.copyfile(source,display)
+    print("Secondary display server",expected)
+else:
+    raise FileNotFoundError("Supply the audited secondary display server with NOVA_SCRCPY_SERVER")
 print(meta, "libraries",len(aliases),"archive",digest)

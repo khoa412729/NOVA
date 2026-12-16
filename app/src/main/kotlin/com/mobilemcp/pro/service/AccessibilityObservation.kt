@@ -65,7 +65,10 @@ private fun AccessibilityRuntime.virtualWindow(expected: String, displayId: Int)
             if (w.displayId != displayId || w.type != AccessibilityWindowInfo.TYPE_APPLICATION) continue
             val root = w.root ?: continue
             try {
-                if (root.packageName?.toString() != expected || !root.isVisibleToUser) continue
+                val actual=root.packageName?.toString() ?: continue
+                if ((expected.isNotBlank() && actual != expected) || !root.isVisibleToUser ||
+                    actual in setOf("com.android.systemui","com.android.permissioncontroller",
+                        "com.google.android.permissioncontroller","com.android.packageinstaller","com.google.android.packageinstaller")) continue
                 if (selected != null) return null
                 val bounds = Rect().also { w.getBoundsInScreen(it) }
                 selected = SelectedRoot(root, w.displayId, w.id, bounds.coordinates())

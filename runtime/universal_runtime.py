@@ -123,9 +123,9 @@ def restore_parent(pkg,c,child):
     return parent
 def open_app(pkg,c,*,include_text=False):
     a=u.Agent(pkg,c)
-    try:current=c("ui-current").get("package")
+    try:current=c("ui-current",{"package":pkg}).get("package")
     except RuntimeError as e:
-        if str(e)!="No accessible app window":raise
+        if str(e) not in ("No accessible app window","Requested window unavailable or device locked"):raise
         current=None
     if current!=pkg:
         c("ui-open",{"package":pkg})
@@ -136,7 +136,7 @@ def open_app(pkg,c,*,include_text=False):
             while time.monotonic()<deadline:
                 try:current=c("ui-current").get("package")
                 except RuntimeError as e:
-                    if str(e)!="No accessible app window":raise
+                    if str(e) not in ("No accessible app window","Requested window unavailable or device locked"):raise
                     current=None
                 if current==pkg:break
                 if (pkg,current) in RESTORED_CHILDREN:

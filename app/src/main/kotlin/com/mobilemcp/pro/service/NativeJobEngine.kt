@@ -112,7 +112,7 @@ internal class NativeJobEngine private constructor(
                 check(id,deadline)
                 val epoch=events.epoch(pkg)
                 val params=obj("package" to pkg,"include_text" to true)
-                if(jobDisplay(sel)>0) params.addProperty("display_id",jobDisplay(sel))
+                if(sel.has("display_id")) params.addProperty("display_id",jobDisplay(sel))
                 val reply=ui(CommandRequest(null,"ui_observe",params))
                 stats.observations++
                 val frame=reply.data
@@ -173,7 +173,8 @@ internal class NativeJobEngine private constructor(
                     val params: JsonObject
                     val command: String
                     if(kind=="open") {
-                        command="ui_open"; params=obj("package" to jobPackageName(s),"display_id" to jobDisplay(s))
+                        command="ui_open"; params=obj("package" to jobPackageName(s))
+                        if(s.has("display_id")) params.addProperty("display_id",jobDisplay(s))
                     } else {
                         val target=jobChild(s,"target")
                         val found=waitFor(id,target,kind,until,stats)
@@ -186,7 +187,7 @@ internal class NativeJobEngine private constructor(
                             "node" to jobStr(found.node,"id"),"action" to kind,
                             "effect" to if(kind=="set_text") "edit" else jobStr(s,"effect"),
                             "confirmed" to (jobBool(s,"confirmed")==true))
-                        if(jobDisplay(target)>0) params.addProperty("display_id",jobDisplay(target))
+                        params.addProperty("display_id",found.frame.getAsJsonObject("geometry")["display_id"].asInt)
                         if(kind=="set_text") params.addProperty("text",jobStr(s,"text"))
                     }
                     check(id,until)

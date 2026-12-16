@@ -24,9 +24,17 @@ function selfName(){
 }
 async function legacy(action,p,send,deadline){
  const messenger=action.endsWith("-self")||action==="draft-test";
- const target={package:messenger?"com.facebook.orca":p.package,display_id:p.display_id??0};
+ const target={package:messenger?"com.facebook.orca":p.package,display_id:p.display_id};
  const observe=async()=>{
-  const f=(await send("ui_observe",{...target,include_text:true,observation_budget:p.observation_budget})).data;
+  let f;
+  try{f=(await send("ui_observe",{...target,include_text:true,observation_budget:p.observation_budget})).data;}
+  catch(e){
+   if(target.display_id!=null||!target.package||e.message!=="No isolated display session")throw e;
+   const launch=(await send("ui_open",{package:target.package})).data;
+   target.display_id=launch.display_id;
+   f=(await send("ui_observe",{...target,include_text:true,observation_budget:p.observation_budget})).data;
+  }
+  if(target.display_id==null && f.geometry?.display_id!=null)target.display_id=f.geometry.display_id;
   if(!f.snapshot||!f.package||(target.package&&target.package!==f.package))throw Error("Window changed");
   target.package=f.package;
   while(f.has_more){

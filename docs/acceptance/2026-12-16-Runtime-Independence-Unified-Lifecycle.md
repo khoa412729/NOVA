@@ -36,3 +36,13 @@ Drive acceptance: https://docs.google.com/document/d/1K-BfWa7a0aBtT8ejlalS2fHyL9
 
 ## Conclusion
 Core runtime independence is achieved for the tested Android and Linux workflows. Unified Lifecycle is not fully accepted until the candidate is deployed and physical Force Stop, active-task cancellation, network recovery and outstanding guest lifecycle tests are verified. Termux remains available only as recovery/build tooling; no new control plane or UX/UI overhaul.
+
+## Background Isolation — 5.1.55 (code 115), 2026-12-16
+
+- The device Terminal manifest exports MainActivity but not VmLauncherService or InstallerService; both services have stopWithTask=true. A guest tied to the Terminal task is not a headless service.
+- Reused the already authorized patched scrcpy secondary-display backend, SHA-256 1573ae4addb8c6f9a37e5edcdabf1498edfca8b1fd1cd49a849b490ba1fa21ec. No additional Android permissions.
+- POCO cold launch on display 24: SSH port available after 18.13 s. Physical display 0 remained ChatGPT at sampled checkpoints. Closing the secondary task eventually stopped the guest.
+- Existing Embedded Binder shell backend: cold launch on display 25, SSH port available after 21.45 s, stable during a further 35 s hold. Android window and input global focus both remained display 0 (ChatGPT). Temporary secondary display closed; only display 0 remained, SSH port closed. Authenticated NOVA probe after the bounded session ended returned ECONNREFUSED; authenticated guest execution during this run is not claimed.
+- Candidate 5.1.55 owns separate Android automation and Debian displays, uses display-scoped routing by default, preserves explicit physical mode and existing lock/attachment checks. No fallback to the physical display. A target already foreground on display 0 is not automatically moved. The packaged helper drains local video without exporting it; existing authorized shell creates the display. Lifecycle owner releases both displays on disconnect.
+- Initial candidate release build succeeded; Python 20/20 and Node 16/16 passed. A final incremental build preserves the existing lock/attachment checks for all navigation paths.
+- Status: secondary-display backend isolation and cold guest startup verified on actual device; application-owned integration not yet verified. Installed 5.1.53 remains unchanged. Signing/install was previously blocked by the platform; no bypass attempted. Remaining device tests: 5.1.55 owned display lifecycle, authenticated guest execution through the owned display, active-job shutdown, Force Stop/rebind, Clear All guest/job continuity, network and reboot recovery. No Clear All, reboot, or Wi-Fi changes during this isolation run.

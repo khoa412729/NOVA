@@ -15,6 +15,13 @@ import virtual_backend as vb
 
 
 class RecoveryTests(unittest.TestCase):
+    def test_auto_session_does_not_take_physical_app(self):
+        with patch.object(vb,"physical_foreground",return_value="pkg"), \
+             patch.object(vb,"adb") as adb:
+            with self.assertRaisesRegex(RuntimeError,"physical display"):
+                vb.choose_backend("selected","pkg")
+            adb.assert_not_called()
+
     def test_missing_adb_can_use_embedded(self):
         with patch.object(vb, "physical_foreground", return_value="other"), \
              patch.object(vb, "adb", side_effect=FileNotFoundError), \

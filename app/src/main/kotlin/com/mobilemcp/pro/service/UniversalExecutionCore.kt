@@ -14,6 +14,9 @@ import com.mobilemcp.pro.model.*
 
 private fun JsonObject.str(k:String)=get(k)?.asString.orEmpty()
 private fun JsonObject.flag(k:String)=get(k)?.asBoolean==true
+private fun AccessibilityRuntime.automationDisplay(p:JsonObject):Int? =
+    ManagedSecondaryDisplay.requestedDisplay(p.get("display_id")?.asInt,
+        ManagedSecondaryDisplay.peekId(this,ManagedSecondaryDisplay.ANDROID))
 private fun result(id:String?,status:ExecutionStatus=ExecutionStatus.COMPLETED,block:JsonObject.()->Unit):CommandResponse =
     CommandResponse.success(id,JsonObject().apply(block),status)
 
@@ -43,12 +46,13 @@ private fun AccessibilityRuntime.executeCommand(r:CommandRequest):CommandRespons
                 val target=if(input) com.mobilemcp.pro.NativeInputTestActivity::class.java else com.mobilemcp.pro.TestActivity::class.java
                 val intent=Intent(this,target).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     .putExtra("input_lab",input).putExtra("gesture_lab",!input && p.flag("gesture_lab"))
-                val options=android.app.ActivityOptions.makeBasic().setLaunchDisplayId(p.get("display_id")?.asInt ?: 0)
+                val display=p.get("display_id")?.asInt ?: ManagedSecondaryDisplay.ensure(this,ManagedSecondaryDisplay.ANDROID)
+                val options=android.app.ActivityOptions.makeBasic().setLaunchDisplayId(display)
                 RequestDeadline.checkTime()
                 if (!attached) return fail("Accessibility temporarily unavailable")
                 startActivity(intent,options.toBundle())
                 result(id,ExecutionStatus.DISPATCHED){
-                    addProperty("launch_requested",target.name);addProperty("outcome_verified",false)
+                    addProperty("launch_requested",target.name);addProperty("outcome_verified",false);addProperty("display_id",display)
                 }
             }
             "capability" -> nativeCapabilities.handle(r)
@@ -61,27 +65,32 @@ private fun AccessibilityRuntime.executeCommand(r:CommandRequest):CommandRespons
                 add("apps",gson.toJsonTree(apps))
             }
             "ui_current","foreground_package" -> {
-                val display=p.get("display_id")?.asInt?:0
+                val display=automationDisplay(p) ?: if(p.str("package").isBlank()) 0 else return fail("No accessible app window")
                 val root=rootFor(p.str("package"),display) ?: return fail("Requested window unavailable or device locked")
-                try{done{addProperty("package",root.packageName?.toString());addProperty("window",root.windowId)}}finally{root.recycle()}
+                try{done{addProperty("package",root.packageName?.toString());addProperty("window",root.windowId);addProperty("display_id",display)}}finally{root.recycle()}
             }
             "ui_open","open_app" -> {
                 val pkg=p.str("package");if(pkg.isBlank())return fail("Missing package")
                 if(getSystemService(KeyguardManager::class.java)?.isDeviceLocked==true)return fail("Device locked")
-                val display=p.get("display_id")?.asInt?:0
-                val already=rootFor(pkg,display)
-                if(already!=null){already.recycle();return done{addProperty("already_open",true);addProperty("foreground_verified",true);addProperty("opened",pkg)}}
+                var display=automationDisplay(p)
+                val already=display?.let { rootFor(pkg,it) }
+                if(already!=null){already.recycle();return done{addProperty("already_open",true);addProperty("foreground_verified",true);addProperty("opened",pkg);addProperty("display_id",display)}}
                 val intent=packageManager.getLaunchIntentForPackage(pkg)?:return fail("No launch activity for $pkg")
                 intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 RequestDeadline.checkTime()
                 if (!attached) return fail("Accessibility temporarily unavailable")
-                if(display==0) startActivity(intent)
+                if(!p.has("display_id")) {
+                    val component=intent.component ?: return fail("No launch component for $pkg")
+                    display=ManagedSecondaryDisplay.launch(this,ManagedSecondaryDisplay.ANDROID,pkg,
+                        listOf("-a",Intent.ACTION_MAIN,"-c",Intent.CATEGORY_LAUNCHER,"-n",component.flattenToString()))
+                } else if(display==0) startActivity(intent)
                 else {
+                    val requested=display ?: return fail("Requested display unavailable")
                     val dm=getSystemService(android.hardware.display.DisplayManager::class.java)
-                    if(dm.getDisplay(display)==null)return fail("Requested display unavailable")
-                    if(!getSystemService(android.app.ActivityManager::class.java).isActivityStartAllowedOnDisplay(this,display,intent))
+                    if(dm.getDisplay(requested)==null)return fail("Requested display unavailable")
+                    if(!getSystemService(android.app.ActivityManager::class.java).isActivityStartAllowedOnDisplay(this,requested,intent))
                         return fail("Android does not allow this activity on requested display")
-                    val options=android.app.ActivityOptions.makeBasic().setLaunchDisplayId(display)
+                    val options=android.app.ActivityOptions.makeBasic().setLaunchDisplayId(requested)
                     RequestDeadline.checkTime()
                     if (!attached) return fail("Accessibility temporarily unavailable")
                     startActivity(intent,options.toBundle())
@@ -89,7 +98,7 @@ private fun AccessibilityRuntime.executeCommand(r:CommandRequest):CommandRespons
                 val duration=p.get("wait_ms")?.asLong?:1500L
                 val start=SystemClock.elapsedRealtime();var verified=false
                 do{
-                    val root=rootFor(pkg,display)
+                    val root=rootFor(pkg,display ?: return fail("Requested display unavailable"))
                     if(root!=null){root.recycle();verified=true;break}
                     val remaining=RequestDeadline.remaining((duration-(SystemClock.elapsedRealtime()-start)).coerceAtLeast(0L))
                     if(!attached || remaining<=0)break
@@ -110,7 +119,7 @@ private fun AccessibilityRuntime.executeCommand(r:CommandRequest):CommandRespons
                 result(id,ExecutionStatus.DISPATCHED){addProperty("launch_requested",true)}
             }
             "ui_observe","get_ui_tree","ui_act","ui_screenshot","screenshot" -> executeUi(r,p)
-            "press_key" -> globalKey(id,p.str("key"))
+            "press_key" -> globalKey(id,p.str("key"),automationDisplay(p) ?: return fail("No isolated display session"))
             else -> fail("Unknown command: "+r.command)
         }
     }catch(e:SecurityException){fail("Android permission denied: "+e.javaClass.simpleName)}
@@ -118,7 +127,14 @@ private fun AccessibilityRuntime.executeCommand(r:CommandRequest):CommandRespons
     catch(e:Exception){fail("Execution failed: "+e.javaClass.simpleName)}
 }
 
-private fun AccessibilityRuntime.globalKey(id:String?,key:String):CommandResponse {
+private fun AccessibilityRuntime.globalKey(id:String?,key:String,display:Int):CommandResponse {
+    if(getSystemService(KeyguardManager::class.java)?.isDeviceLocked==true)return CommandResponse.error(id,"Device locked")
+    if (!attached) return CommandResponse.error(id,"Accessibility temporarily unavailable")
+    if(display!=0) {
+        if(ManagedSecondaryDisplay.navigate(this,display,key))
+            return result(id,ExecutionStatus.DISPATCHED){addProperty("performed",key);addProperty("display_id",display);addProperty("outcome_verified",false)}
+        return CommandResponse.error(id,"Android has no display-scoped action for this navigation key")
+    }
     val action=when(key){
         "back"->AccessibilityService.GLOBAL_ACTION_BACK
         "home"->AccessibilityService.GLOBAL_ACTION_HOME
@@ -127,8 +143,6 @@ private fun AccessibilityRuntime.globalKey(id:String?,key:String):CommandRespons
         "quick_settings"->AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS
         else->return CommandResponse.error(id,"Unknown navigation key")
     }
-    if(getSystemService(KeyguardManager::class.java)?.isDeviceLocked==true)return CommandResponse.error(id,"Device locked")
-    if (!attached) return CommandResponse.error(id,"Accessibility temporarily unavailable")
     return if(service.performGlobalAction(action))result(id,ExecutionStatus.DISPATCHED){addProperty("performed",key);addProperty("outcome_verified",false)}
     else CommandResponse.error(id,"Android rejected global action")
 }
@@ -174,7 +188,7 @@ private fun AccessibilityRuntime.observeWindow(id: String?, p: JsonObject, pkg: 
 private fun AccessibilityRuntime.executeUi(r:CommandRequest,p:JsonObject):CommandResponse {
     val id=r.id
     fun fail(s:String)=CommandResponse.error(id,s)
-    val display=p.get("display_id")?.asInt?:0
+    val display=automationDisplay(p) ?: return fail("No isolated display session")
     val pkg=p.str("package")
     val observe=r.command in setOf("ui_observe","get_ui_tree")
     if (observe && !p.has("page_snapshot")) return observeWindow(id,p,pkg,display)
@@ -208,8 +222,7 @@ private fun AccessibilityRuntime.executeUi(r:CommandRequest,p:JsonObject):Comman
         }
         actionAuthorizationError(effect, { p.flag("confirmed") })?.let { return fail(it) }
         if(navigation){
-            if(display!=0)return fail("Use display-scoped navigation backend for this display")
-            return globalKey(id,action)
+            return globalKey(id,action,display)
         }
         if(action.endsWith("_xy")){
             coordinateIntentError(effect)?.let { return fail(it) }

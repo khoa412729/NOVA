@@ -57,13 +57,13 @@ def observation_budget(explicit=None):
     return dict(explicit)
 
 class Agent:
-    def __init__(self,pkg,call=invoke,sleep=time.sleep,*,budget=None,display_id=0):
+    def __init__(self,pkg,call=invoke,sleep=time.sleep,*,budget=None,display_id=None):
         if not isinstance(pkg,str) or not re.fullmatch(r"[A-Za-z0-9_.]{3,160}",pkg):raise ValueError("Invalid package")
         self.display_id=display_id;self.pkg=pkg;self.call=call;self.sleep=sleep;self.frame=None;self.observation_budget=observation_budget(budget)
     def observe(self,include_text=False):
         self.frame=None
         params={"package":self.pkg,"include_text":include_text}
-        if self.display_id:params["display_id"]=self.display_id
+        if self.display_id is not None:params["display_id"]=self.display_id
         if self.observation_budget:params["observation_budget"]=self.observation_budget
         d=self.call("observe",params)
         if d.get("package")!=self.pkg or not d.get("snapshot"):raise RuntimeError("Wrong window")
@@ -74,9 +74,9 @@ class Agent:
                 raise RuntimeError("Backend observation budget unsupported or unverified")
         self.frame=d;self.include_text=include_text;return d
     def open(self):
-        try: current=self.call("ui-current",{"package":self.pkg,"display_id":self.display_id} if self.display_id else None).get("package")
+        try: current=self.call("ui-current",{"package":self.pkg,**({"display_id":self.display_id} if self.display_id is not None else {})}).get("package")
         except RuntimeError:current=None
-        if current!=self.pkg:self.call("ui-open",{"package":self.pkg,**({"display_id":self.display_id} if self.display_id else {})})
+        if current!=self.pkg:self.call("ui-open",{"package":self.pkg,**({"display_id":self.display_id} if self.display_id is not None else {})})
         # Read-only polling; no repeated launch.
         for _ in range(5):
             try:return self.observe()
@@ -91,7 +91,7 @@ class Agent:
         if set(params)&{"package","snapshot","action","effect","node","confirmed","display_id"}:raise ValueError("Reserved parameter")
         p={"package":self.pkg,"snapshot":self.frame["snapshot"],"action":action,"effect":effect,"confirmed":confirmed}
         if node is not None:p["node"]=node
-        if self.display_id:p["display_id"]=self.display_id
+        if self.display_id is not None:p["display_id"]=self.display_id
         p.update(params)
         original=self.frame
         self.frame=None # consume observation even if execution is uncertain

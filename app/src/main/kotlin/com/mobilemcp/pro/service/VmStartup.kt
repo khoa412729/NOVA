@@ -1,22 +1,24 @@
 package com.mobilemcp.pro.service
 
-import android.app.ActivityOptions
 import android.content.Context
 import android.content.Intent
 import com.google.gson.JsonObject
 
-/** Only the system Terminal owns the VM. The exported intent starts its normal task. */
+/** System Terminal owns the VM. NOVA owns its isolated display for the connection lifetime. */
 internal object VmStartup {
     const val ACTION = "android.virtualization.VM_TERMINAL"
     const val PACKAGE = "com.android.virtualization.terminal"
     @Volatile private var stage = "idle"
+    private var launchAt = 0L
+    private const val DISPLAY_KEY = "debian"
     private fun prefs(c: Context) = c.getSharedPreferences("embedded_runtime",Context.MODE_PRIVATE)
     fun setResume(c: Context,enabled: Boolean) {
         prefs(c).edit().putBoolean("vm_resume",enabled).apply()
     }
     fun intent() = Intent(ACTION).setPackage(PACKAGE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     fun status(c: Context) = NativeCapabilities.objectOf("available" to (intent().resolveActivity(c.packageManager)!=null),
-        "resume" to prefs(c).getBoolean("vm_resume",false),"launch" to stage)
+        "resume" to prefs(c).getBoolean("vm_resume",false),"launch" to stage,
+        "display_id" to ManagedSecondaryDisplay.peekId(c,DISPLAY_KEY), "backend" to "managed_secondary")
 
     fun resume(c: Context) {
         if (ConnectionForegroundService.policy(c).allowed && prefs(c).getBoolean("vm_resume",false)) {
@@ -41,10 +43,11 @@ internal object VmStartup {
                 c.startActivity(intent())
                 "foreground_requested"
             } else {
-                // Android requires NEW_DOCUMENT for makeTaskLaunchBehind. Use the
-                // system task stack. An app-private virtual display was denied on POCO.
-                val task = intent().addFlags(Intent.FLAG_ACTIVITY_NEW_DOCUMENT)
-                c.startActivity(task, ActivityOptions.makeTaskLaunchBehind().toBundle())
+                val now=android.os.SystemClock.elapsedRealtime()
+                if (stage == "background_requested" && ManagedSecondaryDisplay.id(c,DISPLAY_KEY)!=null &&
+                    now-launchAt < 30000) return status(c)
+                ManagedSecondaryDisplay.launch(c,DISPLAY_KEY,PACKAGE,listOf("-a",ACTION,"-p",PACKAGE))
+                launchAt=android.os.SystemClock.elapsedRealtime()
                 "background_requested"
             }
         } catch (e:Exception) { e.javaClass.simpleName }
@@ -93,8 +96,13 @@ internal object VmStartup {
                 EmbeddedRdc.handle(c, NativeCapabilities.objectOf("action" to "probe"))
             }
         } catch(e:Exception) { NativeCapabilities.objectOf("error" to e.javaClass.simpleName) }
-        if (ConnectionForegroundService.policy(c).allowed)
-            stage = if (result.get("exit_code")?.asInt == 0) "ready" else result.get("error")?.asString ?: "probe_failed"
+        if (ConnectionForegroundService.policy(c).allowed) {
+            val error=result.get("error")?.asString
+            if(result.get("exit_code")?.asInt==0) stage="ready"
+            else if(error in setOf("ECONNREFUSED","ECONNRESET","ETIMEDOUT","EPIPE") &&
+                prefs(c).getBoolean("vm_resume",false)) start(c)
+            else stage=error ?: "probe_failed"
+        }
     }
-    fun close() { stage = "idle" }
+    fun close(wait:Boolean=true) { ManagedSecondaryDisplay.close(DISPLAY_KEY,wait); launchAt=0; stage = "idle" }
 }

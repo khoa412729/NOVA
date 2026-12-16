@@ -191,7 +191,8 @@ internal object EmbeddedRdc {
         }
         val host = payload
         host?.cancelActive()
-        val result = if (host != null) VmStartup.shutdown(c, host) else "runtime_not_ready"
+        val result = try { if (host != null) VmStartup.shutdown(c, host) else "runtime_not_ready" }
+            finally { VmStartup.close(); ManagedSecondaryDisplay.closeAll() }
         payload = null
         return result
     }
@@ -201,7 +202,8 @@ internal object EmbeddedRdc {
         ++attachment
         halt(c)
         payload = null
-        VmStartup.close()
+        VmStartup.close(false)
+        ManagedSecondaryDisplay.closeAll(false)
     }
 
     fun handle(c: Context,p: JsonObject): JsonObject {

@@ -350,11 +350,11 @@ def uhci_context(full=False):
             result[key]=(folder/rel).read_text(encoding="utf8")
     return result
 
-def serve_virtual(serial,package,*,sdk_controls=False,auto=False,local=False):
+def serve_virtual(serial,package,*,sdk_controls=False,auto=False,local=False,physical=False):
     # Explicit backend selection; the physical gateway is unchanged.
     import virtual_backend as vb
     started=time.monotonic()
-    route=vb.choose_backend(serial,package) if auto else {"backend":"virtual","package":package,"reason":"explicit"}
+    route=vb.choose_backend(serial,package) if auto else {"backend":"physical" if physical else "virtual","package":package,"reason":"explicit"}
     physical=route["backend"]=="physical"
     local=local or route.get("transport")=="embedded_local"
     from contextlib import ExitStack
@@ -465,8 +465,8 @@ def main():
             if not isinstance(plan,dict) or not isinstance(plan.get("job_id"),str):raise ValueError("Explicit job_id required")
             print(json.dumps(u.invoke("job-run",plan),ensure_ascii=False));return
         print(json.dumps(u.invoke("job-status" if mode=="--native-status" else "job-cancel",{"job_id":sys.argv[2]}),ensure_ascii=False));return
-    if len(sys.argv)==4 and sys.argv[1] in ("--virtual-session","--virtual-sdk-session","--auto-session","--local-session"):
-        serve_virtual(sys.argv[2],sys.argv[3],sdk_controls=sys.argv[1]!="--virtual-session",auto=sys.argv[1]=="--auto-session",local=sys.argv[1]=="--local-session");return
+    if len(sys.argv)==4 and sys.argv[1] in ("--virtual-session","--virtual-sdk-session","--auto-session","--local-session","--physical-session"):
+        serve_virtual(sys.argv[2],sys.argv[3],sdk_controls=sys.argv[1]!="--virtual-session",auto=sys.argv[1]=="--auto-session",local=sys.argv[1]=="--local-session",physical=sys.argv[1]=="--physical-session");return
     if sys.argv[1:]==['--skill-context']:print(json.dumps(uhci_context(True),ensure_ascii=True));return
     if len(sys.argv)>=3 and sys.argv[1] in {"--goal-validate","--goal-execute","--goal-resume"}:
         import goal_agent as ga

@@ -191,14 +191,14 @@ class VirtualSession:
 def physical_foreground(call=None):
     from ui_agent import invoke
     call=call or invoke
-    current=call("ui-current")
+    current=call("ui-current",{"display_id":0})
     package=current.get("package")
     if not isinstance(package,str) or not package:raise RuntimeError("Physical foreground unavailable")
     return package
 
 def choose_backend(serial,package):
     if physical_foreground()==package:
-        return {"backend":"physical","display":0,"package":package,"reason":"target_already_foreground","transport":"droidpilot_local"}
+        raise RuntimeError("Target is active on the physical display; use explicit physical mode if intended")
     try:ensure_paired_transport(serial)
     except (OSError,RuntimeError,subprocess.TimeoutExpired):
         import local_virtual_backend as local
@@ -218,7 +218,7 @@ class PhysicalSession:
     def observe_editor(self,view_id,call=None):
         from ui_agent import invoke
         call=call or invoke;self.check()
-        f=call("observe",{"package":self.package,"include_text":True})
+        f=call("observe",{"package":self.package,"display_id":0,"include_text":True})
         if f.get("package")!=self.package or f.get("geometry",{}).get("display_id")!=0 or not f.get("snapshot"):
             raise RuntimeError("Physical editor identity not verified")
         ns=[n for n in f.get("nodes",[]) if n.get("editable") and n.get("view_id")==view_id]
@@ -230,7 +230,7 @@ class PhysicalSession:
         f,n=self.observe_editor(view_id,call)
         current="" if n.get("showing_hint") else n.get("text","")
         if current!=expected:raise RuntimeError("Editor content differs from expected")
-        call("act",{"package":self.package,"snapshot":f["snapshot"],"node":n["id"],"action":"set_text","effect":"edit","text":text})
+        call("act",{"package":self.package,"display_id":0,"snapshot":f["snapshot"],"node":n["id"],"action":"set_text","effect":"edit","text":text})
         f2,n2=self.observe_editor(view_id,call)
         if ("" if n2.get("showing_hint") else n2.get("text",""))!=text:raise RuntimeError("Edit outcome unverified; do not replay")
         return {"display":0,"method":"physical_accessibility","outcome_verified":True,"elapsed_ms":round((time.monotonic()-t)*1000)}
