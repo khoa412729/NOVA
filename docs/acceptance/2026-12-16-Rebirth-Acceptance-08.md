@@ -20,3 +20,6 @@ Full network loss, cold phone reboot/after unlock, lock recovery and comprehensi
 
 ## Cold reboot attempt
 20:19 ICT: issued actual Android `svc power reboot` from embedded shell, baseline boot_count=35 (process 16558). Remote command channel ceased responding; subsequent independent probe is pending (9b2a51b8-4d49-4ff0-9227-ec6051b21a0c). Post-boot count and automatic runtime readiness not yet observed. No claim of reboot recovery PASS until fresh evidence. User unlock may be needed; no credential bypass or further reboot issued.
+
+## Cold reboot recovery — PASS
+- Fresh hosted probe after reboot at 20:20:04: boot_count 36 (previous 35), PID 5702 (previous 5918), listener RUNNING/start_source=accessibility, accessibility enabled/bound/unlocked, generation 1. Subsequent connectivity: bootstrap_event=boot, last_restore=verified, embedded_shell/native_adb true; Wireless ADB auto-reconnected to a new port with no pairing. Guest display 2, new boot ID 436ff48d-a4eb-4529-97aa-d5d351b5e87c, Python 42 returned. Process 15663 exit 0, 31.69s. Termux initially not reported, then its processes restarted through existing boot setup. ChatGPT primary display 0. User first unlock was observed in core, not bypassed; no explicit NOVA activity open performed by reviewer after reboot.
