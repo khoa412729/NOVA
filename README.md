@@ -2,7 +2,7 @@
 
 NOVA brings Android device interaction, application management, perception and job execution into one project. The Android app provides the on-device tools and authenticated local service. A companion runtime in Termux adds typed plans, file exchange, offline inference and virtual displays.
 
-**Rebirth on POCO** runs `5.1.46-nova` (version code 106, protocol 2). The signed ARM64 APK was built from a fresh clone of this branch, installed through the background update receiver and checked against the installed APK by SHA-256. The [engineering record](docs/rebirth.md) describes the actual tests, limitations, private recovery files and the source history.
+**Rebirth on POCO** runs `5.1.47-nova` (version code 107, protocol 2). The installed ARM64 APK matches the signed device build by SHA-256. See the [secondary display fix and device retest](docs/acceptance/2026-12-16-Virtual-Display-Geometry.md) for the latest results and the [original engineering record](docs/rebirth.md) for build instructions, recovery and source history.
 
 ## Use the Android app
 
