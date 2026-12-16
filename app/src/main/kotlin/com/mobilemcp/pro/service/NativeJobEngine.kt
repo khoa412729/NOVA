@@ -29,6 +29,9 @@ internal class NativeEventClock {
         if ((epochs[pkg] ?: 0L) == old && millis > 0) monitor.wait(millis)
         (epochs[pkg] ?: 0L) != old
     }
+    fun awaitBinding(millis: Long) = synchronized(monitor) {
+        if (!MobileAccessibilityService.isRunning && millis > 0) monitor.wait(millis)
+    }
     fun wake() = synchronized(monitor) { monitor.notifyAll() }
 }
 
@@ -37,7 +40,7 @@ internal class NativeEventClock {
 internal class NativeJobEngine private constructor(
     private val folder: File,
     private val events: NativeEventClock,
-    private val ui: (CommandRequest) -> CommandResponse,
+    private val app: android.content.Context,
     private val deviceUnlocked: () -> Boolean
 ) {
     companion object {
@@ -46,8 +49,7 @@ internal class NativeJobEngine private constructor(
         fun get(context:android.content.Context):NativeJobEngine = instance ?: synchronized(this) {
             val app=context.applicationContext
             instance ?: NativeJobEngine(File(app.filesDir,"native-job-journal"),clock,
-                { req -> MobileAccessibilityService.instance?.handleCommand(req)
-                    ?: CommandResponse.error(req.id,"Accessibility temporarily unavailable") },
+                app,
                 { app.getSystemService(android.app.KeyguardManager::class.java)?.isDeviceLocked!=true }
             ).also { instance=it }
         }
@@ -100,20 +102,34 @@ internal class NativeJobEngine private constructor(
         if(id in active) { cancelled.add(id); events.wake(); r.addProperty("cancel_requested",true) }
         r
     }
-    private fun check(id: String,deadline: Long) {
+    private fun check(id: String,deadline: Long, waitingForUi: Boolean = false) {
         if(Thread.currentThread().isInterrupted || synchronized(monitor){id in cancelled}) throw Stop("CANCELLED")
-        if(SystemClock.elapsedRealtime()>=deadline) throw Stop("DEADLINE")
+        if(SystemClock.elapsedRealtime()>=deadline) {
+            if(waitingForUi && !MobileAccessibilityService.isRunning)
+                throw Stop(RuntimeHealth.bindingCode(RuntimeHealth.accessibilityEnabled(app)))
+            throw Stop("DEADLINE")
+        }
+    }
+    // Only steps that need a UI observation wait for a binding. Preserve the
+    // original deadline and the same cancellation wakeups as selector waits.
+    private fun awaitUi(id: String, deadline: Long): AccessibilityRuntime {
+        while (true) {
+            check(id,deadline,waitingForUi=true)
+            MobileAccessibilityService.runtime?.let { return it }
+            events.awaitBinding(minOf(deadline-SystemClock.elapsedRealtime(),200L))
+        }
     }
     private fun waitFor(id: String, sel: JsonObject, actionable: String?, deadline: Long, stats: Stats): Found {
         val pkg=jobPackageName(sel)
         events.watch(pkg)
         try {
             while(true) {
-                check(id,deadline)
+                check(id,deadline,waitingForUi=true)
                 val epoch=events.epoch(pkg)
                 val params=obj("package" to pkg,"include_text" to true)
                 if(sel.has("display_id")) params.addProperty("display_id",jobDisplay(sel))
-                val reply=ui(CommandRequest(null,"ui_observe",params))
+                val ui=awaitUi(id,deadline)
+                val reply=app.routeCommand(CommandRequest(null,"ui_observe",params),ui)
                 stats.observations++
                 val frame=reply.data
                 if(reply.success && frame!=null) {
@@ -124,7 +140,7 @@ internal class NativeJobEngine private constructor(
                         val next=params.deepCopy()
                         next.addProperty("page_snapshot",jobStr(frame,"snapshot"))
                         next.addProperty("page_offset",page.get("next_offset").asInt)
-                        val r=ui(CommandRequest(null,"ui_observe",next))
+                        val r=app.routeCommand(CommandRequest(null,"ui_observe",next),ui)
                         if(!r.success || r.data==null)break
                         page=r.data
                         combined.getAsJsonArray("nodes").addAll(page.getAsJsonArray("nodes"))
@@ -190,11 +206,22 @@ internal class NativeJobEngine private constructor(
                         params.addProperty("display_id",found.frame.getAsJsonObject("geometry")["display_id"].asInt)
                         if(kind=="set_text") params.addProperty("text",jobStr(s,"text"))
                     }
+                    // Every mutating job step requires a verified UI postcondition.
+                    // Never start a mutation while its observer is unavailable.
+                    val ui=awaitUi(id,until)
+                    if(!deviceUnlocked()) throw Stop("ANDROID_LOCKED")
                     check(id,until)
                     r.addProperty("phase","DISPATCHING");save(id,r);dispatched=true
                     val left=(until-SystemClock.elapsedRealtime()).coerceAtLeast(0L)
-                    val result=ui(CommandRequest(null,command,params,System.currentTimeMillis()+left))
-                    if(!result.success) throw Stop("ACTION_REJECTED_OR_UNCERTAIN")
+                    val result=app.routeCommand(CommandRequest(null,command,params,System.currentTimeMillis()+left),ui)
+                    if(!result.success) {
+                        if(result.data?.get("action_dispatched")?.asBoolean == false) {
+                            dispatched=false
+                            r.addProperty("phase","PREPARED")
+                            throw Stop(jobStr(result.data,"code") ?: "ACTION_REJECTED")
+                        }
+                        throw Stop("ACTION_REJECTED_OR_UNCERTAIN")
+                    }
                     if(kind!="open" && jobStr(result.data ?: JsonObject(),"performed")!=kind) throw Stop("DISPATCH_ACK_MISSING")
                     r.addProperty("phase","AWAITING_POST");save(id,r)
                 }

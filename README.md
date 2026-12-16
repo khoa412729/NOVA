@@ -2,7 +2,7 @@
 
 NOVA brings Android device interaction, application management, perception and job execution into one project. The Android app provides the on-device tools and authenticated local service. A companion runtime in Termux adds typed plans, file exchange, offline inference and virtual displays.
 
-**POCO runs 5.1.52-nova** (version code 112, protocol 2). The **NOVA** device in Desktop Commander runs in the Android app. It can run Linux tasks in Android's Debian Terminal VM. **POCO** still runs the original Termux companion. See [embedded RDC and Debian setup](embedded/README.md), [on-device acceptance](docs/acceptance/2026-12-16-Embedded-RDC-Debian.md), [setup and reboot evidence](docs/acceptance/2026-12-16-Unified-Connectivity.md) and the [5.1.48 production record](docs/acceptance/2026-12-16-Production-Stabilization.md). See the [secondary display fix](docs/acceptance/2026-12-16-Virtual-Display-Geometry.md) and the [original engineering record](docs/rebirth.md) for earlier evidence and build instructions.
+**POCO runs 5.1.57-nova** (version code 117, protocol 2). The **NOVA** device in Desktop Commander runs in the Android app. It can run Linux tasks in Android's Debian Terminal VM. **POCO** still runs the original Termux companion. See [Accessibility and routing](docs/acceptance/2026-12-16-Accessibility-Routing.md), [embedded RDC and Debian setup](embedded/README.md), [on-device acceptance](docs/acceptance/2026-12-16-Embedded-RDC-Debian.md), [setup and reboot evidence](docs/acceptance/2026-12-16-Unified-Connectivity.md) and the [5.1.48 production record](docs/acceptance/2026-12-16-Production-Stabilization.md). See the [secondary display fix](docs/acceptance/2026-12-16-Virtual-Display-Geometry.md) and the [original engineering record](docs/rebirth.md) for earlier evidence and build instructions.
 
 ## Use the Android app
 
@@ -15,7 +15,7 @@ Open **Workspace** in DroidPilot Nova. The existing package and update identity 
 | Verify a file, read image text or exchange files with an Android folder | **Files & text recognition** |
 | Inspect device connectivity, media, notifications, shell availability and the native catalog | **Device & tools** |
 
-The home screen shows service status and distinguishes an enabled accessibility service from an active connection and an available window. A running transport can answer health and job queries when interactive work is unavailable.
+The home screen shows service status and distinguishes an enabled accessibility service from an active connection and an available window. The paired listener can enumerate apps, run native capabilities and retrieve job receipts during a binding gap. Window actions distinguish a disabled setting from an enabled service waiting for Android to reconnect. When a job needs a UI observation, it can wait within the original step budget. Status and cancellation stay available.
 
 Enable **Resume paired server after reconnect or update** to resume an already paired listener after unlock on boot, an app update or Accessibility reconnect. **Stop** pauses it across lifecycle events while retaining the preference. **Start Server** clears that pause. Disabling automatic resume leaves the current session running.
 
@@ -54,7 +54,7 @@ python unified_runtime.py --execute '[{"id":"ready","op":"interaction_status","a
 
 - `--capabilities` describes the typed interface. `--discover` adds local dependencies, connection state, the native catalog and current readiness. The typed operations, native operations and [client aliases](runtime/commands.json) overlap.
 - `--resume ID PLAN` and `--adaptive-resume ID GRAPH` take the original JSON. Each completed step leaves a receipt. Pending typed values are encrypted using a local key and discarded after their last dependency. Keep `.nova-checkpoint.key` together with the private runtime when migrating pending work.
-- `--auto-session SERIAL PACKAGE` uses the current foreground if the target is already there. Otherwise it selects a secondary display through paired ADB or the embedded shell. Use `--virtual-session` or `--local-session` for explicit transport selection.
+- `--auto-session SERIAL PACKAGE` selects a secondary display through paired ADB or the embedded shell. If the target is already active on the physical display, request `--physical-session` explicitly to work there. Use `--virtual-session` or `--local-session` for explicit transport selection.
 - `core` reports listener startup source and policy, the current Accessibility binding generation and counts for window captures, retries and recovered callbacks. Counters reset with the Android process.
 - A persistent session reconnects for the next request. When a display is recreated, use a fresh observation before acting. A `REOBSERVE_REQUIRED` response with `action_dispatched=false` confirms the requested input was withheld. If delivery is uncertain, check the job receipt or observe the actual app state before deciding what to do.
 - `--local-ai '{"prompt":"What is the capital of France?"}'` uses the installed llama.cpp model with automatic chat template selection. Set `"mode":"completion"` for raw completion. Generated text is advisory.

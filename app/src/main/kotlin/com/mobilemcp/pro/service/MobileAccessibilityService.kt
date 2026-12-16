@@ -5,15 +5,15 @@ import android.accessibilityservice.InputMethod
 import android.content.Intent
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
-import com.mobilemcp.pro.model.CommandRequest
-import com.mobilemcp.pro.model.CommandResponse
 
 /** The socket and native job journal outlive individual Android accessibility bindings. */
 class MobileAccessibilityService : AccessibilityService() {
     companion object {
         @Volatile var instance: MobileAccessibilityService? = null
             private set
-        val isRunning get() = instance != null
+        internal val runtime: AccessibilityRuntime?
+            get() = instance?.active?.takeIf { it.attached }
+        val isRunning get() = runtime != null
         @Volatile var generation = 0L
             private set
     }
@@ -74,12 +74,5 @@ class MobileAccessibilityService : AccessibilityService() {
     override fun onDestroy() {
         detach()
         super.onDestroy()
-    }
-
-    fun handleCommand(request: CommandRequest): CommandResponse {
-        val owner = active
-        if (owner == null || !owns(owner))
-            return CommandResponse.error(request.id, "Accessibility temporarily unavailable")
-        return owner.routeCommand(request)
     }
 }

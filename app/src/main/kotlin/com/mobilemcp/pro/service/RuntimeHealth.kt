@@ -8,15 +8,20 @@ import android.os.Build
 import android.provider.Settings
 import com.google.gson.JsonObject
 import com.mobilemcp.pro.BuildConfig
+import com.mobilemcp.pro.model.CommandResponse
 
 /** A live observation, independent of whether the app has an Accessibility instance. */
 internal object RuntimeHealth {
-    fun accessibility(c: Context): JsonObject {
+    fun accessibilityEnabled(c: Context): Boolean {
         val component = ComponentName(c, MobileAccessibilityService::class.java)
         val services = Settings.Secure.getString(c.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
-        val enabled = services.orEmpty().split(':').any { ComponentName.unflattenFromString(it) == component }
-        val service = MobileAccessibilityService.instance
-        val bound = service != null && MobileAccessibilityService.isRunning
+        return services.orEmpty().split(':').any { ComponentName.unflattenFromString(it) == component }
+    }
+
+    fun accessibility(c: Context): JsonObject {
+        val enabled = accessibilityEnabled(c)
+        val service = MobileAccessibilityService.runtime?.service
+        val bound = service != null
         val locked = c.getSystemService(KeyguardManager::class.java).isDeviceLocked
         val window = bound && !locked && runCatching {
             service?.rootInActiveWindow?.let { it.recycle(); true } == true
@@ -24,6 +29,25 @@ internal object RuntimeHealth {
         return NativeCapabilities.objectOf("enabled" to enabled, "bound" to bound,
             "locked" to locked, "window_available" to window,
             "cached_secondary_displays" to (service?.cachedSecondaryDisplays ?: 0), "generation" to MobileAccessibilityService.generation)
+    }
+
+    // Use only before dispatch. A missing binding is not evidence of a disabled service.
+    fun missingBinding(c: Context, id: String?) =
+        bindingFailure(id, accessibilityEnabled(c))
+
+    fun bindingCode(enabled: Boolean) = if (enabled) "ACCESSIBILITY_UNBOUND" else "ACCESSIBILITY_DISABLED"
+
+    fun bindingFailure(id: String?, enabled: Boolean): CommandResponse {
+        val code = bindingCode(enabled)
+        val message = if (enabled) "Accessibility temporarily unavailable" else
+            "Accessibility is disabled. Enable NOVA in Settings."
+        val data = JsonObject().apply {
+            addProperty("code",code)
+            addProperty("enabled",enabled)
+            addProperty("bound",false)
+            addProperty("action_dispatched",false)
+        }
+        return CommandResponse(id,false,data,message)
     }
 
     fun core(c: Context, starts: Long? = null) = JsonObject().apply {

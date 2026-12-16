@@ -5,7 +5,7 @@ import com.google.gson.Gson
 import com.google.gson.JsonSyntaxException
 import com.mobilemcp.pro.model.CommandRequest
 import com.mobilemcp.pro.model.CommandResponse
-import com.mobilemcp.pro.service.MobileAccessibilityService
+import com.mobilemcp.pro.service.routeCommand
 import org.java_websocket.WebSocket
 import org.java_websocket.handshake.ClientHandshake
 import org.java_websocket.server.WebSocketServer
@@ -72,10 +72,6 @@ class WebSocketCommandServer(
         onConnectionChange(connectedClients.size)
     }
 
-    private val capabilities by lazy {
-        com.mobilemcp.pro.service.NativeCapabilities.get(context)
-    }
-
     override fun onMessage(conn: WebSocket, message: String) {
         if (closing.get()) { conn.close(1001,"Server stopping"); return }
         if (!synchronized(connectedClients) { connectedClients.contains(conn) }) {
@@ -103,7 +99,7 @@ class WebSocketCommandServer(
         }
         val capabilityOp=preliminary.params?.get("op")?.takeIf{it.isJsonPrimitive && it.asJsonPrimitive.isString}?.asString
         // Health checks must remain reachable during a long job or a binding transition.
-        val lane=if(preliminary.command in setOf("ping","core_info","get_device_info") ||
+        val lane=if(preliminary.command in setOf("ping","core_info","get_device_info","ui_apps") ||
             preliminary.command=="capability" && capabilityOp in setOf("device","network","catalog","adb_status","audio_get","jobs","job_list")) statusExecutor
         else if(preliminary.command=="capability" && capabilityOp in setOf("adb_probe","adb_connect","adb_disconnect","embedded_shell_probe")) adbExecutor
         else if(preliminary.command=="capability" && capabilityOp !in setOf("intent_view","intent_settings","file_share","audio_set","notification_reply","media_control")) capabilityExecutor else executor
@@ -122,27 +118,7 @@ class WebSocketCommandServer(
 
                 onLog(">> " + request.command)
 
-                val service = MobileAccessibilityService.instance
-                if (service == null && request.command in setOf("ping","core_info","get_device_info")) {
-                    val response = when (request.command) {
-                        "ping" -> CommandResponse.success(request.id, com.google.gson.JsonObject().apply { addProperty("pong",true) })
-                        "core_info" -> CommandResponse.success(request.id, com.mobilemcp.pro.service.RuntimeHealth.core(context))
-                        else -> capabilities.handle(request.copy(command="capability",
-                            params=com.google.gson.JsonObject().apply { addProperty("op","device") }))
-                    }
-                    conn.send(gson.toJson(response))
-                    return@submit
-                }
-                if (request.command == "capability") {
-                    conn.send(gson.toJson(capabilities.handle(request).copy(id=request.id)))
-                    return@submit
-                }
-                if (service == null) {
-                    sendError(conn, request.id, "Accessibility service is not running. Enable it in Settings.")
-                    return@submit
-                }
-
-                val response = service.handleCommand(request)
+                val response = context.applicationContext.routeCommand(request)
                 // Stamp the request ID onto the response
                 val finalResponse = response.copy(id = request.id)
                 val json = gson.toJson(finalResponse)

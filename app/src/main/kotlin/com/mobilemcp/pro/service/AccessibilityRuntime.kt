@@ -14,8 +14,6 @@ internal const val ACCESSIBILITY_RUNTIME_TAG = "MobileAccessibility"
 internal class AccessibilityRuntime(val service: MobileAccessibilityService) : ContextWrapper(service) {
     internal val gson = Gson()
     internal val nativeEventClock = NativeJobEngine.clock
-    internal val nativeCapabilities by lazy { NativeCapabilities.get(service) }
-    internal val nativeJobs by lazy { NativeJobEngine.get(service) }
     internal val uiChange = java.lang.Object()
     @Volatile internal var uiEpoch = 0L
     internal val serviceScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
