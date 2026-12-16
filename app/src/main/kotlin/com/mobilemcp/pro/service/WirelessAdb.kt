@@ -42,7 +42,7 @@ internal object WirelessAdb {
             it.scheduleWithFixedDelay({
                 try{
                     val policy = Connectivity.prepare(app)
-                    synchronized(lock) { recoverIfIdle(app) }
+                    synchronized(lock) { recoverIfIdle(app, scheduled = true) }
                     // Binder activation borrows a stream. Never hold lock across its rendezvous.
                     if (policy.warmShell && status(app)["connected"].asBoolean) EmbeddedShell.start(app)
                 }catch(e:Exception){lastError=e.javaClass.simpleName}
@@ -51,9 +51,12 @@ internal object WirelessAdb {
     }
     // Called under lock before borrowing a stream or from the periodic health check.
     // Restore the connection only. Never execute a caller's action twice.
-    private fun recoverIfIdle(c: Context) {
+    private fun recoverIfIdle(c: Context, scheduled: Boolean = false) {
         if (activeStreams != 0 || !preferences(c).getBoolean("reconnect", false)) return
-        if (!needsReconnect && manager?.isConnected == true) return
+        if (!needsReconnect && manager?.isConnected == true) {
+            Connectivity.connected(c)
+            return
+        }
         RequestDeadline.checkTime()
         try { manager?.disconnect() } catch (_: Exception) {}
         manager = null
@@ -67,6 +70,8 @@ internal object WirelessAdb {
         if (result.get("connected").asBoolean) {
             lastRecoveredAt = System.currentTimeMillis()
             recoveries++
+        } else if (scheduled && lastError == DISCOVERY_TIMEOUT) {
+            Connectivity.discoveryTimedOut(c)
         }
     }
 
@@ -81,6 +86,9 @@ internal object WirelessAdb {
 
     // The same libadb Android discovery used by connectTls filters for this device.
     // Retain its resolved port so Termux builds without mDNS can also connect.
+    private const val DISCOVERY_TIMEOUT = "LocalAdbDiscoveryTimeout"
+    private class DiscoveryTimeout : java.util.concurrent.TimeoutException()
+
     private fun discover(c: Context): Pair<String, Int> {
         val found = CountDownLatch(1)
         val result = java.util.concurrent.atomic.AtomicReference<Pair<String, Int>>()
@@ -90,7 +98,10 @@ internal object WirelessAdb {
         }
         try {
             mdns.start()
-            check(found.await(RequestDeadline.remaining(10000), TimeUnit.MILLISECONDS)) { "No local ADB announcement" }
+            if (!found.await(RequestDeadline.remaining(10000), TimeUnit.MILLISECONDS)) {
+                RequestDeadline.checkTime()
+                throw DiscoveryTimeout()
+            }
             return result.get()
         } finally { mdns.stop() }
     }
@@ -191,7 +202,11 @@ internal object WirelessAdb {
             lastError=if(ok || m.isConnected)null else "ADB connection not established"
             if(ok && port!=null)preferences(c).edit().putString("last_success","$host:$port").apply()
             if (ok) needsReconnect = false
-            if (ok || m.isConnected) preferences(c).edit().putBoolean("reconnect",true).apply()
+            if (ok || m.isConnected) {
+                preferences(c).edit().putBoolean("reconnect",true).apply()
+                Connectivity.connected(c)
+            }
+        }catch(_:DiscoveryTimeout){lastError=DISCOVERY_TIMEOUT
         }catch(e:Exception){lastError=e.javaClass.simpleName}
         status(c)
     }
@@ -240,6 +255,7 @@ internal object WirelessAdb {
     }
     fun disconnect(c:Context):JsonObject=synchronized(lock){
         preferences(c).edit().putBoolean("reconnect",false).apply()
+        Connectivity.disconnected(c)
         needsReconnect=false
         try{manager?.disconnect();lastError=null}catch(e:Exception){lastError=e.javaClass.simpleName}
         status(c)

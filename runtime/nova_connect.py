@@ -108,24 +108,26 @@ def inspect(call, *, repair=False, report=False, restore=False):
         return call("capability", dict(op=op, **params))
     if restore:
         request = cap("connectivity", action="restore")
-        until = time.monotonic() + 20
+        # Allow two discovery windows and the intervening Android recovery tick.
+        until = time.monotonic() + 45
         while (request["autonomous"] and request["wifi"] and request["auto_reconnect"]
-               and request["last_restore"] not in ("denied", "rejected")
-               and not request["native_adb"] and time.monotonic() < until):
+               and request["last_restore"] not in ("denied", "rejected", "off", "disconnected")
+               and not (request["native_adb"] and request["embedded_shell"]) and time.monotonic() < until):
             time.sleep(.5)
             request = cap("connectivity")
     adb = cap("adb_status")
     local = adb_ready(local_target(adb), connect=repair)
     remote = bool(agents())
-    if report:
-        cap("connectivity", action="companion", rdc_process=remote, termux_adb=local)
+    state = (cap("connectivity", action="companion", rdc_process=remote, termux_adb=local)
+             if report else cap("connectivity"))
     shell = cap("embedded_shell_status")["connected"]
     access = core["accessibility"]
     result = dict(rdc_process=remote, nova=core["version"], listener=core["listener"]["state"],
                   accessibility=access["bound"], window=access["window_available"],
                   wireless_adb=adb["connected"], termux_adb=local, embedded_shell=shell)
-    if restore:
-        result["last_restore"] = request["last_restore"]
+    for key in ("autonomous", "wifi", "wireless_debugging", "last_restore", "restore_pending"):
+        if key in state:
+            result[key] = state[key]
     return result
 
 
@@ -145,7 +147,9 @@ def status():
     lines = [f"RDC đang chạy: {mark('rdc_process')}", "Nova: " + (d.get("nova") or "chưa kết nối"),
              f"Accessibility: {mark('accessibility')} · Cửa sổ: {mark('window')}",
              f"ADB trong Nova: {mark('wireless_adb')} · Termux: {mark('termux_adb')}",
-             f"Embedded Shell: {mark('embedded_shell')}"]
+             f"Embedded Shell: {mark('embedded_shell')}",
+             f"Wi-Fi: {mark('wifi')} · Wireless Debugging: {mark('wireless_debugging')}",
+             f"Tự kết nối: {mark('autonomous')} · Đang khôi phục: {mark('restore_pending')}"]
     try:
         b = json.loads(subprocess.check_output(["termux-battery-status"], text=True, timeout=4))
         lines.append(f"Pin: {b['percentage']}% | {b['temperature']} °C")
@@ -193,8 +197,8 @@ def supervise():
                     if state != previous:
                         record(json.dumps(state, sort_keys=True))
                         previous = state
-                    next_check = time.monotonic() + (60 if state.get("termux_adb") or
-                                                    state.get("embedded_shell") else 15)
+                    ready = state.get("termux_adb") and state.get("embedded_shell")
+                    next_check = time.monotonic() + (60 if ready else 15)
                 except Exception as err:
                     record("health " + type(err).__name__)
                     next_check = time.monotonic() + 30
@@ -254,6 +258,8 @@ def main():
     else:
         result = check(repair=args.action in ("ensure", "restore"), restore=args.action == "restore")
         print(json.dumps(result, ensure_ascii=False))
+        if args.action == "restore":
+            return int(not all(result.get(key) for key in ("wireless_adb", "termux_adb", "embedded_shell")))
         return int(not result.get("nova"))
     return 0
 

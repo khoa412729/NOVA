@@ -50,6 +50,25 @@ class ConnectivityTest(unittest.TestCase):
             self.assertTrue(result["embedded_shell"])
             run.assert_not_called()
 
+    def test_restore_waits_for_binder_after_transport(self):
+        phases = iter(["requested", "rearming", "refresh_requested", "verified", "verified"])
+        seen = []
+        def call(action, params=None):
+            if action == "core":
+                return dict(version="v", listener=dict(state="RUNNING"),
+                            accessibility=dict(bound=True, window_available=True))
+            if params["op"] == "connectivity":
+                phase = next(phases) if params.get("action") != "companion" else seen[-1]
+                seen.append(phase)
+                return dict(autonomous=True, auto_reconnect=True, wifi=True, last_restore=phase,
+                            native_adb=phase == "verified", embedded_shell=len(seen) >= 5)
+            return dict(connected=True, auto_reconnect=True, local_endpoint="127.0.0.1:43210")
+        with patch.object(nova, "agents", return_value=[1]), patch.object(nova.time, "sleep"), \
+                patch.object(nova, "adb_ready", return_value=True):
+            result = nova.inspect(call, repair=True, report=True, restore=True)
+        self.assertEqual(seen, ["requested", "rearming", "refresh_requested", "verified", "verified", "verified"])
+        self.assertTrue(result["termux_adb"] and result["embedded_shell"])
+
     def test_pause_and_duplicate_never_launch(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(nova, "launch") as launch, \
                 patch.object(nova, "LOCK", Path(tmp)/"lock"), patch.object(nova, "PAUSE", Path(tmp)/"pause"):
