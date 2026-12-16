@@ -10,6 +10,8 @@ internal object VmStartup {
     const val PACKAGE = "com.android.virtualization.terminal"
     @Volatile private var stage = "idle"
     private var launchAt = 0L
+    @Volatile private var stuckTabRecoveries = 0
+    @Volatile private var lastRecovery = ""
     private const val DISPLAY_KEY = "debian"
     private fun prefs(c: Context) = c.getSharedPreferences("embedded_runtime",Context.MODE_PRIVATE)
     fun setResume(c: Context,enabled: Boolean) {
@@ -18,7 +20,8 @@ internal object VmStartup {
     fun intent() = Intent(ACTION).setPackage(PACKAGE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     fun status(c: Context) = NativeCapabilities.objectOf("available" to (intent().resolveActivity(c.packageManager)!=null),
         "resume" to prefs(c).getBoolean("vm_resume",false),"launch" to stage,
-        "display_id" to ManagedSecondaryDisplay.peekId(c,DISPLAY_KEY), "backend" to "managed_secondary")
+        "display_id" to ManagedSecondaryDisplay.peekId(c,DISPLAY_KEY), "backend" to "managed_secondary", "stuck_tab_recoveries" to stuckTabRecoveries,
+        "last_recovery" to lastRecovery)
 
     fun resume(c: Context) {
         if (ConnectionForegroundService.policy(c).allowed && prefs(c).getBoolean("vm_resume",false)) {
@@ -46,12 +49,41 @@ internal object VmStartup {
                 val now=android.os.SystemClock.elapsedRealtime()
                 if (stage == "background_requested" && ManagedSecondaryDisplay.id(c,DISPLAY_KEY)!=null &&
                     now-launchAt < 30000) return status(c)
+                val display=ManagedSecondaryDisplay.id(c,DISPLAY_KEY)
+                if (display != null && recoverStuckTab(display)) {
+                    stuckTabRecoveries++
+                    lastRecovery="terminal_error_tab_closed"
+                }
                 ManagedSecondaryDisplay.launch(c,DISPLAY_KEY,PACKAGE,listOf("--activity-exclude-from-recents","-a",ACTION,"-p",PACKAGE))
                 launchAt=android.os.SystemClock.elapsedRealtime()
                 "background_requested"
             }
         } catch (e:Exception) { e.javaClass.simpleName }
         return status(c)
+    }
+    // Recover only the actual Terminal error tab on our own display. Do not
+    // close a healthy terminal, another tab, or an Android consent dialog.
+    internal fun isTerminalErrorTitle(title: String): Boolean =
+        title.trim().lowercase(java.util.Locale.ROOT) in setOf(
+            "web page not available","webpage not available","trang web hiện không khả dụng")
+    private fun recoverStuckTab(display: Int): Boolean {
+        val runtime=MobileAccessibilityService.runtime ?: return false
+        val root=runtime.virtualEditorRoot(PACKAGE,display) ?: return false
+        return try {
+            val titles=root.findAccessibilityNodeInfosByViewId("$PACKAGE:id/tab_title")
+            val closes=root.findAccessibilityNodeInfosByViewId("$PACKAGE:id/tab_close_button")
+            try {
+                val title=titles.singleOrNull()
+                val close=closes.singleOrNull()
+                title != null && close != null && title.isVisibleToUser &&
+                    isTerminalErrorTitle(title.text?.toString().orEmpty()) &&
+                    close.isVisibleToUser && close.isEnabled && close.isClickable &&
+                    close.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)
+            } finally {
+                titles.forEach { it.recycle() }
+                closes.forEach { it.recycle() }
+            }
+        } finally { root.recycle() }
     }
     @Synchronized fun shutdown(c: Context, host: NodePayload): String {
         val profile = java.io.File(c.noBackupFilesDir,"computing/home/.nova-debian/profile.json")

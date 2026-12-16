@@ -7,6 +7,13 @@ import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
 class LifecycleTest {
+    @Test fun terminalRecoveryMatchesObservedErrorTitlesNotHealthyTabs() {
+        assertTrue(VmStartup.isTerminalErrorTitle("Trang web hiện không khả dụng"))
+        assertTrue(VmStartup.isTerminalErrorTitle("Web page not available"))
+        assertFalse(VmStartup.isTerminalErrorTitle("droid@localhost: ~"))
+        assertFalse(VmStartup.isTerminalErrorTitle("18765 (sshd)"))
+    }
+
     @Test fun forceStopIsNotTaskRemovalOrPackageUpdate() {
         val pkg = "com.mobilemcp.pro"
         val requested = android.app.ApplicationExitInfo.REASON_USER_REQUESTED

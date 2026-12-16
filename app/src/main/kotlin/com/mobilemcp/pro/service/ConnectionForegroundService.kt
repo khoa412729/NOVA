@@ -103,7 +103,7 @@ class ConnectionForegroundService : Service() {
                 androidReady && phase == "connected" && (!configured || guest == "ready") && adb -> "Ready"
                 else -> "Partially Connected"
             }
-            val android = if (androidReady) "ready" else state.lowercase()
+            val android = if (androidReady) "ready" else if (!RuntimeHealth.accessibilityEnabled(c)) "accessibility permission required" else state.lowercase()
             val detail = "RDC: $phase · Android: $android / ADB: "+(if(adb) "ready" else "offline")+" · Debian: "+(if(configured) guest else "not configured")+
                 (if (jobs > 0) " · $jobs native job(s)" else "")+
                 (if (compute > 0) " · $compute compute operation(s)" else "")+
@@ -199,7 +199,7 @@ class ConnectionForegroundService : Service() {
         )
 
         val (title, detail) = summary(this)
-        return NotificationCompat.Builder(this, CHANNEL_ID)
+        val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle("NOVA · $title")
             .setContentText(detail)
             .setStyle(NotificationCompat.BigTextStyle().bigText(detail))
@@ -209,7 +209,13 @@ class ConnectionForegroundService : Service() {
             .setContentIntent(pendingIntent)
             .setOngoing(true)
             .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Disconnect & Exit", stopIntent)
-            .build()
+        if (!RuntimeHealth.accessibilityEnabled(this) && state!="SHUTTING_DOWN") {
+            val settings=PendingIntent.getActivity(this,2,
+                Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+            builder.addAction(android.R.drawable.ic_menu_preferences,"Enable Accessibility",settings)
+        }
+        return builder.build()
 
     }
 

@@ -33,10 +33,30 @@ if(process.env.DC_REMOTE_DEVICE==='true' &&
   // Preserve the upstream process-tree termination semantics during full
   // service exit as well as individual kill_process requests.
   process.once('SIGTERM',async()=>{
+    const requested=Date.now(), children=[...active];
+    const receipt=path.join(home,'.nova-rdc-shutdown.json');
+    const publish=(state,results=[])=>{
+      try{
+        const tmp=receipt+'.'+process.pid;
+        const rows=children.map((child,i)=>({
+          pid:child.pid??null, termination_request:results[i]?.status??null,
+          exit_code:child.exitCode, signal:child.signalCode,
+          local_exit_observed:child.exitCode!==null||child.signalCode!==null,
+          remote_effect:'not_verified'
+        }));
+        fs.writeFileSync(tmp,JSON.stringify({state,requested_at_ms:requested,
+          completed_at_ms:state==='completed'?Date.now():null,worker_pid:process.pid,processes:rows}),{mode:0o600});
+        fs.renameSync(tmp,receipt);
+      }catch{}
+    };
+    publish('requested');
+    let results=[];
     try {
       const {terminateProcessTree}=await import(path.join(path.dirname(process.argv[1]),'utils/process-tree.js'));
-      await Promise.allSettled([...active].map(child=>terminateProcessTree(child)));
-    } finally { process.exit(0); }
+      results=await Promise.allSettled(children.map(child=>terminateProcessTree(child)));
+      await Promise.all(children.map(child=>child.exitCode!==null||child.signalCode!==null?Promise.resolve():
+        new Promise(resolve=>{const timer=setTimeout(resolve,1500);child.once('exit',()=>{clearTimeout(timer);resolve()});})));
+    } finally { publish('completed',results);process.exit(0); }
   });
 }
 os.hostname = () => process.env.NOVA_DEVICE_NAME || 'NOVA';

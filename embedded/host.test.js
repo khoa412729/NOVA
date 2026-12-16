@@ -61,3 +61,32 @@ test('worker reports running child count and clears it on exit',t=>{
     {cwd:__dirname,env:{...process.env,HOME:home,DC_REMOTE_DEVICE:'true'},encoding:'utf8'});
   assert.equal(r.status,0,r.stderr);assert.match(r.stdout,/WORK_COUNT_OK/);
 });
+
+test('shutdown receipt distinguishes local exit from unverified remote effects', async t=>{
+  const {spawn}=require('node:child_process'),{once}=require('node:events');
+  const home=fs.mkdtempSync(path.join(os.tmpdir(),'nova-receipt-'));
+  t.after(()=>fs.rmSync(home,{recursive:true,force:true}));
+  const entry=path.join(home,'node_modules/@wonderwhy-er/desktop-commander/dist/index.js');
+  fs.mkdirSync(path.join(path.dirname(entry),'utils'),{recursive:true});
+  fs.writeFileSync(path.join(path.dirname(entry),'package.json'),'{"type":"module"}');
+  fs.writeFileSync(path.join(path.dirname(entry),'utils/process-tree.js'),
+    "export async function terminateProcessTree(child){child.kill('SIGTERM');}");
+  const worker=spawn(process.execPath,['-e',[
+    'require('+JSON.stringify(path.join(__dirname,'host.cjs'))+');',
+    'const child=require("node:child_process").spawn(process.execPath,["-e","setTimeout(()=>{},60000)"]);',
+    'console.log(child.pid);'
+  ].join('\n'),entry],{cwd:__dirname,env:{...process.env,HOME:home,DC_REMOTE_DEVICE:'true'},stdio:['ignore','pipe','pipe']});
+  const exited=once(worker,'exit');
+  const [line]=await once(worker.stdout,'data');
+  const pid=Number(String(line).trim());
+  assert.ok(pid>0);
+  worker.kill('SIGTERM');
+  const [code]=await exited;
+  assert.equal(code,0);
+  const receipt=JSON.parse(fs.readFileSync(path.join(home,'.nova-rdc-shutdown.json')));
+  assert.equal(receipt.state,'completed');
+  assert.equal(receipt.processes.length,1);
+  assert.equal(receipt.processes[0].pid,pid);
+  assert.equal(receipt.processes[0].local_exit_observed,true);
+  assert.equal(receipt.processes[0].remote_effect,'not_verified');
+});

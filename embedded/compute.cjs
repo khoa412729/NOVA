@@ -85,7 +85,7 @@ async function run(c, command, {pty,stdin,stream=false}={}) {
   }
 }
 
-async function runWithAndroid(c, command, opts) {
+async function runWithAndroidTcp(c, command, opts) {
   const net = require('node:net');
   const sockets = new Set();
   const onConnection = (info, accept, reject) => {
@@ -107,6 +107,40 @@ async function runWithAndroid(c, command, opts) {
   } finally {
     c.off('tcp connection', onConnection);
     for (const socket of sockets) socket.destroy();
+  }
+}
+
+// A private per-request UNIX socket avoids creating a guest TCP listening
+// port (which Android Terminal would advertise for host forwarding).
+const shellQuote = value => "'" + String(value).replaceAll("'", "'\\''") + "'";
+async function runWithAndroid(c, command, opts) {
+  const net=require('node:net');
+  const prepared=await run(c,'mktemp -d /tmp/nova-android.XXXXXXXX');
+  if(prepared.exit_code!==0)throw failure('GUEST_SOCKET_SETUP_FAILED');
+  const dir=prepared.stdout.trim();
+  const socketPath=dir+'/android.sock';
+  const sockets=new Set();
+  const onConnection=(info,accept,reject)=>{
+    if(info.socketPath!==socketPath){reject();return;}
+    const channel=accept(),socket=net.connect(8765,'127.0.0.1');
+    sockets.add(socket);
+    socket.on('error',()=>channel.destroy());
+    channel.on('error',()=>socket.destroy());
+    socket.on('close',()=>{sockets.delete(socket);channel.destroy();});
+    channel.on('close',()=>socket.destroy());
+    channel.pipe(socket).pipe(channel);
+  };
+  c.on('unix connection',onConnection);
+  let forwarded=false;
+  try {
+    await promisify(c.openssh_forwardInStreamLocal.bind(c))(socketPath);
+    forwarded=true;
+    return await run(c,'export NOVA_ANDROID_SOCKET='+shellQuote(socketPath)+';\n'+command,opts);
+  } finally {
+    c.off('unix connection',onConnection);
+    for(const socket of sockets)socket.destroy();
+    if(forwarded)await promisify(c.openssh_unforwardInStreamLocal.bind(c))(socketPath).catch(()=>{});
+    await run(c,'rm -f -- '+shellQuote(socketPath)+'; rmdir -- '+shellQuote(dir)).catch(()=>{});
   }
 }
 
@@ -173,6 +207,7 @@ async function perform(p,stream=false,wake) {
     if(p.action==='exercise')return await exercise(c);
     if(['put','get'].includes(p.action))return await transfer(c,p.action,p.local,p.remote);
     if(p.action==='exec-android')return await runWithAndroid(c,p.command,{stream,stdin:p.stdin});
+    if(p.action==='exec-android-tcp')return await runWithAndroidTcp(c,p.command,{stream,stdin:p.stdin});
     if(p.action==='exec'||p.action==='pty')return await run(c,p.command,{stream,pty:p.action==='pty',stdin:p.stdin});
     throw failure('UNKNOWN_ACTION');
   } finally {c.end();}

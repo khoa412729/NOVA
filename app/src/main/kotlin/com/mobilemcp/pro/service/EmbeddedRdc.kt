@@ -45,7 +45,19 @@ internal object EmbeddedRdc {
         "active_compute" to (payload?.activeCount() ?: 0),
         "active_remote_processes" to if (phase == "connected") (payload?.remoteProcessCount() ?: 0) else 0,
         "debian_configured" to File(c.noBackupFilesDir,"computing/home/.nova-debian/profile.json").isFile,
-        "terminal" to VmStartup.status(c))
+        "terminal" to VmStartup.status(c),
+        "last_remote_shutdown" to shutdownReceipt(c))
+
+    private fun shutdownReceipt(c: Context): JsonObject? {
+        val expected=prefs(c).getLong("remote_shutdown_requested_ms",0L)
+        if(expected==0L)return null
+        val receipt=runCatching {
+            com.google.gson.JsonParser.parseString(
+                File(c.noBackupFilesDir,"computing/home/.nova-rdc-shutdown.json").readText()).asJsonObject
+        }.getOrNull()
+        return receipt?.takeIf { (it.get("requested_at_ms")?.asLong ?: 0L)>=expected }
+            ?: NativeCapabilities.objectOf("state" to "unobserved","requested_at_ms" to expected)
+    }
 
     @Synchronized fun attach(c: Context) {
         if (running || !NodePayload.available(c)) return
@@ -178,6 +190,7 @@ internal object EmbeddedRdc {
         phase = "stopped"
     }
     fun shutdown(c: Context): String {
+        prefs(c).edit().putLong("remote_shutdown_requested_ms",System.currentTimeMillis()).commit()
         val old = synchronized(this) {
             running = false
             ++attachment

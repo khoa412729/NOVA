@@ -39,7 +39,8 @@ function failure(r) {
 // deadline, request correlation and explicit pre-admission retry semantics.
 async function connect(token,port=8765) {
  if(!/^[0-9a-f]{64}$/.test(token))throw Error("Invalid token");
- const ws=new WS("ws://127.0.0.1:"+port,{headers:{Authorization:"Bearer "+token},handshakeTimeout:5000,maxPayload:2097152});
+ const url=process.env.NOVA_ANDROID_SOCKET ? "ws+unix://"+process.env.NOVA_ANDROID_SOCKET+":/" : "ws://127.0.0.1:"+port;
+ const ws=new WS(url,{headers:{Authorization:"Bearer "+token},handshakeTimeout:5000,maxPayload:2097152});
  let pending=null;
  function settle(error,value) {
   const p=pending;
