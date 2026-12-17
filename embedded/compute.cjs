@@ -83,8 +83,19 @@ async function connect(settings) {
   const attempt=async host=>{
     if(!sameLink(host,link)||tried.has(host))return null;
     tried.add(host);
-    try{return await connectAt(config,host,link.address);}
-    catch(e){if(!retryable(e))throw e;last=e;return null;}
+    try {
+      const c=await connectAt(config,host,link.address);
+      c.novaGuestHost=host;
+      // Refresh the last successful route after a VM address change.
+      if(!settings&&config.host!==host) {
+        try {
+          const current=JSON.parse(fs.readFileSync(profile));
+          if(current.transport==='avf'&&current.username===config.username&&current.fingerprint===config.fingerprint&&current.port===config.port)
+            writeProfile({...current,host});
+        } catch {} // A valid authenticated connection does not depend on cache persistence.
+      }
+      return c;
+    } catch(e){if(!retryable(e))throw e;last=e;return null;}
   };
   let c=await attempt(config.host);
   if(c)return c;
@@ -113,6 +124,7 @@ async function connectAt({username,port,fingerprint},host,localAddress) {
     c.destroy();
     if(rejected) throw failure('HOST_KEY_MISMATCH');
     if(e.level==='client-authentication') throw failure('AUTH_FAILED');
+    if(e.level==='client-timeout') throw failure('ETIMEDOUT');
     throw e;
   }
 }
@@ -252,7 +264,7 @@ async function migrateDirect(p) {
     const result=await run(c,'id -un; uname -m; cat /proc/sys/kernel/random/boot_id; systemctl is-active ssh.service');
     if(result.exit_code!==0||result.stdout.split('\n')[0]!==old.username)throw failure('GUEST_IDENTITY_MISMATCH');
     if(old.transport!=='avf')fs.writeFileSync(profile+'.forwarded',JSON.stringify(old),{mode:0o600});
-    writeProfile(next);
+    writeProfile({...next,host:c.novaGuestHost});
     return {...result,transport:'avf',port:22};
   } finally {c.end();}
 }
