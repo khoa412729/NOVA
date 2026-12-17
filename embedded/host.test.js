@@ -99,3 +99,24 @@ test('AVF route discovery uses only valid neighbors on the actual VM link',()=>{
   assert.equal(sameLink(host,link),false);
  assert.deepEqual(neighborHosts('10.110.134.153 lladdr aa:bb:cc:dd:ee:ff REACHABLE\n10.110.134.11 FAILED\n192.168.1.1 lladdr aa:bb:cc:dd:ee:ff STALE\n10.110.134.153 lladdr aa:bb:cc:dd:ee:ff STALE',link),['10.110.134.153']);
 });
+
+
+test('RDC status recognizes real lifecycle lines, ignores tool payload, and clears a recovered DNS error',t=>{
+  const home=fs.mkdtempSync(path.join(os.tmpdir(),'nova-dns-'));
+  t.after(()=>fs.rmSync(home,{recursive:true,force:true}));
+  const env={...process.env,HOME:home}; delete env.DC_REMOTE_DEVICE;
+  const result=spawnSync(process.execPath,['-e',[
+    'require("./host.cjs");',
+    'const fs=require("node:fs"),a=require("node:assert/strict");',
+    'const state=()=>JSON.parse(fs.readFileSync(process.env.HOME+"/.nova-rdc-state"));',
+    'console.log("[02:00:00] - ❌ Device startup failed: getaddrinfo ENOTFOUND example.com");',
+    'a.equal(state().issue,"ENOTFOUND");',
+    'console.log("[02:00:00] 🔧 Received tool call abc: echo Status: Online");',
+    'a.equal(state().issue,"ENOTFOUND");',
+    'console.log("[02:00:01] ✅ Channel subscribed (recovered after 2 attempts)");',
+    'a.deepEqual(state(),{step:"connected"});',
+    'console.log("[02:00:02] [DEBUG] Calling MCP tool: echo Device startup failed: ENOTFOUND");',
+    'a.deepEqual(state(),{step:"connected"});'
+  ].join("\n"),"nova","remote"],{cwd:__dirname,env,encoding:"utf8"});
+  assert.equal(result.status,0,result.stderr);
+});

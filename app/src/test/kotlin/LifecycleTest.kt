@@ -64,6 +64,28 @@ class LifecycleTest {
         assertNull(missingModuleName("Error: Cannot find module '/private/example.js'"))
     }
 
+    @Test fun dnsDiagnosticIgnoresTimestampedToolTrafficAndRecognizesRealErrors() {
+        val traffic=listOf(
+            """[02:00:00] 🔧 Received tool call abc: start_process {"command":"echo ENOTFOUND"} metadata: {}""",
+            """[02:00:00] [DEBUG] Calling MCP tool: start_process args: {"command":"echo Session restored"}""",
+            """[02:00:00] {"content":[{"text":"Error: getaddrinfo ENOTFOUND example.com"}]}""",
+            """[02:00:00] ✅ Tool call start_process completed:"""
+        )
+        traffic.forEach { assertTrue(it,rdcToolTrafficLine(it)); assertFalse(it,isRdcDnsDiagnostic(it)); assertNull(it,rdcConnectionPhase(it)) }
+        assertFalse(isRdcDnsDiagnostic("grep ENOTFOUND"))
+        assertFalse(isRdcDnsDiagnostic("echo Error: getaddrinfo ENOTFOUND example.com"))
+        assertTrue(isRdcDnsDiagnostic("[02:00:00] Error: getaddrinfo ENOTFOUND example.com"))
+        assertTrue(isRdcDnsDiagnostic("[02:00:00] - ❌ Device startup failed: getaddrinfo EAI_AGAIN example.com"))
+        assertTrue(isRdcDnsDiagnostic("code: 'ENOTFOUND',"))
+        assertTrue(isMissingModuleDiagnostic("[02:00:00] Error: Cannot find module 'example'"))
+        assertEquals("authenticated",rdcConnectionPhase("[02:00:00]    - ✅ Session restored"))
+        assertEquals("connected",rdcConnectionPhase("[02:00:01] ✅ Channel subscribed (recovered after 2 attempts)"))
+        assertEquals("connected",rdcConnectionPhase("[02:00:01] ✅ Device ready:"))
+        assertEquals("connected",rdcConnectionPhase("[02:00:01]    Status: Online"))
+        assertEquals("reconnecting",rdcConnectionPhase("[02:00:00] ⚠️ Channel closed — state"))
+        assertNull(rdcConnectionPhase("echo Status: Online"))
+    }
+
     @Test fun terminalRecoveryMatchesObservedErrorTitlesNotHealthyTabs() {
         assertTrue(VmStartup.isTerminalErrorTitle("Trang web hiện không khả dụng"))
         assertTrue(VmStartup.isTerminalErrorTitle("Web page not available"))

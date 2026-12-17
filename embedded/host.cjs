@@ -87,16 +87,20 @@ if(process.argv[2]==='remote' && process.env.DC_REMOTE_DEVICE!=='true') {
     const log=console[name].bind(console);
     console[name]=(...parts)=>{
       const message=parts.map(String).join(' ');
-      for(const [token,key] of [['Starting MCP Device','device'],['Connecting to Local Desktop','stdio'],
-          ['Connected to Desktop Commander MCP','local_ready'],['Connecting to Remote MCP','remote'],
-          ['Connected to Remote MCP','remote_ready'],['Requesting device code','request_code'],
-          ['Device code received','authorization'],['Device verified','verified'],['Status: Online','connected']]){
-        if(message.includes(token))write(key);
+      // Only CLI lifecycle messages, never tool arguments/results or quoted command text.
+      const line=message.split('\n',1)[0].trim().replace(/^\[\d{2}:\d{2}:\d{2}\]\s*/, '').trim();
+      const event=line.replace(/^-\s*/, '').replace(/^(?:🚀|⏳|🔌|✅|🔐|❌)\s*/u, '');
+      for(const [pattern,key] of [[/^Starting MCP Device\.\.\.$/,'device'],[/^Connecting to Local Desktop(?: Commander MCP)?(?:\.\.\.)?$/,'stdio'],
+          [/^Connected to Desktop Commander MCP$/,'local_ready'],[/^Connecting to Remote MCP https:\/\//,'remote'],
+          [/^Connected to Remote MCP$/,'remote_ready'],[/^Requesting device code(?:\.\.\.)?$/,'request_code'],
+          [/^Device code received(?:[:.]|$)/,'authorization'],[/^(?:Device verified|Session restored)$/,'verified'],
+          [/^(?:Status: Online|Device ready:|Desktop Commander Remote is connected|Channel subscribed(?: \(recovered after \d+ attempts?\))?)$/,'connected']]){
+        if(pattern.test(event))write(key);
       }
-      if(message.includes('Device startup failed')) {
+      if(/^Device startup failed:/.test(event)) {
         let step;
         try{step=JSON.parse(fs.readFileSync(file)).step;}catch{}
-        write(step,diagnostic(message));
+        write(step,diagnostic(event));
       }
       // The CLI can decorate its console output. Send the unadorned
       // verification link only through the parent process pipe, never a file.

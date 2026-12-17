@@ -142,7 +142,7 @@ internal object EmbeddedRdc {
             var expectUri = false
             // Never persist CLI output. It may contain the authorization URL or account information.
             active.inputStream.bufferedReader().forEachLine { raw ->
-                val line = raw.trim()
+                val line = rdcLogText(raw)
                 if (line.isNotEmpty() && !rdcToolTrafficLine(line)) synchronized(this) {
                     if (id == generation) {
                         when {
@@ -151,20 +151,27 @@ internal object EmbeddedRdc {
                                 expectUri = false
                                 offer(c,Uri.parse(line))
                             }
-                            "Device verified" in line || "Session restored" in line -> {
-                                clearPairing(c)
-                                phase = "authenticated"
+                            rdcConnectionPhase(line) != null -> {
+                                phase = rdcConnectionPhase(line)!!
+                                if (phase == "authenticated" || phase == "connected") clearPairing(c)
+                                if (phase == "connected") {
+                                    detail = ""
+                                    missingModule = null
+                                    lastDiagnosticAt = null
+                                }
                             }
-                            "Device ready:" in line || "Status: Online" in line -> phase = "connected"
-                            "Retrying in the background" in line -> phase = "reconnecting"
                             "CANNOT LINK EXECUTABLE" in line -> detail = "native_link"
                             isMissingModuleDiagnostic(line) -> {
                                 missingModule=missingModuleName(line)
                                 detail="missing_module"
                                 lastDiagnosticAt=System.currentTimeMillis()
                             }
+                            isRdcDnsDiagnostic(line) -> {
+                                detail = "dns"
+                                missingModule = null
+                                lastDiagnosticAt = System.currentTimeMillis()
+                            }
                             "Device startup failed" in line -> detail = "startup_failed"
-                            "ENOTFOUND" in line -> detail = "dns"
                             "EACCES" in line -> detail = "access_denied"
                         }
                     }
@@ -288,8 +295,31 @@ internal fun missingModuleName(line:String):String? {
 
 // Remote tool arguments/results are application data, not CLI lifecycle events.
 // The upstream CLI emits the received-call envelope and JSON result on stdout.
+// Upstream prefixes every human-readable console line with [HH:mm:ss].
+internal fun rdcLogText(line:String):String =
+    line.trim().replace(Regex("""^\[\d{2}:\d{2}:\d{2}\]\s*"""), "").trim()
+
+internal fun rdcConnectionPhase(line:String):String? {
+    val text=rdcLogText(line).removePrefix("-").trim()
+    return when {
+        Regex("""^(?:✅\s*)?(?:Device verified|Session restored)$""").matches(text) -> "authenticated"
+        Regex("""^(?:✅\s*)?(?:Device ready:|Status: Online|Desktop Commander Remote is connected|Channel subscribed(?: \(recovered after \d+ attempts?\))?)$""").matches(text) -> "connected"
+        text.startsWith("Retrying in the background") || text.startsWith("⚠️ Channel closed") ||
+            text.startsWith("🔄 Recreating channel") || text.startsWith("⏱️ Channel subscription timed out") -> "reconnecting"
+        else -> null
+    }
+}
+
+internal fun isRdcDnsDiagnostic(line:String):Boolean {
+    if (rdcToolTrafficLine(line)) return false
+    val text=rdcLogText(line)
+    return Regex("""\b(?:getaddrinfo|getnameinfo)\s+(?:ENOTFOUND|EAI_AGAIN)\b""").containsMatchIn(text) &&
+        Regex("""^(?:Error:|TypeError:|(?:-\s*)?❌\s*Device startup failed:|\[ERROR\]|\s*cause:|(?:-\s*)?❌\s*Realtime channel is not open:)""").containsMatchIn(text) ||
+        Regex("""^(?:code:\s*['"])?(?:ENOTFOUND|EAI_AGAIN)(?:['"],?)?$""").matches(text)
+}
+
 internal fun rdcToolTrafficLine(line:String):Boolean {
-    val text=line.trim()
+    val text=rdcLogText(line)
     return text.startsWith("🔧 Received tool call ") ||
         text.startsWith("[DEBUG] Calling MCP tool:") ||
         text.startsWith("✅ Tool call ") ||
@@ -301,7 +331,7 @@ internal fun rdcToolTrafficLine(line:String):Boolean {
 // Recognize Node's actual exception/stack code, not a substring of a command.
 internal fun isMissingModuleDiagnostic(line:String):Boolean {
     if (rdcToolTrafficLine(line)) return false
-    val text=line.trim()
+    val text=rdcLogText(line)
     return Regex("""^(?:(?:Error(?:\s+\[ERR_MODULE_NOT_FOUND\])?|TypeError):\s*)?Cannot find (?:module|package)\s+['"]""").containsMatchIn(text) ||
         Regex("""^Error\s+\[(?:ERR_)?MODULE_NOT_FOUND\]:""").containsMatchIn(text) ||
         Regex("""^(?:code:\s*['"])?(?:ERR_)?MODULE_NOT_FOUND(?:['"],?)?$""").matches(text)
