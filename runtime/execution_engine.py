@@ -232,6 +232,31 @@ def hash_local_file(p,limit=None):
         key=lambda s:(s.st_dev,s.st_ino,s.st_size,s.st_mtime_ns,s.st_ctime_ns)
         if n!=before.st_size or key(before)!=key(after) or key(after)!=key(path_stat):raise RuntimeError("File changed during verification")
         return h.hexdigest()
+def reconcile_inventory(expected,actual):
+    """Exact filename/byte-length multiset comparison; report missing and extra entries."""
+    from collections import Counter
+    def keys(rows):return Counter((x["name"],int(x["size"])) for x in rows)
+    want,got=keys(expected),keys(actual)
+    return {"match":want==got,"missing":list((want-got).elements()),"extra":list((got-want).elements())}
+
+def stage_verified_files(source,destination,files):
+    """Copy explicitly listed immutable artifacts, then verify the staged bytes."""
+    import shutil
+    from pathlib import Path
+    source,destination=Path(source),Path(destination)
+    destination.mkdir(parents=True,exist_ok=True)
+    for f in files:
+        name=f["name"]
+        if Path(name).name!=name:raise ValueError("Invalid file name")
+        src=source/name;target=destination/name
+        if hash_local_file(src)!=f["sha256"]:raise RuntimeError("Source hash mismatch: "+name)
+        if not target.exists():shutil.copyfile(src,target)
+        if hash_local_file(target)!=f["sha256"]:raise RuntimeError("Staging copy mismatch: "+name)
+    actual=[{"name":p.name,"size":p.stat().st_size} for p in destination.iterdir() if p.is_file()]
+    result=reconcile_inventory(files,actual)
+    if not result["match"]:raise RuntimeError("Staging inventory mismatch")
+    return result
+
 def fixture_file(c):
     import hashlib
     from pathlib import Path

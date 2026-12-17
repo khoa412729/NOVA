@@ -78,6 +78,10 @@ python unified_runtime.py --execute '[{"id":"ready","op":"interaction_status","a
 - `--local-ai '{"prompt":"What is the capital of France?"}'` uses the installed llama.cpp model with automatic chat template selection. Set `"mode":"completion"` for raw completion. Generated text is advisory.
 - The optional Messenger self profile uses `NOVA_SELF_NAME` or a private `messenger.local.json` with a `name` field. The [local ACC adapter](runtime/ACC-mobile-contract.json) has no send action.
 
+### Shared runtime primitives
+
+Use the capability catalog (unified_runtime.py --discover) and [runtime knowledge](runtime/RUNTIME-LEARNED.md) for isolated display capture, region OCR, semantic ordered-list navigation, transition recovery, document picker perception, verified artifact staging and independent pipelines. The completed champion-specific workflow has been retired; its historical receipts remain on the device. The common implementations do not depend on it.
+
 ## Build and test
 
 Use JDK 17, Android SDK 34 extension 12, build-tools 34.0.0 and the pinned Gradle 8.5 wrapper. Point `ANDROID_HOME` or an untracked `local.properties` at that SDK. The six embedded ADB dependencies are checked against [adb.sha256](adb.sha256). Existing matching files can be reused offline.

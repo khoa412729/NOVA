@@ -55,6 +55,14 @@ def decode(data,scale=4):
         if lib.tjDecompress2(h,src,len(data),dst,width,width*3,height,0,2048):raise RuntimeError("Decode failed")
         return width,height,dst.raw
     finally:lib.tjDestroy(h)
+def crop_rgb(image,roi):
+    """Crop decoded RGB with normalized coordinates, preserving geometry."""
+    w,h,raw=image;l,t,r,b=roi
+    if not 0<=l<r<=1 or not 0<=t<b<=1:raise ValueError("Invalid normalized region")
+    l,r,t,b=int(l*w),int(r*w),int(t*h),int(b*h)
+    if r<=l or b<=t:raise ValueError("Empty region")
+    return r-l,b-t,b"".join(raw[(y*w+l)*3:(y*w+r)*3] for y in range(t,b))
+
 def compare(a,b,region=(0,0,1,1)):
     w,h,x=a;ww,hh,y=b
     if (w,h)!=(ww,hh):return {"same_geometry":False,"stable":False}

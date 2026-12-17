@@ -27,6 +27,48 @@ def ocr(raw,lang="eng",*,include_line=False,max_bytes=1400000,timeout=15):
             words.append(word)
         if cap is not None and len(words)>cap:raise RuntimeError("Owner OCR output budget exceeded")
     return {"status":"PASS","operation":"ocr","words":words,"backend":"termux","elapsed_ms":round((time.monotonic()-t)*1000)}
+def region_ocr(raw,roi=(0,0,1,1),*,lang="eng",psm=7,scale=1,timeout=12,tsv=False):
+    """Read a specific region, without a game or app-specific dependency."""
+    if raw.startswith(b"\x89PNG"):
+        from surface_display import png_to_jpeg
+        raw=png_to_jpeg(raw)
+    w,h,pixels=lv.crop_rgb(lv.decode(raw,scale),roi)
+    args=["tesseract","stdin","stdout","-l",lang,"--psm",str(psm)]
+    if tsv:args.append("tsv")
+    proc=subprocess.run(args,input=f"P6\n{w} {h}\n255\n".encode()+pixels,capture_output=True,timeout=timeout,env=dict(os.environ,OMP_THREAD_LIMIT=os.environ.get("OMP_THREAD_LIMIT","2")))
+    if proc.returncode:raise RuntimeError("Region OCR unavailable")
+    return proc.stdout.decode(errors="replace").strip(),w,h
+
+def region_labels(raw,roi=(0,0,1,1),*,lang="eng",scale=2,timeout=12,anchor="center"):
+    """Group OCR words by line; return label and normalized screen position."""
+    data,w,h=region_ocr(raw,roi,lang=lang,psm=11,scale=scale,timeout=timeout,tsv=True)
+    from collections import defaultdict
+    lines=defaultdict(list)
+    for c in csv.DictReader(io.StringIO(data),delimiter="\t"):
+        if c.get("level")=="5" and c.get("text","").strip():
+            lines[tuple(c[k] for k in ("page_num","block_num","par_num","line_num"))].append(c)
+    out=[]
+    for rows in lines.values():
+        l=min(int(x["left"]) for x in rows);r=max(int(x["left"])+int(x["width"]) for x in rows)
+        t=min(int(x["top"]) for x in rows);b=max(int(x["top"])+int(x["height"]) for x in rows)
+        out.append((" ".join(x["text"] for x in rows),roi[0]+(l+r)/2/w*(roi[2]-roi[0]),roi[1]+(t if anchor=="top" else (t+b)/2)/h*(roi[3]-roi[1])))
+    return out
+
+def label_key(text):
+    import unicodedata,re
+    return re.sub(r"[^a-z0-9]","",unicodedata.normalize("NFKD",str(text).lower()).encode("ascii","ignore").decode())
+
+def locate_region_label(raw,name,roi=(0,0,1,1),*,contains=False,normalizer=label_key,**kwargs):
+    key=normalizer(name)
+    hits=[(x,y) for t,x,y in region_labels(raw,roi,**kwargs) if (key in normalizer(t) if contains else key==normalizer(t))]
+    return hits[0] if len(hits)==1 else None
+
+def locate_cell_label(raw,name,cells,*,normalizer=label_key,**kwargs):
+    """Read per-cell text crops; tap the matching cell rather than a broad OCR midpoint."""
+    for roi,point in cells:
+        if normalizer(region_ocr(raw,roi,**kwargs)[0])==normalizer(name):return point
+    return None
+
 def match(reference,raw,roi,width,height):
     t=time.monotonic()
     a=lv.decode(reference);b=lv.decode(raw)

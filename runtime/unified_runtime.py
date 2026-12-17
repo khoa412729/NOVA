@@ -60,6 +60,16 @@ def catalog():
             'inbox_bridge': 'peer_bridge.py to-apk/from-apk',
             'status': 'requires_peer',
         },
+        'shared_runtime_primitives': {
+            'isolated_surface': 'surface_display.ManagedSurfaceSession',
+            'region_ocr': 'native_vision.region_ocr / region_labels / locate_cell_label',
+            'ordered_navigation': 'adaptive_runtime.OrderedPageSearch',
+            'transition_recovery': 'adaptive_runtime.wait_transition',
+            'document_picker': 'workflows.document_picker.heading_matches / locate_entry',
+            'artifact_integrity': 'execution_engine.stage_verified_files / reconcile_inventory',
+            'parallel_pipeline': 'autonomous_runtime.run_independent_pipeline',
+            'knowledge': str(BASE/'RUNTIME-LEARNED.md'),
+        },
         'local_ai': local_ai.discover(),
         'native_capability_bridge': {
             'revision': 1,

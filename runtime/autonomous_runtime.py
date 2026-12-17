@@ -16,6 +16,27 @@ def atomic(path,d):
     fd=os.open(path.parent,os.O_RDONLY)
     try:os.fsync(fd)
     finally:os.close(fd)
+def run_independent_pipeline(items,produce,consume,*,workers=1,on_error=None):
+    """Overlap producer and consumer work; failures do not cancel independent items.
+    Producer returns the payload for its consumer, or None if not ready.
+    The caller owns persistent receipts, resume and verification semantics.
+    """
+    from concurrent.futures import ThreadPoolExecutor
+    results=[];futures=[]
+    def failed(stage,item,error):
+        results.append({"item":item,"stage":stage,"error":str(error)})
+        if on_error:on_error(stage,item,error)
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        for item in items:
+            try:
+                payload=produce(item)
+                if payload is not None:futures.append((item,pool.submit(consume,item,payload)))
+            except Exception as error:failed("produce",item,error)
+        for item,future in futures:
+            try:results.append({"item":item,"stage":"consume","result":future.result()})
+            except Exception as error:failed("consume",item,error)
+    return results
+
 def owner_count(name,default=None):
     raw=os.environ.get("POCO_"+name)
     if raw is None:return default

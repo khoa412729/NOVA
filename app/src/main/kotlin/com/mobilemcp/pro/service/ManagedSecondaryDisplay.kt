@@ -64,7 +64,7 @@ internal object ManagedSecondaryDisplay {
         val apk=c.applicationInfo.sourceDir
         val child=EmbeddedShell.spawn(c,listOf("/system/bin/env","CLASSPATH=$apk",
             "/system/bin/app_process","/system/bin","com.mobilemcp.pro.shell.SecondaryDisplayMain",apk,
-            if(key==ANDROID) "720x1280/240" else "480x800/160"))
+            if(key==ANDROID) "2756x1268/520" else "480x800/160"))
         val ready=CountDownLatch(1)
         val found=java.util.concurrent.atomic.AtomicInteger(0)
         Thread({

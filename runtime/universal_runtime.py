@@ -86,7 +86,7 @@ def settled_window(a,include_text=False,predicate=lambda f:True,timeout=7):
     while time.monotonic()<deadline:
         try:f=a.observe(include_text)
         except RuntimeError as e:
-            if str(e) not in {"App changed or window restricted","Wrong window","UI request failed","Window geometry changed; observe again","Screen changed; observe again"}:raise
+            if str(e) not in {"App changed or window restricted","Wrong window","UI request failed","Window geometry changed; observe again","Screen changed; observe again","Requested window unavailable"}:raise
             previous=None;stable_since=None;time.sleep(.2);continue
         if f.get("sensitive_fields_omitted"):raise RuntimeError("Sensitive window")
         key=(f["window"],f.get("geometry"))
