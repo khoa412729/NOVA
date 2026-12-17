@@ -42,7 +42,7 @@ The private recovery directory on POCO holds the pre-update APK, a bundle of 11 
 - The repository includes the tested ARM64 PTY helper and [C source](../native/terminal/pty-host.c). Run `bash native/terminal/build.sh` with Termux clang to rebuild for the current device. With `ANDROID_NDK_HOME` set on a host, the script targets four ABIs. Use `-PuniversalApk=true` for the wider library set. Check `terminal.pty_abis` and `pty_host_present` on the target. Only ARM64 was executed here.
 - [build-helpers.sh](../tools/build-helpers.sh) uses Termux clang, X11 headers and libraries, Java and Android D8 to build the local video helper, X11 frame reader and template matcher. All three were rebuilt in isolation. The embedded display test also passed with the rebuilt helpers.
 - The existing focus-aware scrcpy server was reused for device acceptance. [focus-server.sh](../tools/focus-server.sh) pins upstream revision `3d624f8bab1295f3e8afc104296024128f62189a` and applies the [focus patch](../runtime/scrcpy-focus.patch). This separate upstream SDK build has not been verified here.
-- Termux OCR uses Tesseract with `eng.traineddata` and `vie.traineddata` under `runtime/native-tessdata/`. Local inference uses `llama-completion` and a private `~/AI-Workspace/Models/LocalAI/model-source.json` with the model filename in `file` and its digest in `sha256`. The wrapper checks model integrity before generation.
+- Termux OCR uses Tesseract with `eng.traineddata` and `vie.traineddata` under `runtime/native-tessdata/`. The historical llama.cpp experiment has been retired; no local LLM backend is configured by this runtime.
 
 ## Acceptance on the device
 

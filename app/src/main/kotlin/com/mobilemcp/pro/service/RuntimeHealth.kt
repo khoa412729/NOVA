@@ -89,7 +89,7 @@ internal object RuntimeHealth {
             "notification_access" to NativeCapabilities.accessGranted(c),
             "notification_connected" to (PilotNotificationService.instance != null),
             "network_generation" to NativeNetworkClock.epoch(), "transport" to "authenticated_loopback",
-            "local_ai" to "external_runtime", "local_ai_bundled" to false,
+            "local_ai" to "not_configured", "local_ai_bundled" to false,
             "ocr" to "bundled_mlkit_latin", "external_discovery" to "unified_runtime.py --discover",
             "terminal" to mapOf("pty_abis" to hosts, "pty_host_present" to Build.SUPPORTED_ABIS.any { it in hosts },
                 "backend" to shell.get("backend").asString, "connected" to bound, "adb_connected" to adb,
