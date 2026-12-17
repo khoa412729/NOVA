@@ -98,7 +98,7 @@ tasks.register<Exec>("verifyBackground") {
 // Run the same compiled JUnit 4 release tests without Gradle's TCP test-worker
 // protocol. The standard testReleaseUnitTest task stays available.
 tasks.register<JavaExec>("testReleaseLocal") {
-    dependsOn("compileReleaseUnitTestKotlin", "compileReleaseUnitTestJavaWithJavac", "processReleaseUnitTestJavaRes")
+    dependsOn("compileReleaseUnitTestKotlin", "compileReleaseUnitTestJavaWithJavac", "processReleaseUnitTestJavaRes", "bundleReleaseClassesToRuntimeJar")
     mainClass.set("org.junit.runner.JUnitCore")
     doFirst {
         val suite = tasks.named<org.gradle.api.tasks.testing.Test>("testReleaseUnitTest").get()
