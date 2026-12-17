@@ -90,3 +90,12 @@ test('shutdown receipt distinguishes local exit from unverified remote effects',
   assert.equal(receipt.processes[0].local_exit_observed,true);
   assert.equal(receipt.processes[0].remote_effect,'not_verified');
 });
+
+test('AVF route discovery uses only valid neighbors on the actual VM link',()=>{
+ const {sameLink,neighborHosts}=require('./compute.cjs');
+ const link={address:'10.110.134.97',netmask:'255.255.255.0'};
+ assert.equal(sameLink('10.110.134.153',link),true);
+ for(const host of ['10.110.134.97','10.110.134.0','10.110.134.255','192.168.1.85','127.0.0.1','invalid'])
+  assert.equal(sameLink(host,link),false);
+ assert.deepEqual(neighborHosts('10.110.134.153 lladdr aa:bb:cc:dd:ee:ff REACHABLE\n10.110.134.11 FAILED\n192.168.1.1 lladdr aa:bb:cc:dd:ee:ff STALE\n10.110.134.153 lladdr aa:bb:cc:dd:ee:ff STALE',link),['10.110.134.153']);
+});

@@ -36,7 +36,7 @@ internal object VmStartup {
         val probe = NativeCapabilities.objectOf("action" to "probe")
         val previous = EmbeddedRdc.handle(c,probe)
         val error = previous.get("error")?.asString
-        if (error == null || error !in setOf("ECONNREFUSED","ECONNRESET","ETIMEDOUT","EPIPE")) {
+        if (error == null || error !in setOf("ECONNREFUSED","ECONNRESET","ETIMEDOUT","EPIPE","EHOSTUNREACH","ENETUNREACH","GUEST_ROUTE_UNAVAILABLE")) {
             stage = error ?: if (previous.get("exit_code")?.asInt == 0) "ready" else "probe_failed"
             return previous
         }
@@ -95,7 +95,7 @@ internal object VmStartup {
             }
         return try {
             val before = call("probe")
-            if (before.get("error")?.asString == "ECONNREFUSED") {
+            if (before.get("error")?.asString in setOf("ECONNREFUSED","GUEST_ROUTE_UNAVAILABLE","EHOSTUNREACH","ENETUNREACH")) {
                 stage = "ssh_unavailable"
                 return stage
             }
@@ -112,7 +112,7 @@ internal object VmStartup {
             val deadline = android.os.SystemClock.elapsedRealtime()+30000
             while (android.os.SystemClock.elapsedRealtime() < deadline) {
                 Thread.sleep(1000)
-                if (call("probe").get("error")?.asString == "ECONNREFUSED") {
+                if (call("probe").get("error")?.asString in setOf("ECONNREFUSED","GUEST_ROUTE_UNAVAILABLE","EHOSTUNREACH","ENETUNREACH")) {
                     stage = "poweroff_ssh_closed"
                     return stage
                 }
@@ -131,7 +131,7 @@ internal object VmStartup {
         if (ConnectionForegroundService.policy(c).allowed) {
             val error=result.get("error")?.asString
             if(result.get("exit_code")?.asInt==0) stage="ready"
-            else if(error in setOf("ECONNREFUSED","ECONNRESET","ETIMEDOUT","EPIPE") &&
+            else if(error in setOf("ECONNREFUSED","ECONNRESET","ETIMEDOUT","EPIPE","EHOSTUNREACH","ENETUNREACH","GUEST_ROUTE_UNAVAILABLE") &&
                 prefs(c).getBoolean("vm_resume",false)) start(c)
             else stage=error ?: "probe_failed"
         }

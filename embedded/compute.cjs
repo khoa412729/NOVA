@@ -3,6 +3,9 @@ const {Client,utils} = require('ssh2');
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const os = require('node:os');
+const net = require('node:net');
+const {execFile} = require('node:child_process');
 const {pipeline} = require('node:stream/promises');
 const {once} = require('node:events');
 const {promisify} = require('node:util');
@@ -28,21 +31,76 @@ function configure({username,port,fingerprint}) {
   if(typeof username!=='string' || !username.trim() || !Number.isInteger(port) || port<1 || port>65535 ||
      !/^SHA256:[A-Za-z0-9+/]{43}$/.test(fingerprint)) throw failure('INVALID_PROFILE');
   const pub = provision();
-  const temp = profile+'.'+crypto.randomUUID();
-  fs.writeFileSync(temp,JSON.stringify({username,port,fingerprint}),{mode:0o600,flag:'wx'});
-  fs.renameSync(temp,profile);
+  writeProfile({username,port,fingerprint});
   return pub;
 }
+function writeProfile(value) {
+  const temp = profile+'.'+crypto.randomUUID();
+  fs.writeFileSync(temp,JSON.stringify(value),{mode:0o600,flag:'wx'});
+  fs.renameSync(temp,profile);
+}
 
-async function connect() {
-  if(!fs.existsSync(profile)) throw failure('NOT_CONFIGURED');
-  const {username,port,fingerprint} = JSON.parse(fs.readFileSync(profile));
+// The already-running Debian ssh.service is reachable on the AVF VM link.
+// Discover only neighbors on that link, never scan a LAN or accept a new key.
+function ipv4Number(address) {
+  return address.split('.').reduce((n,x)=>(n*256+Number(x))>>>0,0);
+}
+function sameLink(host,local) {
+  if(!net.isIPv4(host)||!net.isIPv4(local?.address)||!net.isIPv4(local?.netmask))return false;
+  const a=ipv4Number(host), b=ipv4Number(local.address), mask=ipv4Number(local.netmask);
+  return a!==b && (a&mask)===(b&mask) && (a&~mask)!==0 && ((a|mask)>>>0)!==0xffffffff;
+}
+function guestLink() {
+  const entries=Object.entries(os.networkInterfaces()).filter(([name])=>name.startsWith('avf_tap'));
+  for(const [name,addresses] of entries) {
+    const address=addresses.find(x=>x.family==='IPv4'&&!x.internal);
+    if(address)return {name,...address};
+  }
+  return null;
+}
+function neighborHosts(output,link) {
+  return [...new Set(output.split(/\r?\n/).map(line=>line.trim().split(/\s+/))
+    .filter(parts=>parts.includes('lladdr')&&!parts.includes('FAILED')&&!parts.includes('INCOMPLETE'))
+    .map(parts=>parts[0]).filter(host=>sameLink(host,link)))];
+}
+async function discoverGuest(link) {
+  if(!process.env.NOVA_TERMINAL)return [];
+  try {
+    const {stdout}=await promisify(execFile)(process.execPath,[process.env.NOVA_TERMINAL,'-c',
+      'ip -4 neigh show dev '+link.name],{timeout:5000,maxBuffer:16384});
+    return neighborHosts(stdout,link);
+  } catch {return [];}
+}
+const retryable = e => ['ECONNREFUSED','ECONNRESET','ETIMEDOUT','EPIPE','EHOSTUNREACH','ENETUNREACH','GUEST_ROUTE_UNAVAILABLE'].includes(e.code);
+async function connect(settings) {
+  if(!settings&&!fs.existsSync(profile)) throw failure('NOT_CONFIGURED');
+  const config=settings??JSON.parse(fs.readFileSync(profile));
+  if(config.transport!=='avf')return await connectAt(config,'127.0.0.1');
+  const link=guestLink();
+  if(!link)throw failure('GUEST_ROUTE_UNAVAILABLE');
+  let last=failure('GUEST_ROUTE_UNAVAILABLE');
+  const tried=new Set();
+  const attempt=async host=>{
+    if(!sameLink(host,link)||tried.has(host))return null;
+    tried.add(host);
+    try{return await connectAt(config,host,link.address);}
+    catch(e){if(!retryable(e))throw e;last=e;return null;}
+  };
+  let c=await attempt(config.host);
+  if(c)return c;
+  for(const host of await discoverGuest(link)){
+    c=await attempt(host);
+    if(c)return c;
+  }
+  throw last;
+}
+async function connectAt({username,port,fingerprint},host,localAddress) {
   const c = new Client();
   let rejected = false;
   c.on('error',()=>{}); // surfaced by ready or the active channel
   const ready = once(c,'ready');
   try {
-    c.connect({host:'127.0.0.1',username,port,privateKey:fs.readFileSync(identity),
+    c.connect({host,username,port,...(localAddress?{localAddress,readyTimeout:4000}:{}),privateKey:fs.readFileSync(identity),
       keepaliveInterval:12000,algorithms:{serverHostKey:['ssh-ed25519']},
       hostVerifier:key=>{
         rejected = 'SHA256:'+crypto.createHash('sha256').update(key).digest('base64url')
@@ -183,16 +241,32 @@ async function exercise(c) {
           concurrent:commands.every((r,i)=>r.stdout===String(i)&&r.exit_code===0)};
 }
 
+// Migrate only after the existing account and pinned identity work on the
+// VM link. The former profile remains available for explicit recovery.
+async function migrateDirect(p) {
+  if(!fs.existsSync(profile))throw failure('NOT_CONFIGURED');
+  const old=JSON.parse(fs.readFileSync(profile));
+  const next={...old,port:22,transport:'avf',host:p.host??old.host};
+  const c=await connect(next);
+  try {
+    const result=await run(c,'id -un; uname -m; cat /proc/sys/kernel/random/boot_id; systemctl is-active ssh.service');
+    if(result.exit_code!==0||result.stdout.split('\n')[0]!==old.username)throw failure('GUEST_IDENTITY_MISMATCH');
+    if(old.transport!=='avf')fs.writeFileSync(profile+'.forwarded',JSON.stringify(old),{mode:0o600});
+    writeProfile(next);
+    return {...result,transport:'avf',port:22};
+  } finally {c.end();}
+}
 async function perform(p,stream=false,wake) {
   if(p.action==='identity')return provision();
   if(p.action==='configure')return configure(p);
+  if(p.action==='migrate-direct')return await migrateDirect(p);
   const start=performance.now();
   let c;
   let windowMs=Number(p.wait_ms||0);
   for(let delay=200;;delay=Math.min(2500,delay*2)){
     try{c=await connect();break;}
     catch(e){
-      if(!['ECONNREFUSED','ECONNRESET','ETIMEDOUT','EPIPE'].includes(e.code))throw e;
+      if(!retryable(e))throw e;
       if(wake){
         const requested=await wake();
         wake=null;
@@ -203,7 +277,10 @@ async function perform(p,stream=false,wake) {
     }
   }
   try{
-    if(p.action==='probe')return await run(c,'id -un; uname -m; cat /proc/sys/kernel/random/boot_id; systemctl is-active nova-debian-bridge.service');
+    if(p.action==='probe'){
+      const direct=JSON.parse(fs.readFileSync(profile)).transport==='avf';
+      return await run(c,'id -un; uname -m; cat /proc/sys/kernel/random/boot_id; systemctl is-active '+(direct?'ssh.service':'nova-debian-bridge.service'));
+    }
     if(p.action==='exercise')return await exercise(c);
     if(['put','get'].includes(p.action))return await transfer(c,p.action,p.local,p.remote);
     if(p.action==='exec-android')return await runWithAndroid(c,p.command,{stream,stdin:p.stdin});
@@ -212,4 +289,4 @@ async function perform(p,stream=false,wake) {
     throw failure('UNKNOWN_ACTION');
   } finally {c.end();}
 }
-module.exports={perform};
+module.exports={perform,sameLink,neighborHosts};

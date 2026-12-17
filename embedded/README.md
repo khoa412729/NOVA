@@ -104,3 +104,7 @@ tools/build-local-offline.sh :app:testReleaseLocal :app:assembleRelease
 ```
 
 The local build starts Gradle directly in its matching JVM with the existing instrumentation agent and runs Kotlin in-process. The local JUnit task runs the compiled release tests with their Gradle runtime classpath via JUnitCore rather than the TCP test-worker protocol. Standard connected builds and Gradle test tasks remain available. Android Terminal's existing SSH 18765 forwarding is still managed by the OS. Internal build ports do not need Android host forwarding; do not grant them just to run a build.
+
+### Direct AVF guest SSH (existing guest account)
+
+For the POCO guest with the existing Debian SSH service reachable on its private AVF link, use the authenticated `migrate-direct` computing action. It verifies the previously pinned host key and account before switching the private profile to SSH port 22. It uses the current AVF interface and its existing neighbor table, not a network scan. The old forwarding profile is retained privately. After a real direct command and Unix socket ACC verification, disable only the now-redundant NOVA-specific guest bridge service; do not change Android Terminal port permissions or its notifications. Ordinary legacy forwarding remains available through the original configure action.
