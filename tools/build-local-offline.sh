@@ -5,6 +5,18 @@ set -eu
 cd "$(dirname "$0")/.."
 E="${NOVA_ENVIRONMENT_DIR:-$HOME/AI-Workspace/Environments}"
 export GRADLE_USER_HOME="${GRADLE_USER_HOME:-$E/gradle-home}"
+# A clean checkout intentionally excludes the ADB jars/AARs. Restore the
+# already verified local artifacts, then use the existing upstream fetch/check.
+adb_cache="${NOVA_ADB_DEPENDENCY_CACHE:-$E/adb-dependencies}"
+mkdir -p app/libs/adb
+while read -r digest artifact; do
+  cached="$adb_cache/${artifact##*/}"
+  if [ ! -e "$artifact" ] && [ -f "$cached" ] &&
+     printf '%s  %s\n' "$digest" "$cached" | sha256sum -c --status; then
+    cp "$cached" "$artifact"
+  fi
+done < adb.sha256
+bash tools/prepare-adb.sh
 export PATH="$E/node24/node_modules/.bin:$PATH"
 export NOVA_NATIVE_PAYLOAD="${NOVA_NATIVE_PAYLOAD:-$E/nova-payload-post-removal}"
 stage="${NOVA_BUILD_PAYLOAD:-$E/nova-payload-local}"
