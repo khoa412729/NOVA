@@ -55,7 +55,16 @@ cert() {
 case "$action" in
   build)
     export ANDROID_HOME="$sdk" ANDROID_SDK_ROOT="$sdk"
-    export NOVA_NATIVE_PAYLOAD="${NOVA_NATIVE_PAYLOAD:-$envdir/nova-payload-527}"
+    # Use the verified upstream payload; caller-supplied payloads remain supported.
+    if [[ -z "${NOVA_NATIVE_PAYLOAD:-}" ]]; then
+      export NOVA_NATIVE_PAYLOAD="$envdir/nova-payload-upstream-463d499"
+      if [[ ! -f "$NOVA_NATIVE_PAYLOAD/native-provenance.json" ]]; then
+        python3 tools/prepare-native-upstream.py \
+          "$envdir/native-upstream-463d499/candidate.zip" \
+          "$envdir/nova-payload-527" "$NOVA_NATIVE_PAYLOAD" \
+          --sha256 18644a76af0efb7781ed65aa18da7073f6871539cf34b81e3ab356db85f49e16
+      fi
+    fi
     export NOVA_BUILD_PAYLOAD="${NOVA_BUILD_PAYLOAD:-$envdir/nova-payload-ci}"
     printf 'sdk.dir=%s\n' "$sdk" > local.properties
     bash tools/build-local-offline.sh :app:testReleaseLocal :app:assembleRelease 2>&1 | tee "$out/build.log"

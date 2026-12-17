@@ -1,0 +1,7 @@
+# NOVA upstream native release candidate (2026-12-17)
+
+GitHub Actions run [49986749133](https://github.com/khoa412729/NOVA/actions/runs/49986749133), artifact 17091260732. Upstream termux-packages commit `463d49939b992e4ea5acd12e636c4053fb8b3377`. Archive SHA256 `18644a76af0efb7781ed65aa18da7073f6871539cf34b81e3ab356db85f49e16`. 32/32 packages verified after transfer to POCO Debian. Twelve native executables/libraries converted to NOVA names; alias map matches the installed previous payload. All ELF LOAD alignments 0x4000.
+
+On the physical POCO, with the paired Debian ADB client, an isolated shell smoke test ran Node v24.23.0 (Android ARM64), SQLite, crypto/zlib, ICU, DNS, HTTPS 200 with the existing NOVA host.cjs bundled-CA configuration (TLS verification retained), and ripgrep 16.0.0 PCRE. Process mappings used the candidate libraries, not Termux; Termux is not installed. Shell smoke is not full APK/runtime acceptance.
+
+Reproduce the native input using `tools/prepare-native-upstream.py`. Keep the archive in the existing environment directory `native-upstream-463d499/candidate.zip`; no native recompilation is needed per application change. The previous payload and prior signed APK are retained. The continuous release pipeline uses the prepared native candidate by default from version 5.2.8; explicit NOVA_NATIVE_PAYLOAD remains supported. App deployment and RDC/SSH recovery require live acceptance.
