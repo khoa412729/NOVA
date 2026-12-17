@@ -66,6 +66,8 @@ case "$action" in
       fi
     fi
     export NOVA_BUILD_PAYLOAD="${NOVA_BUILD_PAYLOAD:-$envdir/nova-payload-ci}"
+    # Match the verified slim release; keep source maps available for debug builds.
+    export NOVA_OMIT_SOURCE_MAPS="${NOVA_OMIT_SOURCE_MAPS:-1}"
     printf 'sdk.dir=%s\n' "$sdk" > local.properties
     bash tools/build-local-offline.sh :app:testReleaseLocal :app:assembleRelease 2>&1 | tee "$out/build.log"
     cp app/build/outputs/apk/release/app-release-unsigned.apk "$unsigned"
