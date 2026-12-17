@@ -6,9 +6,9 @@ internal data class ConnectivityPolicy(
     val wireless: Boolean?, val pending: Boolean, val shell: Boolean
 ) {
     val restore get() = enabled && pairedReconnect && wifi && wireless == false && pending
-    // Only one corrective cycle after a full discovery timeout on our own request.
+    // One corrective cycle per recovery episode, including a previously verified connection.
     fun shouldRefresh(phase: String, native: Boolean, companion: Boolean) =
-        phase == "requested" && enabled && pairedReconnect && wifi && wireless == true &&
+        phase in setOf("requested", "verified") && enabled && pairedReconnect && wifi && wireless == true &&
             !shell && !native && !companion
 
     val warmShell get() = enabled && pairedReconnect && !shell
