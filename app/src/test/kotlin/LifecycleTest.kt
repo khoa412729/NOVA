@@ -47,6 +47,23 @@ class LifecycleTest {
         assertNull(missingModuleName("Cannot find module 'https://example.com/token'"))
     }
 
+    @Test fun rdcDiagnosticsDistinguishToolDataFromNodeErrors() {
+        val examples=listOf(
+            """🔧 Received tool call abc: start_process {"command":"grep MODULE_NOT_FOUND"} metadata: {}""",
+            """[DEBUG] Calling MCP tool: start_process args: {"command":"echo ERR_MODULE_NOT_FOUND"}""",
+            """2026-12-17T01:51:41.729Z | start_process        | Arguments: {"command":"grep MODULE_NOT_FOUND"}""",
+            """{"content":[{"text":"Cannot find module 'example'"}]}""",
+            """✅ Tool call start_process completed:"""
+        )
+        examples.forEach { assertTrue(it,rdcToolTrafficLine(it)); assertFalse(it,isMissingModuleDiagnostic(it)) }
+        assertFalse(isMissingModuleDiagnostic("grep MODULE_NOT_FOUND"))
+        assertTrue(isMissingModuleDiagnostic("Error: Cannot find module '@modelcontextprotocol/sdk/server/index.js'"))
+        assertTrue(isMissingModuleDiagnostic("Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'example'"))
+        assertTrue(isMissingModuleDiagnostic("code: 'MODULE_NOT_FOUND',"))
+        assertTrue(isMissingModuleDiagnostic("Error: Cannot find module '/private/example.js'"))
+        assertNull(missingModuleName("Error: Cannot find module '/private/example.js'"))
+    }
+
     @Test fun terminalRecoveryMatchesObservedErrorTitlesNotHealthyTabs() {
         assertTrue(VmStartup.isTerminalErrorTitle("Trang web hiện không khả dụng"))
         assertTrue(VmStartup.isTerminalErrorTitle("Web page not available"))

@@ -143,7 +143,7 @@ internal object EmbeddedRdc {
             // Never persist CLI output. It may contain the authorization URL or account information.
             active.inputStream.bufferedReader().forEachLine { raw ->
                 val line = raw.trim()
-                if (line.isNotEmpty()) synchronized(this) {
+                if (line.isNotEmpty() && !rdcToolTrafficLine(line)) synchronized(this) {
                     if (id == generation) {
                         when {
                             "Verify this device in your browser" in line -> expectUri = true
@@ -158,12 +158,8 @@ internal object EmbeddedRdc {
                             "Device ready:" in line || "Status: Online" in line -> phase = "connected"
                             "Retrying in the background" in line -> phase = "reconnecting"
                             "CANNOT LINK EXECUTABLE" in line -> detail = "native_link"
-                            missingModuleName(line)!=null -> {
+                            isMissingModuleDiagnostic(line) -> {
                                 missingModule=missingModuleName(line)
-                                detail="missing_module"
-                                lastDiagnosticAt=System.currentTimeMillis()
-                            }
-                            "MODULE_NOT_FOUND" in line || "ERR_MODULE_NOT_FOUND" in line -> {
                                 detail="missing_module"
                                 lastDiagnosticAt=System.currentTimeMillis()
                             }
@@ -288,4 +284,25 @@ internal object EmbeddedRdc {
 internal fun missingModuleName(line:String):String? {
     val value=Regex("""Cannot find (?:module|package) ['"]([^'"]+)['"]""").find(line)?.groupValues?.get(1) ?: return null
     return value.takeIf { it.length<=160 && Regex("""(?:@[a-zA-Z0-9_.-]+/)?[a-zA-Z0-9_-][a-zA-Z0-9_.-]*(?:/[a-zA-Z0-9_.-]+)*""").matches(it) && it.split('/').none { part -> part==".." || part=="." } }
+}
+
+// Remote tool arguments/results are application data, not CLI lifecycle events.
+// The upstream CLI emits the received-call envelope and JSON result on stdout.
+internal fun rdcToolTrafficLine(line:String):Boolean {
+    val text=line.trim()
+    return text.startsWith("🔧 Received tool call ") ||
+        text.startsWith("[DEBUG] Calling MCP tool:") ||
+        text.startsWith("✅ Tool call ") ||
+        Regex("""^\d{4}-\d{2}-\d{2}T\S+\s+\|\s+[\w.-]+\s+\|\s+Arguments:""").containsMatchIn(text) ||
+        ((text.startsWith("{") || text.startsWith("[")) &&
+            runCatching { com.google.gson.JsonParser.parseString(text).let { it.isJsonObject || it.isJsonArray } }.getOrDefault(false))
+}
+
+// Recognize Node's actual exception/stack code, not a substring of a command.
+internal fun isMissingModuleDiagnostic(line:String):Boolean {
+    if (rdcToolTrafficLine(line)) return false
+    val text=line.trim()
+    return Regex("""^(?:(?:Error(?:\s+\[ERR_MODULE_NOT_FOUND\])?|TypeError):\s*)?Cannot find (?:module|package)\s+['"]""").containsMatchIn(text) ||
+        Regex("""^Error\s+\[(?:ERR_)?MODULE_NOT_FOUND\]:""").containsMatchIn(text) ||
+        Regex("""^(?:code:\s*['"])?(?:ERR_)?MODULE_NOT_FOUND(?:['"],?)?$""").matches(text)
 }
