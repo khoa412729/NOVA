@@ -81,7 +81,19 @@ for root, folder in targets:
     if missing:
         raise RuntimeError("Incomplete npm installation: " + ", ".join(missing[:10]))
     print(root.name, "required npm packages", len(required), "verified")
-with zipfile.ZipFile(assets/"nova-runtime.zip","w",compression=zipfile.ZIP_DEFLATED,compresslevel=2) as z:
+# This archive is used by the Android/Bionic Node process. The Debian guest
+# has its own runtime and is reached via SSH. Keep Sharp WASM and native rg.
+linux_only_packages = {
+    ("@img", "sharp-libvips-linux-arm64"),
+    ("@img", "sharp-libvips-linuxmusl-arm64"),
+    ("@img", "sharp-linux-arm64"),
+    ("@img", "sharp-linuxmusl-arm64"),
+    ("@vscode", "ripgrep-linux-arm64"),
+}
+# Source maps are useful for debugging but not required by ordinary execution.
+# Keep them by default; a lean APK can omit them without altering the npm tree.
+omit_source_maps = os.environ.get("NOVA_OMIT_SOURCE_MAPS") == "1"
+with zipfile.ZipFile(assets/"nova-runtime.zip","w",compression=zipfile.ZIP_DEFLATED,compresslevel=6) as z:
     z.writestr("libraries.json",json.dumps(aliases))
     for root,folder in targets:
         for path in sorted((root/"node_modules").rglob("*")):
@@ -89,7 +101,12 @@ with zipfile.ZipFile(assets/"nova-runtime.zip","w",compression=zipfile.ZIP_DEFLA
                 continue
             if path.name in (".npmrc",".env","device.json","droidpilot.token"):
                 raise ValueError("Unexpected credential file in npm tree")
-            z.write(path,folder+str(path.relative_to(root)))
+            relative = path.relative_to(root)
+            if relative.parts[1:3] in linux_only_packages:
+                continue
+            if omit_source_maps and path.suffix == ".map":
+                continue
+            z.write(path,folder+relative.as_posix())
     for path in here.glob("*.cjs"):
         if path.name == "compute.cjs": continue
         z.write(path,path.name)
