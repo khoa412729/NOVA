@@ -2,7 +2,25 @@
 
 NOVA brings Android device interaction, application management, perception and job execution into one project. The Android app provides the on-device tools and authenticated local service. The migrated Debian ARM64 workspace adds typed plans, file exchange, offline inference and virtual displays without a Termux installation.
 
-**POCO runs 5.2.7-nova** (version code 125, protocol 2; independently checked 17 December 2026). The NOVA device in Desktop Commander is the active Android runtime; Linux computation uses direct authenticated AVF SSH on the existing Debian guest. The Termux companion has been decommissioned. See the [current acceptance](docs/acceptance/2026-12-17-NOVA-5.2.7-DNS-Diagnostic.md), [5.2.5 lifecycle record](docs/acceptance/2026-12-17-NOVA-5.2.5-Remaining-Issues.md) and [embedded build and connection guide](embedded/README.md). DNS diagnostic regression is resolved and verified on installed hardware. Native upstream rebuild remains open. Terminal stuck-tab is RESOLVED — MONITORING by owner decision; the exact hardware recovery branch has not been reproduced and is not claimed PASS.
+## Current status — 17 December 2026
+
+**NOVA 5.2.7-nova (125, protocol 2) — operational PASS.** Installed APK independently matched release SHA-256; size 125,903,904 bytes. Android/RDC and Debian use the existing authenticated direct AVF SSH path, without the Termux app.
+
+| Area | Current result |
+| --- | --- |
+| RDC, Accessibility, listener, Debian Python/Git | Live PASS; diagnostic empty; RDC restarts 0 |
+| DNS false diagnostic | RESOLVED — live regression PASS; DNS lookup and HTTPS 200 |
+| UI | Live observation PASS (48 nodes, verified bounds and snapshot); full interaction suite not rerun on 5.2.7 |
+| Lifecycle | Prior cold reboot and shutdown receipt PASS; port 18765 bridge retired; Termux removed |
+| Release build | 87/87 tests recorded (Android 67, Node host 7, transport 13); APK hash independently verified |
+| Terminal stuck-tab | RESOLVED — MONITORING, owner decision; exact hardware recovery not reproduced |
+| Native upstream | First build PASS, upload failed on colon in package filename; tar.gz fix fixture PASS. [Replacement CI](https://github.com/khoa412729/NOVA/actions/runs/49964052546) compiling at last check; artifact and binary compatibility pending |
+
+Real DNS fault recovery and the old transient missing-module cause remain unverified. Android permission revocation after Force Stop remains OS-managed. APK scan was scoped, not a device-wide inventory.
+
+**Evidence:** [5.2.7 acceptance and independent follow-up](docs/acceptance/2026-12-17-NOVA-5.2.7-DNS-Diagnostic.md) · [lifecycle and reboot](docs/acceptance/2026-12-17-NOVA-5.2.5-Remaining-Issues.md) · [direct AVF SSH](docs/acceptance/2026-12-17-NOVA-5.2.4-Direct-AVF-SSH.md) · [Termux independence](docs/acceptance/2026-12-16-NOVA-5.2.0-Termux-Independence.md).
+
+This section is the compact current-status entry point. [Past acceptance records](docs/acceptance/) and [audit history](docs/audits/README.md) retain dated evidence and original links, rather than serving as competing current status reports. Routine updates can be made here; detailed evidence is kept where it originates.
 
 ## Use the Android app
 
