@@ -8,6 +8,16 @@ releases="$HOME/AI-Workspace/Releases"
 sdk="$envdir/android-sdk"
 signer="$sdk/build-tools/34.0.0/apksigner"
 pkg=com.mobilemcp.pro
+# The Android SDK's zipalign is x86-64; use the same guest emulation
+# already used for aapt2, independently of Debian's ADB library ABI.
+zipalign_check() {
+  local tool="$sdk/build-tools/34.0.0/zipalign"
+  if [[ "$(uname -m)" == aarch64 ]]; then
+    /usr/bin/qemu-x86_64 -L /usr/x86_64-linux-gnu "$tool" -c -p 4 "$1"
+  else
+    "$tool" -c -p 4 "$1"
+  fi
+}
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
 
@@ -50,7 +60,7 @@ case "$action" in
     printf 'sdk.dir=%s\n' "$sdk" > local.properties
     bash tools/build-local-offline.sh :app:testReleaseLocal :app:assembleRelease 2>&1 | tee "$out/build.log"
     cp app/build/outputs/apk/release/app-release-unsigned.apk "$unsigned"
-    zipalign -c -p 4 "$unsigned"
+    zipalign_check "$unsigned"
     sha256sum "$unsigned"
     ;;
   sign)
@@ -65,7 +75,7 @@ case "$action" in
       --out "$signed" "$unsigned"
     actual="$(cert "$signed")"
     test "$actual" = "$expected"
-    zipalign -c -p 4 "$signed"
+    zipalign_check "$signed"
     sha256sum "$signed" | tee "$out/signed.sha256"
     ;;
   install)

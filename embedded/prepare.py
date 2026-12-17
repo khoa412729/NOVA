@@ -69,8 +69,18 @@ for root, folder in targets:
     for key, entry in lock["packages"].items():
         if key and (not entry.get("integrity") or not entry.get("resolved","").startswith("https://registry.npmjs.org/")):
             raise ValueError("Expected public npm integrity metadata for " + key)
-    if changed or not (root/"node_modules").exists():
+    # An interrupted npm ci may leave a directory and a matching lockfile.
+    # Rebuild that tree if any required locked package is absent.
+    required = [key for key, entry in lock["packages"].items()
+                if key and not entry.get("optional")]
+    def missing_packages():
+        return [key for key in required if not (root/key/"package.json").is_file()]
+    if changed or missing_packages() or not (root/"node_modules").exists():
         subprocess.run(["npm","ci","--ignore-scripts","--no-fund","--no-audit"],cwd=root,check=True)
+    missing = missing_packages()
+    if missing:
+        raise RuntimeError("Incomplete npm installation: " + ", ".join(missing[:10]))
+    print(root.name, "required npm packages", len(required), "verified")
 with zipfile.ZipFile(assets/"nova-runtime.zip","w",compression=zipfile.ZIP_DEFLATED,compresslevel=2) as z:
     z.writestr("libraries.json",json.dumps(aliases))
     for root,folder in targets:
