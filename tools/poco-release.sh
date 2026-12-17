@@ -80,8 +80,8 @@ case "$action" in
     expected="$(cert "$reference")"
     test -n "$expected"
     "$signer" sign --ks "$keystore" --ks-key-alias "$alias" \
-      --ks-pass "file:$config/keystore.pass" --key-pass "file:$config/keystore.pass" \
-      --out "$signed" "$unsigned"
+      --ks-pass "file:$config/keystore.pass" \
+      --out "$signed" "$unsigned" </dev/null
     actual="$(cert "$signed")"
     test "$actual" = "$expected"
     zipalign_check "$signed"
