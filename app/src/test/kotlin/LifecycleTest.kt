@@ -93,6 +93,21 @@ class LifecycleTest {
         assertFalse(VmStartup.isTerminalErrorTitle("18765 (sshd)"))
     }
 
+    @Test fun terminalLauncherStateIsIndependentOfSshReachability() {
+        val active = """
+            ACTIVITY MANAGER SERVICES (dumpsys activity services)
+              * ServiceRecord{9930f01 u0 com.android.virtualization.terminal/.VmLauncherService c:com.android.virtualization.terminal}
+                app=ProcessRecord{e1b1440 10238:com.android.virtualization.terminal/u0a275}
+                isForeground=true foregroundId=198736546
+                startRequested=true delayedStop=false stopIfKilled=true callStart=true lastStartId=1
+        """.trimIndent()
+        assertTrue(VmStartup.isVmLauncherActive(active))
+        assertFalse(VmStartup.isVmLauncherActive(active.replace("startRequested=true","startRequested=false")))
+        assertFalse(VmStartup.isVmLauncherActive(active.replace("app=ProcessRecord{","app=null #")))
+        assertFalse(VmStartup.isVmLauncherActive("ACTIVITY MANAGER SERVICES (dumpsys activity services)"))
+        assertFalse(VmStartup.isVmLauncherActive(active.replace(".VmLauncherService",".OtherService")))
+    }
+
     @Test fun forceStopIsNotTaskRemovalOrPackageUpdate() {
         val pkg = "com.mobilemcp.pro"
         val requested = android.app.ApplicationExitInfo.REASON_USER_REQUESTED

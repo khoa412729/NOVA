@@ -10,7 +10,6 @@ internal object VmStartup {
     const val PACKAGE = "com.android.virtualization.terminal"
     @Volatile private var stage = "idle"
     private var launchAt = 0L
-    private var lastTabRepairAt = 0L
     @Volatile private var stuckTabRecoveries = 0
     @Volatile private var lastRecovery = ""
     private const val DISPLAY_KEY = "debian"
@@ -42,6 +41,12 @@ internal object VmStartup {
             return previous
         }
         if (!ConnectionForegroundService.policy(c).allowed) return status(c)
+        // An SSH outage is not evidence that Android has stopped its VM.
+        // A second ACTION_START_VM while VmLauncherService owns it can crash Terminal.
+        if (vmLauncherActive(c)) {
+            stage = "guest_service_active"
+            return status(c)
+        }
         stage = try {
             if (foreground) {
                 c.startActivity(intent())
@@ -62,6 +67,19 @@ internal object VmStartup {
         } catch (e:Exception) { e.javaClass.simpleName }
         return status(c)
     }
+    internal fun isVmLauncherActive(raw: String): Boolean {
+        val service = raw.lineSequence().dropWhile {
+            !(it.contains("ServiceRecord{") && it.contains("$PACKAGE/.VmLauncherService "))
+        }.drop(1).takeWhile { !it.contains("ServiceRecord{") }.toList()
+        return service.any { it.trimStart().startsWith("app=ProcessRecord{") } &&
+            service.any { it.trimStart().startsWith("startRequested=true") }
+    }
+
+    private fun vmLauncherActive(c: Context): Boolean = runCatching {
+        isVmLauncherActive(ManagedSecondaryDisplay.shell(c,listOf(
+            "/system/bin/dumpsys","activity","services","$PACKAGE/.VmLauncherService")))
+    }.getOrDefault(false)
+
     // Recover only the actual Terminal error tab on our own display. Do not
     // close a healthy terminal, another tab, or an Android consent dialog.
     internal fun isTerminalErrorTitle(title: String): Boolean =
@@ -134,22 +152,9 @@ internal object VmStartup {
             val error=result.get("error")?.asString
             if(result.get("exit_code")?.asInt==0) {
                 stage="ready"
-                // Direct SSH can remain healthy while the Terminal WebView
-                // is broken. Check the owned tab independently.
-                if(prefs(c).getBoolean("vm_resume",false)) {
-                    val now=android.os.SystemClock.elapsedRealtime()
-                    val display=ManagedSecondaryDisplay.peekId(c,DISPLAY_KEY)
-                    if(display!=null && (lastTabRepairAt==0L || now-lastTabRepairAt>=30000) && recoverStuckTab(display)) {
-                        lastTabRepairAt=now
-                        stuckTabRecoveries++
-                        lastRecovery="terminal_error_tab_closed"
-                        runCatching {
-                            ManagedSecondaryDisplay.launch(c,DISPLAY_KEY,PACKAGE,listOf("--activity-exclude-from-recents","-a",ACTION,"-p",PACKAGE))
-                            launchAt=android.os.SystemClock.elapsedRealtime()
-                            lastRecovery="terminal_error_tab_relaunched"
-                        }
-                    }
-                }
+                // Closing the last error tab may stop the live VM. Keep the
+                // healthy guest and its jobs alive; recover the owned tab only
+                // through start() once the system launcher is no longer active.
             }
             else if(error in setOf("ECONNREFUSED","ECONNRESET","ETIMEDOUT","EPIPE","EHOSTUNREACH","ENETUNREACH","GUEST_ROUTE_UNAVAILABLE") &&
                 prefs(c).getBoolean("vm_resume",false)) start(c)

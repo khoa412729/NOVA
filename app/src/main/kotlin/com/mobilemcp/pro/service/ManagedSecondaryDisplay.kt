@@ -27,7 +27,7 @@ internal object ManagedSecondaryDisplay {
         }
         return null
     }
-    private fun shell(c:Context,args:List<String>):String = EmbeddedShell.spawn(c,args).use { p ->
+    internal fun shell(c:Context,args:List<String>):String = EmbeddedShell.spawn(c,args).use { p ->
         p.stdin.close()
         val output=ParcelFileDescriptor.AutoCloseInputStream(p.stdout).bufferedReader().use { it.readText() }
         check(p.waitFor()==0) { "Android rejected display operation" }

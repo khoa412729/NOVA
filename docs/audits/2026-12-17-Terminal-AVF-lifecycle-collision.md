@@ -1,0 +1,5 @@
+# Android Terminal AVF lifecycle collision — 17 December 2026
+
+Device evidence (ICT): 12:45:47, 12:51:15, 12:51:48 and 12:52:18 Terminal v16/code36 crashed in VmLauncherService.doStart, Runner.create -> VirtualMachineManager.delete -> VirtualMachine.checkStopped: VM is not in stopped state. Shell ACTION_VM_TERMINAL requests preceded the 12:51:48 and 12:52:18 crashes by about one second; launcher UI requests also appear. 12:54:39 SwipeUpClean removed the Terminal task/service; 12:54:43 e2fsck repaired journal and block counts. Guest recovered via existing route; real PTY, SSH and systemd healthy; 39 GB free. No evidence GitHub Actions Runner service caused this; not registered. Android system application cannot be patched from NOVA.
+
+Change: query real Android VmLauncherService ownership before sending another automatic start when SSH is unavailable. Do not close the last Terminal error tab when SSH already works. Preserve existing recovery when the system launcher has stopped. No system data reset or permission changes. Source regression added; device deployment and regression not yet verified.
