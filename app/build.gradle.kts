@@ -18,9 +18,9 @@ android {
         applicationId = "com.mobilemcp.pro"
         minSdk = 30
         targetSdk = 34
-        versionCode = 122
+        versionCode = 123
         if (!universalApk) ndk { abiFilters.add("arm64-v8a") }
-        versionName = "5.2.4-nova"
+        versionName = "5.2.5-nova"
     }
 
     providers.gradleProperty("novaEmbeddedDir").orNull?.let { payload ->

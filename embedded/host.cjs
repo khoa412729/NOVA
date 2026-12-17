@@ -18,6 +18,13 @@ if(process.env.DC_REMOTE_DEVICE==='true' &&
   const cp = require('node:child_process');
   const work = path.join(home,'.nova-rdc-work');
   const active = new Set();
+  const identities = new WeakMap();
+  const bootId=(()=>{try{return fs.readFileSync('/proc/sys/kernel/random/boot_id','utf8').trim()}catch{return null}})();
+  const startTicks=pid=>{try{
+    const stat=fs.readFileSync('/proc/'+pid+'/stat','utf8');
+    return stat.slice(stat.lastIndexOf(')')+1).trim().split(/\s+/)[19]??null;
+  }catch{return null}};
+  const workerStart=startTicks(process.pid);
   const update=()=>{try{const tmp=work+'.'+process.pid;
     fs.writeFileSync(tmp,JSON.stringify({pid:process.pid,active:active.size}),{mode:0o600});fs.renameSync(tmp,work);
   }catch{}};
@@ -25,7 +32,7 @@ if(process.env.DC_REMOTE_DEVICE==='true' &&
   const spawn=cp.spawn;
   cp.spawn=function(...args){
     const child=spawn.apply(this,args);
-    active.add(child);update();
+    active.add(child);identities.set(child,startTicks(child.pid));update();
     const done=()=>{active.delete(child);update();};
     child.once('exit',done);child.once('error',done);
     return child;
@@ -39,13 +46,13 @@ if(process.env.DC_REMOTE_DEVICE==='true' &&
       try{
         const tmp=receipt+'.'+process.pid;
         const rows=children.map((child,i)=>({
-          pid:child.pid??null, termination_request:results[i]?.status??null,
+          pid:child.pid??null, start_ticks:identities.get(child)??null, termination_request:results[i]?.status??null,
           exit_code:child.exitCode, signal:child.signalCode,
           local_exit_observed:child.exitCode!==null||child.signalCode!==null,
           remote_effect:'not_verified'
         }));
         fs.writeFileSync(tmp,JSON.stringify({state,requested_at_ms:requested,
-          completed_at_ms:state==='completed'?Date.now():null,worker_pid:process.pid,processes:rows}),{mode:0o600});
+          completed_at_ms:state==='completed'?Date.now():null,boot_id:bootId,worker_pid:process.pid,worker_start_ticks:workerStart,processes:rows}),{mode:0o600});
         fs.renameSync(tmp,receipt);
       }catch{}
     };
@@ -56,7 +63,7 @@ if(process.env.DC_REMOTE_DEVICE==='true' &&
       results=await Promise.allSettled(children.map(child=>terminateProcessTree(child)));
       await Promise.all(children.map(child=>child.exitCode!==null||child.signalCode!==null?Promise.resolve():
         new Promise(resolve=>{const timer=setTimeout(resolve,1500);child.once('exit',()=>{clearTimeout(timer);resolve()});})));
-    } finally { publish('completed',results);process.exit(0); }
+    } finally { publish(children.every(ch=>ch.exitCode!==null||ch.signalCode!==null)?'completed':'partial',results);process.exit(0); }
   });
 }
 os.hostname = () => process.env.NOVA_DEVICE_NAME || 'NOVA';

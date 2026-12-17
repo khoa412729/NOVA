@@ -130,11 +130,13 @@ internal class NodePayload private constructor(val home: File, val tree: File, v
     /** The CLI can exit before its worker writes the final receipt. Reconcile
      * the recorded processes after the parent is stopped, without inventing
      * an exit code, signal or remote side-effect result. */
-    fun reconcileRemoteShutdown(requestedAt:Long) {
+    @Synchronized fun reconcileRemoteShutdown(requestedAt:Long) {
         val file=File(home,".nova-rdc-shutdown.json")
         val receipt=runCatching { JsonParser.parseString(file.readText()).asJsonObject }.getOrNull() ?: return
         if ((receipt.get("requested_at_ms")?.asLong ?: 0L)<requestedAt) return
-        val updated=reconcileShutdownReceipt(receipt,System.currentTimeMillis()) { pid ->
+        val currentBoot=runCatching { File("/proc/sys/kernel/random/boot_id").readText().trim() }.getOrNull()
+        val updated=reconcileShutdownReceipt(receipt,System.currentTimeMillis(),currentBoot,
+            startTicks={ pid -> runCatching { procStartTicks(File("/proc/$pid/stat").readText()) }.getOrNull() }) { pid ->
             try {
                 Os.kill(pid,0)
                 false
@@ -142,6 +144,9 @@ internal class NodePayload private constructor(val home: File, val tree: File, v
                 e.errno==android.system.OsConstants.ESRCH
             }
         } ?: return
+        if(updated.get("state")==receipt.get("state") &&
+            updated.get("processes")==receipt.get("processes") &&
+            updated.get("worker_absent")==receipt.get("worker_absent")) return
         val temp=File(home,".nova-rdc-shutdown.reconcile")
         temp.writeText(updated.toString())
         android.system.Os.chmod(temp.path,384)
@@ -192,26 +197,38 @@ internal class NodePayload private constructor(val home: File, val tree: File, v
 }
 
 
-// "completed" describes the observation, not an assertion about remote effects.
-// Only an explicit ESRCH observation establishes local process absence.
-internal fun reconcileShutdownReceipt(receipt:JsonObject,now:Long,absent:(Int)->Boolean):JsonObject? {
+// A PID is only an identifier within its boot and process lifetime.
+internal fun procStartTicks(stat:String):String? =
+    stat.substringAfterLast(')').trim().split(Regex("\\s+")).getOrNull(19)?.takeIf { it.all(Char::isDigit) && it.isNotEmpty() }
+
+internal fun reconcileShutdownReceipt(receipt:JsonObject,now:Long,currentBoot:String?=null,
+    startTicks:(Int)->String?={null},absent:(Int)->Boolean):JsonObject? {
     if(receipt.get("state")?.asString !in setOf("requested","partial")) return null
+    fun string(obj:JsonObject,key:String)=obj.get(key)?.takeUnless { it.isJsonNull }?.asString
+    val oldBoot=string(receipt,"boot_id")
+    val rebooted=!oldBoot.isNullOrBlank() && !currentBoot.isNullOrBlank() && oldBoot!=currentBoot
+    fun gone(pid:Int,oldStart:String?):Boolean {
+        if(pid<=0)return false
+        if(rebooted || absent(pid))return true
+        val actual=startTicks(pid)
+        return !oldStart.isNullOrBlank() && !actual.isNullOrBlank() && oldStart!=actual
+    }
     val worker=receipt.get("worker_pid")?.asInt ?: return null
-    if(worker<=0 || !absent(worker))return null
-    if (receipt.get("processes")?.isJsonArray != true) return null
+    if(receipt.get("worker_absent")?.asBoolean!=true && !gone(worker,string(receipt,"worker_start_ticks")))return null
+    if(receipt.get("processes")?.isJsonArray != true)return null
     val out=receipt.deepCopy()
-    val rows=out.getAsJsonArray("processes")
     var allAbsent=true
-    for(row in rows) {
+    for(row in out.getAsJsonArray("processes")) {
         val item=row.asJsonObject
         val pid=item.get("pid")?.takeUnless { it.isJsonNull }?.asInt
-        val gone=item.get("local_process_absent")?.asBoolean==true || (pid!=null && pid>0 && absent(pid))
-        item.addProperty("local_process_absent",gone)
-        if(!gone)allAbsent=false
+        val ended=item.get("local_exit_observed")?.asBoolean==true ||
+            item.get("local_process_absent")?.asBoolean==true || (pid!=null && gone(pid,string(item,"start_ticks")))
+        item.addProperty("local_process_absent",ended)
+        if(!ended)allAbsent=false
     }
     out.addProperty("state",if(allAbsent)"completed" else "partial")
     out.addProperty("completed_at_ms",now)
-    out.addProperty("verification","post_shutdown_process_observation")
+    out.addProperty("verification",if(rebooted)"android_boot_identity_changed" else "post_shutdown_process_observation")
     out.addProperty("worker_absent",true)
     return out
 }

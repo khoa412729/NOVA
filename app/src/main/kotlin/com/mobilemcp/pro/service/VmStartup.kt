@@ -10,6 +10,7 @@ internal object VmStartup {
     const val PACKAGE = "com.android.virtualization.terminal"
     @Volatile private var stage = "idle"
     private var launchAt = 0L
+    private var lastTabRepairAt = 0L
     @Volatile private var stuckTabRecoveries = 0
     @Volatile private var lastRecovery = ""
     private const val DISPLAY_KEY = "debian"
@@ -112,7 +113,7 @@ internal object VmStartup {
             val deadline = android.os.SystemClock.elapsedRealtime()+30000
             while (android.os.SystemClock.elapsedRealtime() < deadline) {
                 Thread.sleep(1000)
-                if (call("probe").get("error")?.asString in setOf("ECONNREFUSED","GUEST_ROUTE_UNAVAILABLE","EHOSTUNREACH","ENETUNREACH")) {
+                if (call("probe").get("error")?.asString in setOf("ECONNREFUSED","GUEST_ROUTE_UNAVAILABLE","EHOSTUNREACH","ENETUNREACH","ETIMEDOUT")) {
                     stage = "poweroff_ssh_closed"
                     return stage
                 }
@@ -123,6 +124,7 @@ internal object VmStartup {
     }
     @Synchronized fun observe(c: Context) {
         if (!ConnectionForegroundService.policy(c).allowed) return
+        EmbeddedRdc.observeShutdownReceipt(c)
         val result = try {
             RequestDeadline.run(System.currentTimeMillis()+10000) {
                 EmbeddedRdc.handle(c, NativeCapabilities.objectOf("action" to "probe"))
@@ -130,7 +132,25 @@ internal object VmStartup {
         } catch(e:Exception) { NativeCapabilities.objectOf("error" to e.javaClass.simpleName) }
         if (ConnectionForegroundService.policy(c).allowed) {
             val error=result.get("error")?.asString
-            if(result.get("exit_code")?.asInt==0) stage="ready"
+            if(result.get("exit_code")?.asInt==0) {
+                stage="ready"
+                // Direct SSH can remain healthy while the Terminal WebView
+                // is broken. Check the owned tab independently.
+                if(prefs(c).getBoolean("vm_resume",false)) {
+                    val now=android.os.SystemClock.elapsedRealtime()
+                    val display=ManagedSecondaryDisplay.peekId(c,DISPLAY_KEY)
+                    if(display!=null && (lastTabRepairAt==0L || now-lastTabRepairAt>=30000) && recoverStuckTab(display)) {
+                        lastTabRepairAt=now
+                        stuckTabRecoveries++
+                        lastRecovery="terminal_error_tab_closed"
+                        runCatching {
+                            ManagedSecondaryDisplay.launch(c,DISPLAY_KEY,PACKAGE,listOf("--activity-exclude-from-recents","-a",ACTION,"-p",PACKAGE))
+                            launchAt=android.os.SystemClock.elapsedRealtime()
+                            lastRecovery="terminal_error_tab_relaunched"
+                        }
+                    }
+                }
+            }
             else if(error in setOf("ECONNREFUSED","ECONNRESET","ETIMEDOUT","EPIPE","EHOSTUNREACH","ENETUNREACH","GUEST_ROUTE_UNAVAILABLE") &&
                 prefs(c).getBoolean("vm_resume",false)) start(c)
             else stage=error ?: "probe_failed"

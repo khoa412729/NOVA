@@ -25,6 +25,20 @@ class LifecycleTest {
         assertEquals("requested",receipt["state"].asString)
     }
 
+    @Test fun receiptRebootAndPidReuseUseIdentityNotExitCode() {
+        val receipt=com.google.gson.JsonParser.parseString(
+            """{"state":"partial","boot_id":"old","worker_pid":10,"worker_start_ticks":"111","processes":[{"pid":20,"start_ticks":"222","local_exit_observed":false,"remote_effect":"not_verified"}]}"""
+        ).asJsonObject
+        val reboot=reconcileShutdownReceipt(receipt,300,"new",startTicks={null}){false}!!
+        assertEquals("completed",reboot["state"].asString)
+        assertEquals("android_boot_identity_changed",reboot["verification"].asString)
+        assertFalse(reboot.getAsJsonArray("processes")[0].asJsonObject["local_exit_observed"].asBoolean)
+        val reused=reconcileShutdownReceipt(receipt,300,"old",startTicks={"999"}){false}!!
+        assertEquals("completed",reused["state"].asString)
+        assertNull(reconcileShutdownReceipt(receipt,300,"old",startTicks={if(it==10)"111" else "222"}){false})
+        assertEquals("19",procStartTicks("5 (name with ) paren) "+(0..25).joinToString(" ")))
+    }
+
     @Test fun moduleDiagnosticRecordsPackageNotPrivatePath() {
         assertEquals("@modelcontextprotocol/sdk/server/index.js",missingModuleName("Cannot find module '@modelcontextprotocol/sdk/server/index.js'"))
         assertEquals("optional-module",missingModuleName("Cannot find package 'optional-module'"))

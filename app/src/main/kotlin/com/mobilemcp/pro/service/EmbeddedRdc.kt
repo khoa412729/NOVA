@@ -50,6 +50,12 @@ internal object EmbeddedRdc {
         "terminal" to VmStartup.status(c),
         "last_remote_shutdown" to shutdownReceipt(c))
 
+    // The existing guest observation loop also completes a receipt whose
+    // recorded child exited after shutdown or during the first boot probe.
+    fun observeShutdownReceipt(c:Context) {
+        val expected=prefs(c).getLong("remote_shutdown_requested_ms",0L)
+        if(expected>0L)runCatching { payload?.reconcileRemoteShutdown(expected) }
+    }
     private fun shutdownReceipt(c: Context): JsonObject? {
         val expected=prefs(c).getLong("remote_shutdown_requested_ms",0L)
         if(expected==0L)return null
