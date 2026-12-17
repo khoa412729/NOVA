@@ -20,7 +20,7 @@ npm_config_offline=true python3 embedded/prepare.py "$stage"
   -PnovaEmbeddedDir="$stage" :app:testDebugUnitTest :app:assembleRelease
 ```
 
-Use the existing private signing identity, verify its certificate, transfer the signed APK with NOVA's SFTP client, and install using the authenticated native APK installer. Keep the signing key out of Git. The initial migration validation was 5.2.0/code 118; the current installed version is 5.2.6/code 124. Debian-to-Android ACC calls use `nova.cjs exec-android <command>` with a request-scoped private Unix-domain socket forwarded over SSH to the existing authenticated Android listener. No guest TCP listening port is introduced by the default transport. Existing external clients that explicitly require TCP 8765 can use `exec-android-tcp`.
+Use the existing private signing identity, verify its certificate, transfer the signed APK with NOVA's SFTP client, and install using the authenticated native APK installer. Keep the signing key out of Git. The initial migration validation was 5.2.0/code 118; the current installed version is 5.2.7/code 125. Debian-to-Android ACC calls use `nova.cjs exec-android <command>` with a request-scoped private Unix-domain socket forwarded over SSH to the existing authenticated Android listener. No guest TCP listening port is introduced by the default transport. Existing external clients that explicitly require TCP 8765 can use `exec-android-tcp`.
 
 The original Termux-oriented build and enrollment instructions below are historical/alternate builder instructions, not prerequisites for the installed runtime. The active guest uses direct AVF SSH; legacy forwarding instructions below are not the active configuration.
 
