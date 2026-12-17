@@ -2,7 +2,7 @@
 
 NOVA brings Android device interaction, application management, perception and job execution into one project. The Android app provides the on-device tools and authenticated local service. The migrated Debian ARM64 workspace adds typed plans, file exchange, offline inference and virtual displays without a Termux installation.
 
-**POCO runs 5.2.6-nova** (version code 124, protocol 2; independently checked 17 December 2026). The NOVA device in Desktop Commander is the active Android runtime; Linux computation uses direct authenticated AVF SSH on the existing Debian guest. The Termux companion has been decommissioned. See the [current acceptance](docs/acceptance/2026-12-17-NOVA-5.2.6-Reconciliation.md), [5.2.5 lifecycle record](docs/acceptance/2026-12-17-NOVA-5.2.5-Remaining-Issues.md) and [embedded build and connection guide](embedded/README.md). Native upstream rebuild and exact Terminal error-tab recovery remain open.
+**POCO runs 5.2.6-nova** (version code 124, protocol 2; independently checked 17 December 2026). The NOVA device in Desktop Commander is the active Android runtime; Linux computation uses direct authenticated AVF SSH on the existing Debian guest. The Termux companion has been decommissioned. See the [current acceptance](docs/acceptance/2026-12-17-NOVA-5.2.6-Reconciliation.md), [5.2.5 lifecycle record](docs/acceptance/2026-12-17-NOVA-5.2.5-Remaining-Issues.md) and [embedded build and connection guide](embedded/README.md). Native upstream rebuild remains open. Terminal stuck-tab is RESOLVED — MONITORING by owner decision; the exact hardware recovery branch has not been reproduced and is not claimed PASS.
 
 ## Use the Android app
 
