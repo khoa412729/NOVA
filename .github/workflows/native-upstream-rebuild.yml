@@ -40,11 +40,12 @@ jobs:
           find output -type f -name '*.deb' -print0 | sort -z | xargs -0 -r sha256sum > ../native-evidence/package-sha256.txt
           test -s ../native-evidence/package-sha256.txt
           for file in output/*.deb; do dpkg-deb -f "$file" Package Version Architecture; done > ../native-evidence/package-versions.txt
+      - name: Archive candidate packages and build evidence
+        run: |
+          tar -czf nova-arm64-upstream-candidate.tar.gz termux-packages/output/*.deb native-evidence/
       - name: Upload candidate packages without production deployment
         uses: actions/upload-artifact@v4
         with:
           name: nova-arm64-upstream-candidate
-          path: |
-            termux-packages/output/*.deb
-            native-evidence/
+          path: nova-arm64-upstream-candidate.tar.gz
           if-no-files-found: error
