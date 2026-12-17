@@ -3,6 +3,7 @@
 const os = require('node:os');
 const fs = require('node:fs');
 const path = require('node:path');
+const {isMainThread} = require('node:worker_threads');
 // The Bionic build's system CA path belongs to its build prefix. Use the
 // public roots distributed with Node for this app, retaining TLS verification.
 const tls = require('node:tls');
@@ -10,7 +11,7 @@ tls.setDefaultCACertificates(tls.getCACertificates('bundled'));
 const home = process.env.HOME;
 // The upstream stdio server starts in its versioned installation directory.
 // Keep user files in persistent HOME. Respect cwd in its child commands.
-if(process.env.DC_REMOTE_DEVICE==='true' &&
+if(isMainThread && process.env.DC_REMOTE_DEVICE==='true' &&
     process.argv[1]?.endsWith('/@wonderwhy-er/desktop-commander/dist/index.js')) {
   process.chdir(home);
   // The existing stdio executor owns its child processes. Expose only
@@ -68,7 +69,9 @@ if(process.env.DC_REMOTE_DEVICE==='true' &&
 }
 os.hostname = () => process.env.POCO_DEVICE_NAME || process.env.NOVA_DEVICE_NAME || 'POCO';
 require('node:module').syncBuiltinESMExports();
-process.umask(0o077);
+// NODE_OPTIONS also preloads this file inside Sharp's Emscripten workers.
+// Workers share their process's mask and Node rejects attempts to set it.
+if (isMainThread) process.umask(0o077);
 const file = path.join(home,'.nova-rdc-state');
 function diagnostic(error) {
   const codes = ['ENOTFOUND','EAI_AGAIN','ENOENT','EACCES','EPERM','ECONNRESET','ECONNREFUSED','ETIMEDOUT',
@@ -79,7 +82,7 @@ function diagnostic(error) {
   const msg=String(error?.cause?.code||error?.code||error?.message||error);
   return codes.find(code=>msg.includes(code))||'UNKNOWN';
 }
-if(process.argv[2]==='remote' && process.env.DC_REMOTE_DEVICE!=='true') {
+if(isMainThread && process.argv[2]==='remote' && process.env.DC_REMOTE_DEVICE!=='true') {
   const write=(step,issue)=>{try{fs.writeFileSync(file,JSON.stringify({step,issue}),{mode:0o600});}catch{}};
   write('node');
   let verification=false;

@@ -120,3 +120,22 @@ test('RDC status recognizes real lifecycle lines, ignores tool payload, and clea
   ].join("\n"),"nova","remote"],{cwd:__dirname,env,encoding:"utf8"});
   assert.equal(result.status,0,result.stderr);
 });
+
+test('preloaded worker threads inherit the private mask without taking over RDC', t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'poco-thread-'));
+  t.after(() => fs.rmSync(home, {recursive: true, force: true}));
+  const child = spawnSync(process.execPath, ['-e', `
+    const {Worker} = require('node:worker_threads');
+    const worker = new Worker(
+      'require("node:worker_threads").parentPort.postMessage(process.umask())',
+      {eval: true}
+    );
+    worker.on('message', mask => console.log(JSON.stringify([process.umask(), mask])));
+  `], {
+    env: {...process.env, HOME: home, NODE_OPTIONS: '--require=' + JSON.stringify(path.join(__dirname,'host.cjs'))},
+    encoding: 'utf8'
+  });
+  assert.equal(child.status, 0, child.stderr);
+  assert.deepEqual(JSON.parse(child.stdout), [0o077, 0o077]);
+  assert.deepEqual(fs.readdirSync(home), []);
+});
