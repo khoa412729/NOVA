@@ -83,7 +83,7 @@ internal object Connectivity {
     // write is asynchronous. Give the OS until the next tick to finish stopping
     // the listener. Persist the second half in case NOVA itself is replaced.
     @Synchronized fun discoveryTimedOut(c: Context) {
-        if (phase(c) != "requested" || !canWrite(c)) return
+        if (!canWrite(c)) return
         val native = WirelessAdb.status(c)["connected"].asBoolean
         if (!policy(c).shouldRefresh(phase(c), native, termuxAdb)) return
         if (!prefs(c).edit().putString("restore_phase", "rearming").commit()) return

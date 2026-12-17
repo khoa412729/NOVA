@@ -10,6 +10,7 @@ internal object VmStartup {
     const val PACKAGE = "com.android.virtualization.terminal"
     @Volatile private var stage = "idle"
     private var launchAt = 0L
+    private var syncedAdbEndpoint: String? = null
     @Volatile private var stuckTabRecoveries = 0
     @Volatile private var lastRecovery = ""
     private const val DISPLAY_KEY = "debian"
@@ -140,6 +141,39 @@ internal object VmStartup {
             stage
         } catch (e: Exception) { stage = e.javaClass.simpleName; stage }
     }
+    // Reuse the enrolled guest SSH transport and its existing ADB key.
+    // The native client discovers Android's rotating TLS port; Debian mDNS may see nothing.
+    private fun syncAdbEndpoint(c: Context) {
+        val adb = WirelessAdb.status(c)
+        if (!adb["connected"].asBoolean || !adb["auto_reconnect"].asBoolean) {
+            syncedAdbEndpoint = null
+            return
+        }
+        val endpoint = adb.get("local_endpoint")?.takeUnless { it.isJsonNull }?.asString ?: return
+        if (endpoint == syncedAdbEndpoint || !Regex("""(?:[0-9.]+|\[[0-9A-Za-z:.%_-]+\]):[0-9]{1,5}""").matches(endpoint)) return
+        val command = """
+            set -eu
+            cfg="${'$'}{XDG_CONFIG_HOME:-${'$'}HOME/.config}/nova-release"
+            test -s "${'$'}cfg/device.serial"
+            target='$endpoint'
+            if [ "${'$'}(adb -s "${'$'}target" get-state 2>/dev/null || true)" != device ]; then
+                timeout 5 adb connect "${'$'}target" >/dev/null
+            fi
+            test "${'$'}(adb -s "${'$'}target" get-state)" = device
+            test "${'$'}(adb -s "${'$'}target" shell getprop ro.serialno | tr -d '\r\n')" = "${'$'}(cat "${'$'}cfg/device.serial")"
+            umask 077
+            tmp="${'$'}(mktemp "${'$'}cfg/device.endpoint.XXXXXX")"
+            printf '%s\n' "${'$'}target" > "${'$'}tmp"
+            mv "${'$'}tmp" "${'$'}cfg/device.endpoint"
+        """.trimIndent()
+        val result = runCatching {
+            RequestDeadline.run(System.currentTimeMillis()+12000) {
+                EmbeddedRdc.handle(c, NativeCapabilities.objectOf("action" to "exec", "command" to command))
+            }
+        }.getOrNull()
+        if (result?.get("exit_code")?.asInt == 0) syncedAdbEndpoint = endpoint
+    }
+
     @Synchronized fun observe(c: Context) {
         if (!ConnectionForegroundService.policy(c).allowed) return
         EmbeddedRdc.observeShutdownReceipt(c)
@@ -152,13 +186,17 @@ internal object VmStartup {
             val error=result.get("error")?.asString
             if(result.get("exit_code")?.asInt==0) {
                 stage="ready"
+                syncAdbEndpoint(c)
                 // Closing the last error tab may stop the live VM. Keep the
                 // healthy guest and its jobs alive; recover the owned tab only
                 // through start() once the system launcher is no longer active.
             }
-            else if(error in setOf("ECONNREFUSED","ECONNRESET","ETIMEDOUT","EPIPE","EHOSTUNREACH","ENETUNREACH","GUEST_ROUTE_UNAVAILABLE") &&
+            else {
+                syncedAdbEndpoint = null
+                if(error in setOf("ECONNREFUSED","ECONNRESET","ETIMEDOUT","EPIPE","EHOSTUNREACH","ENETUNREACH","GUEST_ROUTE_UNAVAILABLE") &&
                 prefs(c).getBoolean("vm_resume",false)) start(c)
-            else stage=error ?: "probe_failed"
+                else stage=error ?: "probe_failed"
+            }
         }
     }
     fun close(wait:Boolean=true) { ManagedSecondaryDisplay.close(DISPLAY_KEY,wait); launchAt=0; stage = "idle" }

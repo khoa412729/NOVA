@@ -111,6 +111,12 @@ case "$action" in
     fi
     test "$(adb -s "$target" shell getprop ro.serialno | tr -d '\r\n')" = "$expected_serial"
     adb -s "$target" shell pm path "$pkg" | grep -q '^package:'
+    # Persist only the authenticated, identity-verified wireless endpoint.
+    if [[ "$target" == *:* ]]; then
+      endpoint_tmp="$(mktemp "$config/device.endpoint.XXXXXX")"
+      printf '%s\n' "$target" > "$endpoint_tmp"
+      mv "$endpoint_tmp" "$config/device.endpoint"
+    fi
     hash="$(sha256sum "$signed" | cut -d' ' -f1)"
     adb -s "$target" install -r "$signed"
     base="$(adb -s "$target" shell pm path "$pkg" | tr -d '\r' | sed -n '1s/^package://p')"
