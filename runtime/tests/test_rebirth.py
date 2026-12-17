@@ -3,7 +3,7 @@ from pathlib import Path
 import json, sqlite3, sys, tempfile, unittest, uuid
 from unittest.mock import patch
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
-import acc_mobile,adaptive_task as at,agent_gateway as gw,local_ai,ui_agent,unified_runtime as ur
+import acc_mobile,adaptive_task as at,agent_gateway as gw,ui_agent,unified_runtime as ur
 
 def step(key,op,**args):
     return {"id":key,"op":op,"args":args}
@@ -62,19 +62,6 @@ class RebirthTests(unittest.TestCase):
                 self.assertEqual(gw.interaction_status(call)["reason"],reason)
                 with self.assertRaisesRegex(ur.InteractionUnavailable,reason):
                     ur.guard(call,"inspect_app")
-
-    def test_eos(self):
-        for text in ["", "  [end of text]  ","<|im_end|>\n</s>","[EOS]"]:
-            self.assertEqual(local_ai.generated_text(text),"")
-        self.assertEqual(local_ai.generated_text("Việt [end of text]"),"Việt")
-
-    def test_model_receipt_separates_generation_from_correctness(self):
-        for raw,expected in [(b"5 [end of text]","PASS"),(b"[EOS]","NO_OUTPUT"),
-                             (b"question [EOS]","PROMPT_ECHO"),(bytes([97,225,187]),"PARTIAL")]:
-            receipt=local_ai.generation_receipt(raw,"question")
-            self.assertEqual(receipt["status"],expected)
-            self.assertTrue(receipt["process_succeeded"])
-            self.assertFalse(receipt["outcome_verified"])
 
     def test_sealed_text_across_pause_and_tamper(self):
         pkg,vid=gw.LOCAL_SEARCH_APPS["google_files"]

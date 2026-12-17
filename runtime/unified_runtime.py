@@ -25,7 +25,6 @@ def category(op):
         if op in ops:return name
     raise ValueError("Unknown capability")
 def catalog():
-    import local_ai
     return {
         'version': VERSION,
         'adoption_revision': ADOPTION_REVISION,
@@ -70,7 +69,6 @@ def catalog():
             'parallel_pipeline': 'autonomous_runtime.run_independent_pipeline',
             'knowledge': str(BASE/'RUNTIME-LEARNED.md'),
         },
-        'local_ai': local_ai.discover(),
         'native_capability_bridge': {
             'revision': 1,
             'entrypoint': '--native-cap JSON',
@@ -458,9 +456,6 @@ def main():
     if len(sys.argv)==3 and sys.argv[1]=="--bootstrap-virtual":
         import virtual_bootstrap
         print(json.dumps(virtual_bootstrap.run(sys.argv[2]),ensure_ascii=False));return
-    if len(sys.argv)==3 and sys.argv[1]=="--local-ai":
-        import local_ai
-        print(json.dumps(local_ai.generate(**json.loads(sys.argv[2])),ensure_ascii=False));return
     if len(sys.argv)==3 and sys.argv[1]=="--bootstrap":
         import independent_bootstrap as bootstrap
         print(json.dumps(bootstrap.run(sys.argv[2]),ensure_ascii=False));return
