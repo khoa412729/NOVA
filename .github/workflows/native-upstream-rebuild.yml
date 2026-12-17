@@ -1,0 +1,50 @@
+name: NOVA native upstream rebuild
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [rebirth]
+    paths:
+      - '.github/workflows/native-upstream-rebuild.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  upstream-bionic:
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Fetch pinned public upstream recipes
+        run: |
+          git init termux-packages
+          git -C termux-packages remote add origin https://github.com/termux/termux-packages.git
+          git -C termux-packages fetch --depth=1 origin 463d49939b992e4ea5acd12e636c4053fb8b3377
+          git -C termux-packages checkout --detach FETCH_HEAD
+          git -C termux-packages rev-parse HEAD
+      - name: Build upstream package-builder image
+        working-directory: termux-packages
+        run: docker build -t nova-native-builder:463d499 scripts/
+      - name: Rebuild ARM64 Bionic native packages and dependencies
+        working-directory: termux-packages
+        env:
+          TERMUX_BUILDER_IMAGE_NAME: nova-native-builder:463d499
+        run: |
+          # Do not use -i/-I: build dependencies from upstream recipes too.
+          ./scripts/run-docker.sh ./build-package.sh -a aarch64 -f nodejs-lts ripgrep
+      - name: Record build inputs and outputs
+        working-directory: termux-packages
+        run: |
+          mkdir -p ../native-evidence
+          git rev-parse HEAD > ../native-evidence/upstream-commit.txt
+          docker image inspect nova-native-builder:463d499 --format '{{.Id}}' > ../native-evidence/builder-image-id.txt
+          find output -type f -name '*.deb' -print0 | sort -z | xargs -0 -r sha256sum > ../native-evidence/package-sha256.txt
+          test -s ../native-evidence/package-sha256.txt
+          for file in output/*.deb; do dpkg-deb -f "$file" Package Version Architecture; done > ../native-evidence/package-versions.txt
+      - name: Upload candidate packages without production deployment
+        uses: actions/upload-artifact@v4
+        with:
+          name: nova-arm64-upstream-candidate
+          path: |
+            termux-packages/output/*.deb
+            native-evidence/
+          if-no-files-found: error
