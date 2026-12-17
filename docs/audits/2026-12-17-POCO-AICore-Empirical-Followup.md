@@ -1,0 +1,10 @@
+# AICore empirical follow-up — 17 Dec 2026 ICT
+Separate research app local.poco.research v1 (not production POCO). User approved Android APK install; adb success. First process killed at 23:10:56, ApplicationExitInfo reason=13 OTHER KILLS BY SYSTEM, description=SwipeUpClean. Not established to be AICore crash. Previous RDC request timed out; retry ran successfully.
+Virtual display 116, physical activity unchanged before/after, managed display released, process exit code 0, runtime 15.36s. Actual SDK genai-prompt 1.0.0, FeatureStatus AVAILABLE=3 for both models. Nano v2 SDK context value 2147483647 is a sentinel-like value, not a demonstrated context window. Nano v4 Fast SDK context 16384. Prompts: "What is 7 plus 5? Answer only the number." and "Trả lời bằng tiếng Việt: ba cộng bốn bằng bao nhiêu?".
+| Model | EN latency ms | VI latency ms |
+| --- | ---: | ---: |
+| nano-v2 | 1321 | 2040 |
+| nano-v4-fast | 2942 | 595 |
+All four generateContent futures returned response objects, but v1 logged object identities rather than candidate text. No answer correctness, TTFT, token throughput, offline or NPU utilization claim. AICore system SDK inference, not a direct cloud LLM endpoint; internet was not deliberately disconnected. User-approved install and actual native third-party access verified. Not yet invoked from production POCO app.
+Xiaomi AI_ABILITY confirmed granted=true to local.poco.research. bindService OCR returned true but no connected callback recorded, no inference. SDK javap verified response.getCandidates() and Candidate.getText(), getFunctionCalls(), getFinishReason(). V2 prototype adds actual candidate content and a simple JSON capability selection test; no production changes.
+Raw logs: ~/AI-Workspace/Knowledge/Local-Intelligence/aicore-probe/device-probe-retry.log. Source and V1 APK preserved under same directory. llama.cpp b11600 source configured successfully for Debian ARMv8-A, GGML_NATIVE=OFF; compilation started, no executable yet at snapshot. No fixed resource constraints imposed.
