@@ -1,0 +1,101 @@
+const test=require("node:test");
+const assert=require("node:assert/strict");
+const fs=require("node:fs");
+const path=require("node:path");
+const os=require("node:os");
+const {spawnSync}=require("node:child_process");
+
+test("timestamped device authorization is passed to the parent, absent from status",t=>{
+  const home=fs.mkdtempSync(path.join(os.tmpdir(),"nova-host-"));
+  t.after(()=>fs.rmSync(home,{recursive:true,force:true}));
+  const example="https://mcp.desktopcommander.app/example?test=fixture";
+  // Android starts the remote CLI itself. Only its stdio worker and descendants
+  // inherit DC_REMOTE_DEVICE, including a test launched from an RDC session.
+  const env={...process.env,HOME:home};
+  delete env.DC_REMOTE_DEVICE;
+  const result=spawnSync(process.execPath,["-e",[
+    'require("./host.cjs");',
+    'console.log("[01:23:45]    1. Verify this device in your browser:");',
+    'console.log("[01:23:45]     "+process.argv[3]);'
+  ].join("\n"),"nova","remote",example],{cwd:__dirname,env,encoding:"utf8"});
+  assert.equal(result.status,0);
+  assert.ok(result.stdout.split("\n").includes(example));
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(home,".nova-rdc-state"))),{step:"link_sent"});
+});
+
+test("remote stdio starts in persistent HOME without overriding nested commands",t=>{
+  const home=fs.mkdtempSync(path.join(os.tmpdir(),"nova-cwd-"));
+  t.after(()=>fs.rmSync(home,{recursive:true,force:true}));
+  for(const [script,expected] of [
+    ["/payload/node_modules/@wonderwhy-er/desktop-commander/dist/index.js",home],
+    ["/some/project/index.js",__dirname]
+  ]){
+    const r=spawnSync(process.execPath,["-e",'require("./host.cjs");console.log(process.cwd())',script],
+      {cwd:__dirname,env:{...process.env,HOME:home,DC_REMOTE_DEVICE:"true"},encoding:"utf8"});
+    assert.equal(r.status,0,r.stderr);
+    assert.equal(r.stdout.trim(),expected);
+  }
+});
+
+test("a nested command with a remote argument cannot overwrite device state",t=>{
+  const home=fs.mkdtempSync(path.join(os.tmpdir(),"nova-child-"));
+  t.after(()=>fs.rmSync(home,{recursive:true,force:true}));
+  const file=path.join(home,".nova-rdc-state");
+  fs.writeFileSync(file,JSON.stringify({step:"connected"}));
+  const r=spawnSync(process.execPath,["-e",'require("./host.cjs");console.log("Requesting device code")',"child","remote"],
+    {cwd:__dirname,env:{...process.env,HOME:home,DC_REMOTE_DEVICE:"true"},encoding:"utf8"});
+  assert.equal(r.status,0,r.stderr);
+  assert.deepEqual(JSON.parse(fs.readFileSync(file)),{step:"connected"});
+});
+
+test('worker reports running child count and clears it on exit',t=>{
+  const home=fs.mkdtempSync(path.join(os.tmpdir(),'nova-work-'));
+  t.after(()=>fs.rmSync(home,{recursive:true,force:true}));
+  const r=spawnSync(process.execPath,['-e',[
+    'require("./host.cjs");',
+    'const cp=require("node:child_process"),fs=require("node:fs"),a=require("node:assert/strict");',
+    'const state=()=>JSON.parse(fs.readFileSync(process.env.HOME+"/.nova-rdc-work"));',
+    'const p=cp.spawn(process.execPath,["-e","setTimeout(()=>{},150)"]);',
+    'a.equal(state().active,1);p.on("close",()=>{a.equal(state().active,0);console.log("WORK_COUNT_OK")});'
+  ].join('\n'),'/payload/node_modules/@wonderwhy-er/desktop-commander/dist/index.js'],
+    {cwd:__dirname,env:{...process.env,HOME:home,DC_REMOTE_DEVICE:'true'},encoding:'utf8'});
+  assert.equal(r.status,0,r.stderr);assert.match(r.stdout,/WORK_COUNT_OK/);
+});
+
+test('shutdown receipt distinguishes local exit from unverified remote effects', async t=>{
+  const {spawn}=require('node:child_process'),{once}=require('node:events');
+  const home=fs.mkdtempSync(path.join(os.tmpdir(),'nova-receipt-'));
+  t.after(()=>fs.rmSync(home,{recursive:true,force:true}));
+  const entry=path.join(home,'node_modules/@wonderwhy-er/desktop-commander/dist/index.js');
+  fs.mkdirSync(path.join(path.dirname(entry),'utils'),{recursive:true});
+  fs.writeFileSync(path.join(path.dirname(entry),'package.json'),'{"type":"module"}');
+  fs.writeFileSync(path.join(path.dirname(entry),'utils/process-tree.js'),
+    "export async function terminateProcessTree(child){child.kill('SIGTERM');}");
+  const worker=spawn(process.execPath,['-e',[
+    'require('+JSON.stringify(path.join(__dirname,'host.cjs'))+');',
+    'const child=require("node:child_process").spawn(process.execPath,["-e","setTimeout(()=>{},60000)"]);',
+    'console.log(child.pid);'
+  ].join('\n'),entry],{cwd:__dirname,env:{...process.env,HOME:home,DC_REMOTE_DEVICE:'true'},stdio:['ignore','pipe','pipe']});
+  const exited=once(worker,'exit');
+  const [line]=await once(worker.stdout,'data');
+  const pid=Number(String(line).trim());
+  assert.ok(pid>0);
+  worker.kill('SIGTERM');
+  const [code]=await exited;
+  assert.equal(code,0);
+  const receipt=JSON.parse(fs.readFileSync(path.join(home,'.nova-rdc-shutdown.json')));
+  assert.equal(receipt.state,'completed');
+  assert.equal(receipt.processes.length,1);
+  assert.equal(receipt.processes[0].pid,pid);
+  assert.equal(receipt.processes[0].local_exit_observed,true);
+  assert.equal(receipt.processes[0].remote_effect,'not_verified');
+});
+
+test('AVF route discovery uses only valid neighbors on the actual VM link',()=>{
+ const {sameLink,neighborHosts}=require('./compute.cjs');
+ const link={address:'10.110.134.97',netmask:'255.255.255.0'};
+ assert.equal(sameLink('10.110.134.153',link),true);
+ for(const host of ['10.110.134.97','10.110.134.0','10.110.134.255','192.168.1.85','127.0.0.1','invalid'])
+  assert.equal(sameLink(host,link),false);
+ assert.deepEqual(neighborHosts('10.110.134.153 lladdr aa:bb:cc:dd:ee:ff REACHABLE\n10.110.134.11 FAILED\n192.168.1.1 lladdr aa:bb:cc:dd:ee:ff STALE\n10.110.134.153 lladdr aa:bb:cc:dd:ee:ff STALE',link),['10.110.134.153']);
+});

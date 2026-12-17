@@ -1,0 +1,112 @@
+"""End-to-end explicit virtual session recovery using a private ADB server on POCO."""
+import json
+import os
+from pathlib import Path
+import re
+import select
+import socket
+import subprocess
+import sys
+import time
+from types import SimpleNamespace
+
+from device_production import CLOCK, TAB, Session, assert_geometry, matches, vb
+
+
+def exercise(serial, env, daemon, host):
+    def run(*args):
+        return subprocess.run(["adb", *args], env=env, capture_output=True, timeout=10)
+
+    time.sleep(1)
+    assert daemon.poll() is None
+    assert run("-s", serial, "get-state").returncode != 0
+    # Startup must reconnect the selected endpoint on this server.
+    program = Path(__file__).resolve().parents[1] / "unified_runtime.py"
+    client = subprocess.Popen([sys.executable, str(program), "--virtual-session", serial, CLOCK],
+                              env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                              stderr=subprocess.DEVNULL, text=True, bufsize=1)
+
+    def read():
+        assert select.select([client.stdout], [], [], 40)[0], "Client response timeout"
+        return json.loads(client.stdout.readline())
+
+    def request(op, **args):
+        client.stdin.write(json.dumps(dict(op=op, **args)) + "\n")
+        client.stdin.flush()
+        return read()
+
+    def clock(display):
+        deadline = time.monotonic() + 8
+        while time.monotonic() < deadline:
+            response = request("observe", params=dict(include_text=True))
+            if not response["ok"]:
+                assert "unavailable" in response["error"].lower()
+            else:
+                frame = response["result"]
+                assert_geometry(frame, SimpleNamespace(did=display, width=720, height=1280))
+                assert frame["package"] == CLOCK and frame["snapshot"]
+                hits = matches(frame, TAB, "Hẹn giờ")
+                if len(hits) == 1:
+                    return hits[0]["bounds"]
+            time.sleep(.15)
+        raise AssertionError("Clock tab not observed")
+
+    try:
+        ready = read()
+        assert ready["state"] == "READY" and ready["backend"] == "virtual"
+        first = ready["display"]
+        l, t, r, b = clock(first)
+        assert vb.activities(serial).get(0) == host
+        assert daemon.poll() is None
+        assert run("disconnect", serial).returncode == 0
+        assert run("-s", serial, "get-state").returncode != 0
+        assert vb.adb(serial, "get-state").strip() == "device"
+        response = request("tap", x=(l+r)//2, y=(t+b)//2)
+        assert response["state"] == "REOBSERVE_REQUIRED" and response["action_dispatched"] is False
+        receipt = response["recovery"]
+        assert receipt["transport_reconnected"] and receipt["replayed_actions"] == 0
+        assert receipt["old_display"] == first and receipt["new_display"] != first
+        clock(receipt["new_display"])
+        assert vb.activities(serial).get(0) == host
+        closed = request("close")
+        assert closed["state"] == "CLOSED"
+        assert first not in closed["remaining_displays"] and receipt["new_display"] not in closed["remaining_displays"]
+        assert client.wait(timeout=10) == 0
+        print("TCP reconnect", first, "->", receipt["new_display"], "no action dispatched, fresh Clock verified")
+    finally:
+        client.stdin.close()
+        try:
+            client.wait(timeout=20)
+        except subprocess.TimeoutExpired:
+            client.terminate()
+            client.wait(timeout=5)
+        client.stdout.close()
+
+
+def run(serial):
+    assert re.fullmatch(r"(?:[0-9]{1,3}\.){3}[0-9]{1,3}:[0-9]+", serial)
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    assert port != 5037
+    with Session() as session:
+        host = session.call("ui-current")["package"]
+        baseline = vb.displays(serial)
+        address = "tcp:localhost:" + str(port)
+        env = dict(os.environ, ADB_MDNS_AUTO_CONNECT="0")
+        env.pop("ADB_SERVER_SOCKET", None)
+        daemon = subprocess.Popen(["adb", "-L", address, "nodaemon", "server"], env=env,
+                                  stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        try:
+            exercise(serial, dict(env, ADB_SERVER_SOCKET=address), daemon, host)
+        finally:
+            if daemon.poll() is None:
+                daemon.terminate()
+                daemon.wait(timeout=8)
+        assert session.call("ui-current")["package"] == host
+        assert vb.displays(serial) == baseline
+        print("PASS")
+
+
+if __name__ == "__main__":
+    run(sys.argv[1])

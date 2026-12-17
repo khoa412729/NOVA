@@ -1,0 +1,60 @@
+{
+  "version": 2,
+  "package": "com.android.settings",
+  "states": {
+    "home": [
+      "Cài đặt",
+      "Giới thiệu điện thoại",
+      "Wi-Fi"
+    ],
+    "about": [
+      "Tên thiết bị",
+      "Bộ nhớ",
+      "Phiên bản Android"
+    ],
+    "wifi": [
+      "Wi-Fi",
+      "Mạng khả dụng"
+    ],
+    "bluetooth": [
+      "Bluetooth",
+      "Tên thiết bị",
+      "Cài đặt bổ sung"
+    ]
+  },
+  "edges": [
+    {
+      "from": "home",
+      "to": "about",
+      "action": "click",
+      "target": "Giới thiệu điện thoại"
+    },
+    {
+      "from": "home",
+      "to": "wifi",
+      "action": "click",
+      "target": "Wi-Fi"
+    },
+    {
+      "from": "about",
+      "to": "home",
+      "action": "back"
+    },
+    {
+      "from": "wifi",
+      "to": "home",
+      "action": "back"
+    },
+    {
+      "from": "home",
+      "to": "bluetooth",
+      "action": "click",
+      "target": "Bluetooth"
+    },
+    {
+      "from": "bluetooth",
+      "to": "home",
+      "action": "back"
+    }
+  ]
+}

@@ -1,0 +1,520 @@
+package com.mobilemcp.pro.service
+
+import android.content.Context
+import android.content.pm.PackageManager
+import com.google.gson.*
+import java.io.File
+import com.mobilemcp.pro.service.ReleaseHttp.request
+import com.mobilemcp.pro.service.ReleaseHttp.json
+import java.net.URL
+import java.security.MessageDigest
+
+/** Release discovery and APK staging, independent of the UI and installer backend. */
+internal class ApplicationLifecycle(private val context: Context) {
+    private val gson = Gson()
+    private val prefs = context.getSharedPreferences("application_lifecycle", Context.MODE_PRIVATE)
+    private fun obj(vararg v: Pair<String, Any?>) = gson.toJsonTree(v.toMap()).asJsonObject
+    private val health = ReleaseHealth(context)
+    private fun str(p:JsonObject,key:String)=p.get(key)?.takeUnless{it.isJsonNull}?.asString
+    private fun normalized(value:String?,p:JsonObject):String? {
+        if(value==null)return null
+        val pattern=str(p,"version_regex")?.takeIf{it.isNotBlank()}
+        if(pattern!=null){
+            val match=Regex(pattern).find(value)
+            return match?.groups?.get(if(match.groupValues.size>1)1 else 0)?.value ?: value
+        }
+        return value.trim().replace(Regex("^[vV](?=[0-9])"),"")
+    }
+    private fun asset(name: String, url: String, size: Long? = null, digest: String? = null) =
+        obj("name" to name, "url" to url, "size" to size, "digest" to digest)
+    private fun supported(name: String) = name.substringAfterLast('.').lowercase() in setOf("apk","apks","xapk")
+    private fun abiRank(name: String): Int {
+        val n = name.lowercase().replace('_','-')
+        val known = listOf("arm64-v8a","armeabi-v7a","x86-64","x86","aarch64","arm64","armv7")
+        val found = known.firstOrNull { Regex("(^|[^a-z0-9])"+it+"([^a-z0-9]|$)").containsMatchIn(n) }
+        val normalized = when(found) {"aarch64","arm64" -> "arm64-v8a"; "armv7" -> "armeabi-v7a"; "x86-64" -> "x86_64"; else -> found}
+        if(normalized == null) return android.os.Build.SUPPORTED_ABIS.size
+        val i = android.os.Build.SUPPORTED_ABIS.indexOf(normalized)
+        return if(i < 0) Int.MAX_VALUE else i
+    }
+    fun select(p: JsonObject): JsonObject {
+        val r = release(p)
+        val assets = r.getAsJsonArray("assets").map { it.asJsonObject }
+        val ranked = assets.filter { abiRank(it.get("name").asString) != Int.MAX_VALUE }
+            .sortedBy { abiRank(it.get("name").asString) }
+        val requested = p.get("asset_name")?.takeUnless{it.isJsonNull}?.asString
+        val preferred = if(requested != null) ranked.filter{it.get("name").asString == requested} else
+            ranked.filter { abiRank(it.get("name").asString) == ranked.firstOrNull()?.let { a -> abiRank(a.get("name").asString) } }
+        return obj("release" to r, "compatible_assets" to ranked,
+            "selected" to preferred.singleOrNull(), "state" to when { preferred.isEmpty() -> "NO_MATCH"; preferred.size == 1 -> "SELECTED"; else -> "MULTIPLE_MATCHES" })
+    }
+    fun prepare(p: JsonObject, root: File): JsonObject {
+        val pkg = capString(p,"package")
+        val entry = prefs.getString(pkg,null)?.let{JsonParser.parseString(it).asJsonObject}
+            ?: throw IllegalArgumentException("Source not tracked")
+        val args = entry.deepCopy()
+        for(key in listOf("asset_name","tag","asset_regex")) if(p.has(key)) args.add(key,p.get(key))
+        if(args.get("track_only")?.asBoolean==true) return check(args)
+        val selected = try{select(args)}catch(e:Exception){health.record(pkg,null,e);throw e}
+        selected.getAsJsonObject("release")?.let{health.record(pkg,it,null)}
+        val a = selected.get("selected")?.takeUnless{it.isJsonNull}?.asJsonObject ?: return selected
+        val identity = a.get("digest")?.takeUnless{it.isJsonNull}?.asString?.removePrefix("sha256:")
+            ?: java.util.UUID.randomUUID().toString()
+        val name = p.get("name")?.asString ?: identity.take(24)+"-"+a.get("name").asString
+        require(capValidFilename(name))
+        val dest = File(root,name)
+        val digest = a.get("digest")?.takeUnless{it.isJsonNull}?.asString?.removePrefix("sha256:")?.lowercase()
+        val d = obj("url" to a.get("url").asString,"sha256" to digest,"package" to pkg)
+        if(dest.isFile && digest != null && sha256(dest) == digest.removePrefix("sha256:")) {
+            val meta = if(name.endsWith(".apk",true)) inspect(dest) else obj("format" to name.substringAfterLast('.'))
+            require(!meta.has("package") || meta.get("package").asString == pkg) { "APK package mismatch" }
+            return obj("release" to selected.get("release"),"name" to name,"sha256" to digest,"size" to dest.length(),"apk" to meta,"reused" to true)
+        }
+        val result = download(d,dest)
+        result.add("release",selected.get("release"))
+        return result
+    }
+    private fun sha256(f:File)=BridgeStreams.hash(f)
+    fun unpack(p: JsonObject, archive: File, root: File, internalParts:Boolean=false): JsonObject {
+        val prefix = if(internalParts)null else capName(p,"prefix")
+        val created = mutableListOf<File>()
+        val records = mutableListOf<JsonObject>()
+        try {
+            java.util.zip.ZipFile(archive).use { zip ->
+                val selected = p.getAsJsonArray("entries")?.map{it.asString}
+                val all = zip.entries().toList().filter { !it.isDirectory && it.name.endsWith(".apk",true) }
+                val entries = if(selected==null) all else selected.map { name -> all.single { it.name==name } }
+                require(entries.isNotEmpty()) { "No APK entries" }
+                for((i,e) in entries.withIndex()) {
+                    val name=prefix?.let { it+"-"+i+"-"+e.name.substringAfterLast('/') }
+                    if(name!=null)require(capValidFilename(name))
+                    val part=zip.getInputStream(e).use { BridgeStreams.part(it,root,name,e.size) }
+                    if(!part.reused)created.add(part.file)
+                    records.add(obj("name" to part.file.name,"entry" to e.name,"sha256" to part.digest,
+                        "size" to part.file.length(),"reused" to part.reused,
+                        "abi_compatible" to (abiRank(e.name) != Int.MAX_VALUE)))
+                }
+            }
+            return obj("archive" to archive.name,"files" to records)
+        } catch(e:Exception) {
+            created.forEach{it.delete()}
+            throw e
+        }
+    }
+    private fun archiveParts(p:JsonObject, archive:File, root:File):JsonObject {
+        val unpacked=unpack(p,archive,root,true)
+        val records=unpacked.getAsJsonArray("files").map{it.asJsonObject}
+        val explicit=p.has("entries")
+        val compatible=if(explicit) records else records.filter{it.get("abi_compatible").asBoolean}
+        val pkg=capString(p,"package")
+        val base=if(explicit) compatible.firstOrNull() else compatible.singleOrNull {
+            val n=it.get("entry").asString.substringAfterLast('/').lowercase()
+            n=="base.apk" || n=="base-master.apk" || n==pkg.lowercase()+".apk"
+        } ?: if(compatible.size==1)compatible.first() else null
+        if(base==null)return unpacked.apply{addProperty("state","BASE_SELECTION_REQUIRED")}
+        val parts=listOf(base)+compatible.filter{it!==base}
+        val meta=inspect(File(root,base.get("name").asString))
+        require(meta.get("package").asString==pkg){"APK package mismatch"}
+        return obj("files" to parts,"apk" to meta,"state" to meta.get("state").asString)
+    }
+    fun installArchive(p:JsonObject,archive:File,root:File):JsonObject {
+        val prepared=archiveParts(p,archive,root)
+        if(!prepared.has("apk"))return prepared
+        val parts=prepared.getAsJsonArray("files").map{File(root,it.asJsonObject.get("name").asString)}
+        val result=when(p.get("backend")?.asString){ "adb"->AdbPackageInstaller.install(context,parts,capString(p,"package")); "embedded","shizuku"->EmbeddedInstaller.install(context,parts,capString(p,"package")); else->com.mobilemcp.pro.NativePackageInstall.installSet(context,parts,capString(p,"package"),p.get("user_action")?.asBoolean==true) }
+        result.add("files",prepared.get("files"))
+        return result
+    }
+    private fun filtered(p: JsonObject, assets: List<JsonObject>): List<JsonObject> {
+        val regex = p.get("asset_regex")?.takeUnless { it.isJsonNull }?.asString?.let(::Regex)
+        return assets.filter { a -> supported(a.get("name").asString) &&
+            (regex == null || regex.containsMatchIn(a.get("name").asString)) }
+    }
+    private fun installedMetadata(p: JsonObject): JsonObject {
+        val pkg = capString(p,"package")
+        val old = installed(pkg)
+        return obj("package" to pkg, "installed_version_name" to old?.versionName,
+            "installed_version_code" to old?.longVersionCode, "visible" to (old != null))
+    }
+    fun release(p: JsonObject): JsonObject {
+        val source = capString(p,"source").trim()
+        val u = android.net.Uri.parse(source)
+        val kind = p.get("source_type")?.takeUnless{it.isJsonNull}?.asString ?: when {
+            supported(u.lastPathSegment ?: "") -> "direct"
+            u.host.equals("github.com",true) -> "github"
+            u.host.equals("gitlab.com",true) -> "gitlab"
+            u.host.equals("codeberg.org",true) -> "forgejo"
+            u.host.equals("f-droid.org",true) -> "fdroid"
+            u.host in listOf("apt.izzysoft.de","android.izzysoft.de") -> "izzyondroid"
+            u.host.equals("git.sr.ht",true) -> "sourcehut"
+            u.lastPathSegment=="index-v2.json" -> "fdroidrepo"
+            u.lastPathSegment?.endsWith(".apk",true) == true -> "direct"
+            else -> "html"
+        }
+        return when(kind) {
+            "github" -> github(p)
+            "direct" -> obj("source" to source, "source_type" to kind, "tag" to null,
+                "assets" to filtered(p,listOf(asset(u.lastPathSegment ?: "app.apk",source))))
+            "forgejo" -> {
+                val repo=u.pathSegments.take(2).joinToString("/")
+                require(repo.matches(Regex("[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")))
+                val tag=p.get("tag")?.takeUnless{it.isJsonNull}?.asString
+                val endpoint="${u.scheme}://${u.authority}/api/v1/repos/$repo/releases"
+                val r=json(endpoint+if(tag==null) "/latest" else "/tags/"+android.net.Uri.encode(tag)).asJsonObject
+                val assets=r.getAsJsonArray("assets").map{it.asJsonObject}.map{a ->
+                    asset(a.get("name").asString,a.get("browser_download_url").asString,a.get("size")?.asLong)
+                }
+                obj("source" to source,"source_type" to kind,"tag" to r.get("tag_name").asString,"assets" to filtered(p,assets))
+            }
+            "html" -> {
+                val conn=request(source)
+                val pair=try { conn.inputStream.bufferedReader().use{it.readText()} to conn.url } finally{conn.disconnect()}
+                val links=android.text.Html.fromHtml(pair.first,android.text.Html.FROM_HTML_MODE_LEGACY)
+                val assets=links.getSpans(0,links.length,android.text.style.URLSpan::class.java).mapNotNull{span ->
+                    try {
+                        val link=URL(pair.second,span.url)
+                        if(link.protocol !in listOf("http","https"))null else asset(android.net.Uri.parse(link.toString()).lastPathSegment ?: "",link.toString())
+                    } catch(_:Exception){null}
+                }.distinctBy{it.get("url").asString}
+                obj("source" to source,"source_type" to kind,"assets" to filtered(p,assets))
+            }
+            "gitlab" -> {
+                val project = u.pathSegments.takeWhile { it != "-" }.joinToString("/")
+                require(project.isNotBlank())
+                val tag = p.get("tag")?.takeUnless{it.isJsonNull}?.asString
+                val endpoint = "${u.scheme}://${u.host}/api/v4/projects/${android.net.Uri.encode(project)}/releases"
+                val result = json(endpoint + if(tag == null) "/permalink/latest" else "/"+android.net.Uri.encode(tag)).asJsonObject
+                val links = result.getAsJsonObject("assets").getAsJsonArray("links")
+                val assets = links.map { x -> x.asJsonObject }.map { x ->
+                    val url = x.get("direct_asset_url")?.asString ?: x.get("url").asString
+                    val name = x.get("name").asString.let { if(supported(it)) it else android.net.Uri.parse(url).lastPathSegment ?: it }
+                    asset(name,url)
+                }
+                obj("source" to source,"source_type" to kind,"tag" to result.get("tag_name").asString,
+                    "published_at" to result.get("released_at"),"assets" to filtered(p,assets))
+            }
+            "jenkins" -> {
+                val job=source.trimEnd('/').substringBefore("/lastSuccessfulBuild")
+                val build=job+"/lastSuccessfulBuild"
+                val data=json(build+"/api/json").asJsonObject
+                val rows=data.getAsJsonArray("artifacts")?.map{it.asJsonObject}.orEmpty()
+                val assets=rows.mapNotNull{row->
+                    val path=str(row,"relativePath")?:return@mapNotNull null
+                    val name=str(row,"fileName")?:path.substringAfterLast('/')
+                    asset(name,build+"/artifact/"+path.split('/').joinToString("/"){android.net.Uri.encode(it)})
+                }
+                obj("source" to job,"source_type" to kind,"tag" to data.get("number")?.asString,
+                    "published_at" to data.get("timestamp")?.asLong?.let{java.time.Instant.ofEpochMilli(it).toString()},
+                    "assets" to filtered(p,assets))
+            }
+            "sourcehut" -> {
+                val repo=u.pathSegments.take(2).joinToString("/")
+                val base="https://git.sr.ht/"+repo
+                val conn=request(base+"/refs/rss.xml")
+                val parser=android.util.Xml.newPullParser()
+                parser.setFeature(org.xmlpull.v1.XmlPullParser.FEATURE_PROCESS_DOCDECL,false)
+                var title:String?=null
+                var page:String?=null
+                var date:String?=null
+                try{
+                    conn.inputStream.use{input->
+                        parser.setInput(input,null)
+                        var inItem=false
+                        while(parser.eventType!=org.xmlpull.v1.XmlPullParser.END_DOCUMENT){
+                            RequestDeadline.checkTime()
+                            if(parser.eventType==org.xmlpull.v1.XmlPullParser.START_TAG){
+                                when(parser.name){
+                                    "item"->inItem=true
+                                    "title"->if(inItem)title=parser.nextText()
+                                    "guid"->if(inItem)page=parser.nextText()
+                                    "pubDate"->if(inItem)date=parser.nextText()
+                                }
+                            }
+                            if(parser.eventType==org.xmlpull.v1.XmlPullParser.END_TAG && parser.name=="item")break
+                            parser.next()
+                        }
+                    }
+                }finally{conn.disconnect()}
+                val releaseUrl=page?.trim()?:error("No SourceHut release")
+                require(releaseUrl.startsWith(base+"/refs/")){"Unexpected release URL"}
+                val html=release(p.deepCopy().apply{addProperty("source",releaseUrl);addProperty("source_type","html")})
+                html.addProperty("source",base);html.addProperty("source_type",kind);html.addProperty("tag",title?.trim())
+                html.addProperty("release_url",releaseUrl)
+                date?.let{try{html.addProperty("published_at",java.time.ZonedDateTime.parse(it,java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME).toInstant().toString())}catch(_:Exception){}}
+                html
+            }
+            "fdroidrepo" -> {
+                val pkg=capString(p,"package")
+                val index=if(source.endsWith("/index-v2.json"))source else source.trimEnd('/')+"/index-v2.json"
+                val base=index.substringBeforeLast('/')
+                val data=json(index).asJsonObject
+                val versions=data.getAsJsonObject("packages")?.getAsJsonObject(pkg)?.getAsJsonObject("versions")?:error("Package not found in index")
+                val candidates=versions.entrySet().mapNotNull{(hash,value)->
+                    val v=value.asJsonObject
+                    val m=v.getAsJsonObject("manifest")?:return@mapNotNull null
+                    val f=v.getAsJsonObject("file")?:return@mapNotNull null
+                    val name=str(f,"name")?.trimStart('/')?:return@mapNotNull null
+                    val code=m.get("versionCode")?.asLong?:return@mapNotNull null
+                    val abis=m.getAsJsonArray("nativecode")?.map{it.asString}.orEmpty()
+                    val min=m.getAsJsonObject("usesSdk")?.get("minSdkVersion")?.asInt?:0
+                    if((abis.isNotEmpty() && abis.none{it in android.os.Build.SUPPORTED_ABIS}) || min>android.os.Build.VERSION.SDK_INT)return@mapNotNull null
+                    obj("version_code" to code,"version" to str(m,"versionName"),"asset" to asset(name.substringAfterLast('/'),base+"/"+name,f.get("size")?.asLong,str(f,"sha256")?:hash))
+                }.sortedByDescending{it.get("version_code").asLong}
+                val chosen=candidates.firstOrNull{filtered(p,listOf(it.getAsJsonObject("asset"))).isNotEmpty()}?:error("No compatible APK in index")
+                obj("source" to source,"source_type" to kind,"tag" to str(chosen,"version"),"version_code" to chosen.get("version_code"),
+                    "assets" to listOf(chosen.getAsJsonObject("asset")))
+            }
+            "fdroid","izzyondroid" -> {
+                val pkg = p.get("package")?.takeUnless{it.isJsonNull}?.asString ?: u.lastPathSegment ?: throw IllegalArgumentException("Missing package")
+                val api=if(kind=="izzyondroid")"https://apt.izzysoft.de/fdroid/api/v1/packages/" else "https://f-droid.org/api/v1/packages/"
+                val data = json(api+android.net.Uri.encode(pkg)).asJsonObject
+                val versions = data.getAsJsonArray("packages").map { it.asJsonObject }
+                val v = versions.firstOrNull { it.get("versionCode").asLong == data.get("suggestedVersionCode")?.asLong }
+                    ?: versions.maxByOrNull { it.get("versionCode").asLong } ?: throw IllegalArgumentException("No APK")
+                val code = v.get("versionCode").asLong
+                val name = "${pkg}_${code}.apk"
+                obj("source" to source,"source_type" to kind,"tag" to v.get("versionName").asString,
+                    "version_code" to code,"assets" to filtered(p,listOf(asset(name,(if(kind=="izzyondroid")"https://android.izzysoft.de/frepo/" else "https://f-droid.org/repo/")+name))))
+            }
+            else -> throw IllegalArgumentException("Unknown source type")
+        }
+    }
+    fun check(p: JsonObject): JsonObject {
+        val pkg = capString(p,"package")
+        val entry = prefs.getString(pkg,null)?.let { JsonParser.parseString(it).asJsonObject }
+            ?: throw IllegalArgumentException("Source not tracked")
+        val args=entry.deepCopy().apply{for((k,v) in p.entrySet())add(k,v)}
+        val m = installedMetadata(entry)
+        if(args.get("disabled")?.asBoolean==true)return m.apply{addProperty("state","DISABLED")}
+        val r=try{release(args)}catch(e:Exception){health.record(pkg,null,e);throw e}
+        val previousTag=health.previousTag(pkg)
+        health.record(pkg,r,null)
+        val latest=normalized(str(r,"tag"),args)
+        val current=normalized(str(m,"installed_version_name"),args)
+        m.addProperty("latest_version_normalized",latest)
+        m.addProperty("installed_version_normalized",current)
+        if(args.get("track_only")?.asBoolean==true){
+            m.add("release",r)
+            m.addProperty("state","TRACK_ONLY")
+            m.addProperty("previous_observed_tag",previousTag)
+            m.addProperty("version_label_changed",previousTag!=null && latest!=null && latest!=normalized(previousTag,args))
+            m.addProperty("first_observation",previousTag==null)
+            return m
+        }
+        val code = r.get("version_code")?.takeUnless{it.isJsonNull}?.asLong
+        val old = m.get("installed_version_code")?.takeUnless{it.isJsonNull}?.asLong
+        m.add("release",r)
+        m.addProperty("state", when {
+            old == null -> "NOT_VISIBLE_OR_NOT_INSTALLED"
+            code == null -> "APK_INSPECTION_REQUIRED"
+            code > old -> "UPDATE_AVAILABLE"
+            code == old -> "SAME_VERSION"
+            else -> "OLDER_VERSION"
+        })
+        return m
+    }
+    fun checkAll():JsonObject{
+        val packages=prefs.all.keys.sorted()
+        if(packages.isEmpty())return obj("results" to emptyList<JsonObject>())
+        val pool=java.util.concurrent.Executors.newFixedThreadPool(minOf(4,packages.size))
+        return try{
+            val end=RequestDeadline.value()
+            val tasks=packages.map{pkg->pool.submit<JsonObject>{
+                try{RequestDeadline.run(end){check(obj("package" to pkg))}}catch(e:Exception){obj("package" to pkg,"error" to (e.message?:e.javaClass.simpleName))}
+            }}
+            obj("results" to tasks.map{it.get()})
+        }finally{pool.shutdownNow()}
+    }
+    fun reconcile(p: JsonObject, root: File, install: Boolean = false): JsonObject {
+        val pkg = capString(p,"package")
+        val entry = prefs.getString(pkg,null)?.let{JsonParser.parseString(it).asJsonObject}
+            ?: throw IllegalArgumentException("Source not tracked")
+        val args = entry.deepCopy().apply{for((k,v) in p.entrySet())add(k,v)}
+        if(args.get("disabled")?.asBoolean==true || args.get("track_only")?.asBoolean==true)return check(args)
+        val backend = args.get("backend")?.takeUnless{it.isJsonNull}?.asString ?: "stock"
+        val prepared = prepare(args,root).apply{
+            addProperty("effective_backend",backend)
+            addProperty("update_requested",install)
+        }
+        var meta = prepared.getAsJsonObject("apk") ?: return prepared
+        var parts = listOf(File(root,prepared.get("name").asString))
+        if(!meta.has("package")) {
+            val unpacked=archiveParts(args,parts.first(),root)
+            prepared.add("archive_parts",unpacked)
+            meta=unpacked.getAsJsonObject("apk") ?: return prepared.apply{add("state",unpacked.get("state"))}
+            prepared.add("apk",meta)
+            parts=unpacked.getAsJsonArray("files").map{File(root,it.asJsonObject.get("name").asString)}
+        }
+        val state=meta.get("state").asString
+        prepared.addProperty("state",state)
+        if(install && state=="UPDATE_AVAILABLE") {
+            val pending=com.mobilemcp.pro.NativePackageInstall.pending(context,pkg)
+            val receipt=pending ?: when(backend){ "adb"->AdbPackageInstaller.install(context,parts,pkg); "embedded","shizuku"->EmbeddedInstaller.install(context,parts,pkg); else->com.mobilemcp.pro.NativePackageInstall.installSet(context,parts,pkg,args.get("user_action")?.asBoolean==true) }
+            prepared.add("installation",receipt)
+            receipt.get("install_state")?.let{prepared.add("install_state",it)}
+            receipt.get("outcome_verified")?.let{prepared.add("outcome_verified",it)}
+        }
+        return prepared
+    }
+    fun reconcileAll(root: File, install: Boolean = false): JsonObject = obj("results" to prefs.all.keys.sorted().map { pkg ->
+        try {
+            val entry = JsonParser.parseString(prefs.getString(pkg,"{}")).asJsonObject
+            reconcile(entry,root,install && entry.get("auto_update")?.asBoolean == true)
+        } catch(e:Exception) { obj("package" to pkg,"error" to (e.message ?: e.javaClass.simpleName)) }
+    })
+    private fun github(p: JsonObject): JsonObject {
+        val source = capString(p,"source").trim().trimEnd('/')
+        val u = android.net.Uri.parse(source)
+        val parts = u.pathSegments
+        require(u.scheme == "https" && u.host.equals("github.com", true) && parts.size >= 2)
+        val repo = parts.take(2).joinToString("/")
+        require(repo.matches(Regex("[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")))
+        val tag = p.get("tag")?.takeUnless{it.isJsonNull}?.asString
+        val prerelease = p.get("prerelease")?.asBoolean == true
+        val titleFilter=str(p,"release_title_regex")?.takeIf{it.isNotBlank()}?.let(::Regex)
+        val notesFilter=str(p,"release_notes_regex")?.takeIf{it.isNotBlank()}?.let(::Regex)
+        val listNeeded=prerelease || titleFilter!=null || notesFilter!=null
+        val suffix = if(tag != null) "/tags/" + android.net.Uri.encode(tag) else if(listNeeded) "?per_page=30" else "/latest"
+        val conn = request("https://api.github.com/repos/$repo/releases$suffix")
+        val raw = try {
+            conn.setRequestProperty("Accept","application/vnd.github+json")
+            conn.inputStream.bufferedReader().use { JsonParser.parseReader(it) }
+        } finally { conn.disconnect() }
+        val rows=if(raw.isJsonArray)raw.asJsonArray.map{it.asJsonObject} else listOf(raw.asJsonObject)
+        val eligible=rows.filter{row->
+            row.get("draft")?.asBoolean!=true &&
+            (prerelease || tag!=null || row.get("prerelease")?.asBoolean!=true) &&
+            (titleFilter==null || titleFilter.containsMatchIn(str(row,"name")?:str(row,"tag_name")?:"")) &&
+            (notesFilter==null || notesFilter.containsMatchIn(str(row,"body")?:""))
+        }
+        val r=eligible.firstOrNull()?:throw IllegalArgumentException("No matching release")
+        val assets = r.getAsJsonArray("assets").map { it.asJsonObject }.filter { supported(it.get("name").asString) }
+        val pattern = p.get("asset_regex")?.takeUnless{it.isJsonNull}?.asString?.let(::Regex)
+        val candidates = assets.filter { pattern == null || pattern.containsMatchIn(it.get("name").asString) }
+        val canonical=str(r,"html_url")?.substringBefore("/releases/")?: "https://github.com/$repo"
+        val repoMetadata=if(p.get("repo_metadata")?.asBoolean==true)json("https://api.github.com/repos/$repo").asJsonObject else null
+        return obj("source" to canonical,"requested_source" to "https://github.com/$repo",
+            "repository_renamed" to !canonical.equals("https://github.com/$repo",true),
+            "archived" to repoMetadata?.get("archived"), "tag" to r.get("tag_name").asString,
+            "published_at" to r.get("published_at"), "prerelease" to r.get("prerelease"),
+            "release_title" to r.get("name"),"changelog" to r.get("body"),"release_url" to r.get("html_url"),
+            "normalized_version" to normalized(str(r,"tag_name"),p),"filtered_release_count" to (rows.size-eligible.size),
+            "abis" to android.os.Build.SUPPORTED_ABIS.toList(),
+            "assets" to candidates.map { a -> obj("name" to a.get("name").asString,
+                "url" to a.get("browser_download_url").asString, "size" to a.get("size").asLong,
+                "digest" to a.get("digest")) })
+    }
+    private fun installed(pkg: String): android.content.pm.PackageInfo? =
+        try { context.packageManager.getPackageInfo(pkg,0) } catch(_:PackageManager.NameNotFoundException) { null }
+    fun inspect(f: File): JsonObject {
+        val a = context.packageManager.getPackageArchiveInfo(f.absolutePath,PackageManager.GET_SIGNING_CERTIFICATES)
+            ?: throw IllegalArgumentException("Invalid APK")
+        val old = installed(a.packageName)
+        val signers=a.signingInfo?.apkContentsSigners?.map{sig ->
+            MessageDigest.getInstance("SHA-256").digest(sig.toByteArray()).joinToString(""){"%02x".format(it.toInt() and 255)}
+        }.orEmpty()
+        return obj("signer_sha256" to signers,"package" to a.packageName, "version_name" to a.versionName, "version_code" to a.longVersionCode,
+            "installed_version_name" to old?.versionName, "installed_version_code" to old?.longVersionCode,
+            "state" to when { old == null -> "NOT_VISIBLE_OR_NOT_INSTALLED"; a.longVersionCode > old.longVersionCode -> "UPDATE_AVAILABLE";
+                a.longVersionCode == old.longVersionCode -> "SAME_VERSION"; else -> "OLDER_VERSION" })
+    }
+    fun download(p: JsonObject, destination: File): JsonObject {
+        val url = capString(p,"url")
+        val expected = p.get("sha256")?.takeUnless{it.isJsonNull}?.asString?.removePrefix("sha256:")?.lowercase()
+        val pkg = p.get("package")?.takeUnless{it.isJsonNull}?.asString
+        val tmp = File.createTempFile("release-", ".part", destination.parentFile!!)
+        try {
+            val conn = request(url)
+            val digest = MessageDigest.getInstance("SHA-256")
+            try {
+                conn.inputStream.use { input -> tmp.outputStream().use { out ->
+                    val buffer = ByteArray(65536)
+                    while (true) { RequestDeadline.checkTime(); val n = input.read(buffer); if(n < 0) break; digest.update(buffer,0,n); out.write(buffer,0,n) }
+                } }
+            } finally { conn.disconnect() }
+            val sha = digest.digest().joinToString("") { "%02x".format(it.toInt() and 255) }
+            require(expected == null || expected == sha) { "APK checksum mismatch" }
+            val metadata = if(destination.name.endsWith(".apk",true)) inspect(tmp) else {
+                require(supported(destination.name))
+                java.util.zip.ZipFile(tmp).use { z -> require(z.entries().toList().any { !it.isDirectory && it.name.endsWith(".apk",true) }) }
+                obj("format" to destination.name.substringAfterLast('.'),"package_validation" to "REQUIRES_UNPACK")
+            }
+            require(!metadata.has("package") || pkg == null || pkg == metadata.get("package").asString) { "APK package mismatch" }
+            require(!destination.exists()) { "Destination exists" }
+            RequestDeadline.checkTime()
+            check(tmp.renameTo(destination))
+            return obj("name" to destination.name, "sha256" to sha, "size" to destination.length(),
+                "source_url" to url, "apk" to metadata)
+        } finally { tmp.delete() }
+    }
+    fun importSources(payload:JsonElement):JsonObject {
+        val apps=if(payload.isJsonArray)payload.asJsonArray else {
+            val o=payload.asJsonObject
+            o.getAsJsonArray("apps")?:JsonArray().apply{add(o.getAsJsonObject("config")?:o)}
+        }
+        val results=apps.map { x ->
+            try {
+                val a=x.asJsonObject
+                val pkg=(a.get("package")?:a.get("id")).asString
+                val url=(a.get("source")?:a.get("url")).asString
+                val args=obj("package" to pkg,"source" to url)
+                val u=URL(url)
+                require(u.protocol in listOf("http","https"))
+                val raw=a.get("additionalSettings")
+                val settings=when {
+                    raw==null || raw.isJsonNull -> JsonObject()
+                    raw.isJsonObject -> raw.asJsonObject
+                    else -> JsonParser.parseString(raw.asString).asJsonObject
+                }
+                for(k in listOf("source_type","asset_regex","asset_name","tag","prerelease","entries","backend","auto_update","user_action","track_only","disabled","version_regex","release_title_regex","release_notes_regex","repo_metadata","name","author","categories","pinned"))if(a.has(k))args.add(k,a.get(k))
+                if(settings.get("includePrereleases")?.asBoolean==true)args.addProperty("prerelease",true)
+                settings.get("apkFilterRegEx")?.takeUnless{it.isJsonNull}?.asString?.takeIf{it.isNotBlank()}?.let{args.addProperty("asset_regex",it)}
+                if(settings.get("directAPKLink")?.asBoolean==true)args.addProperty("source_type","direct")
+                for((src,dst) in listOf("trackOnly" to "track_only","versionExtractionRegEx" to "version_regex","filterReleaseTitlesByRegEx" to "release_title_regex","filterReleaseNotesByRegEx" to "release_notes_regex","checkRepoRename" to "repo_metadata")){
+                    settings.get(src)?.takeUnless{it.isJsonNull}?.let{args.add(dst,it)}
+                }
+                val entry=track(args)
+                obj("package" to pkg,"imported" to true,"entry" to entry)
+            }catch(e:Exception){obj("imported" to false,"error" to (e.message?:e.javaClass.simpleName))}
+        }
+        return obj("results" to results)
+    }
+    fun searchSources(p:JsonObject):JsonObject{
+        val q=capString(p,"query").trim()
+        require(q.isNotEmpty())
+        val data=json("https://api.github.com/search/repositories?q="+android.net.Uri.encode(q)+"&sort=stars&order=desc&per_page=20").asJsonObject
+        return obj("query" to q,"results" to data.getAsJsonArray("items").map{it.asJsonObject}.map{
+            obj("source" to str(it,"html_url"),"name" to str(it,"full_name"),"description" to str(it,"description"),
+                "stars" to it.get("stargazers_count"),"archived" to it.get("archived"),"pushed_at" to it.get("pushed_at"))
+        })
+    }
+    fun communityConfig(p:JsonObject):JsonObject{
+        val pkg=capString(p,"package")
+        require(pkg.matches(Regex("[A-Za-z0-9_.]+"))){"Invalid package name"}
+        val base="https://raw.githubusercontent.com/ImranR98/apps.obtainium.imranr.dev/main/public/data/apps/"
+        for(kind in listOf("simple","complex")){
+            val conn=request(base+kind+"/"+pkg+".json")
+            try{
+                val status=conn.responseCode
+                if(status==404)continue
+                check(status in 200..299){"HTTP $status"}
+                val data=conn.inputStream.bufferedReader().use{JsonParser.parseReader(it)}
+                return obj("package" to pkg,"state" to "FOUND","kind" to kind,"community_config" to data)
+            }finally{conn.disconnect()}
+        }
+        return obj("package" to pkg,"state" to "NOT_FOUND")
+    }
+    fun updateHealth(p:JsonObject)=health.report(p,prefs.all.keys)
+    fun exportSources():JsonObject=obj("schema" to "droidpilot-lifecycle-1","apps" to tracked().get("sources"))
+    fun track(p: JsonObject): JsonObject {
+        val pkg = capString(p,"package")
+        val source = capString(p,"source")
+        val entry = p.deepCopy().apply { remove("op"); addProperty("package",pkg); addProperty("source",source) }
+        check(prefs.edit().putString(pkg, entry.toString()).commit())
+        return entry
+    }
+    fun tracked(): JsonObject = obj("sources" to prefs.all.values.mapNotNull {
+        (it as? String)?.let { s -> JsonParser.parseString(s) }
+    })
+    fun untrack(p: JsonObject): JsonObject = obj("removed" to prefs.edit().remove(capString(p,"package")).commit())
+}

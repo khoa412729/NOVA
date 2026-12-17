@@ -1,0 +1,100 @@
+package com.mobilemcp.pro.service
+
+import android.accessibilityservice.GestureDescription
+import android.app.KeyguardManager
+import android.content.ComponentName
+import android.content.Context
+import android.os.Build
+import android.provider.Settings
+import com.google.gson.JsonObject
+import com.mobilemcp.pro.BuildConfig
+import com.mobilemcp.pro.model.CommandResponse
+
+/** A live observation, independent of whether the app has an Accessibility instance. */
+internal object RuntimeHealth {
+    fun accessibilityEnabled(c: Context): Boolean {
+        val component = ComponentName(c, MobileAccessibilityService::class.java)
+        val services = Settings.Secure.getString(c.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
+        return services.orEmpty().split(':').any { ComponentName.unflattenFromString(it) == component }
+    }
+
+    fun accessibility(c: Context): JsonObject {
+        val enabled = accessibilityEnabled(c)
+        val service = MobileAccessibilityService.runtime?.service
+        val bound = service != null
+        val locked = c.getSystemService(KeyguardManager::class.java).isDeviceLocked
+        val window = bound && !locked && runCatching {
+            service?.rootInActiveWindow?.let { it.recycle(); true } == true
+        }.getOrDefault(false)
+        return NativeCapabilities.objectOf("enabled" to enabled, "bound" to bound,
+            "locked" to locked, "window_available" to window,
+            "cached_secondary_displays" to (service?.cachedSecondaryDisplays ?: 0), "generation" to MobileAccessibilityService.generation)
+    }
+
+    // Use only before dispatch. A missing binding is not evidence of a disabled service.
+    fun missingBinding(c: Context, id: String?) =
+        bindingFailure(id, accessibilityEnabled(c))
+
+    fun bindingCode(enabled: Boolean) = if (enabled) "ACCESSIBILITY_UNBOUND" else "ACCESSIBILITY_DISABLED"
+
+    fun bindingFailure(id: String?, enabled: Boolean): CommandResponse {
+        val code = bindingCode(enabled)
+        val message = if (enabled) "Accessibility temporarily unavailable" else
+            "Accessibility is disabled. Enable NOVA in Settings."
+        val data = JsonObject().apply {
+            addProperty("code",code)
+            addProperty("enabled",enabled)
+            addProperty("bound",false)
+            addProperty("action_dispatched",false)
+        }
+        return CommandResponse(id,false,data,message)
+    }
+
+    fun core(c: Context, starts: Long? = null) = JsonObject().apply {
+        addProperty("version", BuildConfig.VERSION_NAME)
+        addProperty("version_code", BuildConfig.VERSION_CODE)
+        addProperty("protocol", 2)
+        addProperty("android_max_gesture_ms", GestureDescription.getMaxGestureDuration())
+        addProperty("android_max_strokes", GestureDescription.getMaxStrokeCount())
+        addProperty("native_input", Build.VERSION.SDK_INT >= 33)
+        addProperty("input_connection", Build.VERSION.SDK_INT >= 33)
+        addProperty("window_screenshot", Build.VERSION.SDK_INT >= 34)
+        for (field in listOf("observation_paging", "general_ui", "native_jobs", "native_package_install",
+                "application_lifecycle", "device_management", "window_geometry", "verified_edit",
+                "projection_pilots_retired")) addProperty(field, true)
+        starts?.let { addProperty("input_starts", it) }
+        add("accessibility", accessibility(c))
+        val policy = ConnectionForegroundService.policy(c)
+        add("listener", NativeCapabilities.objectOf(
+            "state" to ConnectionForegroundService.state,
+            "start_source" to ConnectionForegroundService.startSource,
+            "auto_resume" to policy.enabled, "manually_stopped" to policy.manuallyStopped,
+            "resume_allowed" to policy.allowed))
+        add("window_capture", CaptureStats.snapshot())
+    }
+
+    fun catalog(c: Context): JsonObject {
+        val hosts = c.assets.list("terminal").orEmpty().filter { it.startsWith("pty-host-") }
+            .map { it.removePrefix("pty-host-") }
+        val shell = EmbeddedShell.status()
+        val adb = WirelessAdb.status(c).get("connected").asBoolean
+        val bound = shell.get("connected").asBoolean
+        return NativeCapabilities.objectOf(
+            "operations" to NativeCapabilities.operations.sorted(),
+            "computing" to EmbeddedRdc.status(c),
+            "connectivity" to Connectivity.status(c),
+            "version" to BuildConfig.VERSION_NAME, "protocol" to 2,
+            "accessibility" to accessibility(c),
+            "tree_granted" to (NativeCapabilities.treeUri(c) != null),
+            "notification_access" to NativeCapabilities.accessGranted(c),
+            "notification_connected" to (PilotNotificationService.instance != null),
+            "network_generation" to NativeNetworkClock.epoch(), "transport" to "authenticated_loopback",
+            "local_ai" to "external_runtime", "local_ai_bundled" to false,
+            "ocr" to "bundled_mlkit_latin", "external_discovery" to "unified_runtime.py --discover",
+            "terminal" to mapOf("pty_abis" to hosts, "pty_host_present" to Build.SUPPORTED_ABIS.any { it in hosts },
+                "backend" to shell.get("backend").asString, "connected" to bound, "adb_connected" to adb,
+                "activation" to if (bound) "connected" else if (adb) "on_demand" else "requires_adb"),
+            "jobs" to mapOf("actions" to jobActions, "list" to "job_list", "detail" to "job_status",
+                "cancel" to "job_cancel", "run" to "job_run"))
+    }
+}

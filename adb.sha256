@@ -1,0 +1,6 @@
+aa204a0c8b5f5564bf2b1a055e2550534b24217b23f63ea4cb762c908ff811d9  app/libs/adb/bcpkix-jdk15to18-1.81.jar
+0ef9c4d9536719aaa1c92a7c694d87981fa9d4d64dd9479cc322a08aebbc651e  app/libs/adb/bcprov-jdk15to18-1.81.jar
+82fc2c3bc17c06a6fc4e28b73adf1601a01b91a97f7b72c0cfbabaf8bf1f3fe7  app/libs/adb/bcutil-jdk15to18-1.81.jar
+551ae4e301c571760d1791e647db6ed1dcb10d34dcae7aa12b67f220f2ce98d1  app/libs/adb/conscrypt-android-2.5.3.aar
+e6fcb495a20a507ca4a125afc9c554e838a84b3a15fbcc29f7deafd0f88bbb58  app/libs/adb/libadb-android-3.1.1.aar
+8798fb6c04b5d53a6307ed9481e9afe563227abd4e8b9e917c8514fa850071bb  app/libs/adb/spake2-android-2.2.1.aar

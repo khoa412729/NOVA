@@ -1,0 +1,155 @@
+{
+  "capability": [
+    "capability"
+  ],
+  "job-run": [
+    "job_run"
+  ],
+  "job-status": [
+    "job_status"
+  ],
+  "job-cancel": [
+    "job_cancel"
+  ],
+  "apps": [
+    "ui_apps"
+  ],
+  "ui-open": [
+    "ui_open"
+  ],
+  "install-apk": [
+    "ui_install_apk"
+  ],
+  "ui-current": [
+    "ui_current"
+  ],
+  "observe": [
+    "ui_observe"
+  ],
+  "act": [
+    "ui_act"
+  ],
+  "window-shot": [
+    "ui_screenshot"
+  ],
+  "focus-self": [
+    "ui_observe",
+    null,
+    "legacy"
+  ],
+  "probe-self": [
+    "ui_observe",
+    null,
+    "legacy"
+  ],
+  "core": [
+    "core_info"
+  ],
+  "open-fixture": [
+    "open_fixture"
+  ],
+  "read-self": [
+    "ui_observe",
+    null,
+    "legacy"
+  ],
+  "tree": [
+    "ui_observe",
+    null,
+    "legacy"
+  ],
+  "find": [
+    "ui_observe",
+    null,
+    "legacy"
+  ],
+  "click": [
+    "ui_observe",
+    null,
+    "legacy"
+  ],
+  "focus": [
+    "ui_observe",
+    null,
+    "legacy"
+  ],
+  "set-text": [
+    "ui_observe",
+    null,
+    "legacy"
+  ],
+  "type-text": [
+    "ui_observe",
+    null,
+    "legacy"
+  ],
+  "tap": [
+    "ui_observe",
+    null,
+    "legacy"
+  ],
+  "long-press": [
+    "ui_observe",
+    null,
+    "legacy"
+  ],
+  "swipe": [
+    "ui_observe",
+    null,
+    "legacy"
+  ],
+  "scroll": [
+    "ui_observe",
+    null,
+    "legacy"
+  ],
+  "pinch": [
+    "ui_observe",
+    null,
+    "legacy"
+  ],
+  "key": [
+    "press_key"
+  ],
+  "wait": [
+    "ui_observe",
+    null,
+    "legacy"
+  ],
+  "screenshot": [
+    "ui_observe",
+    null,
+    "legacy"
+  ],
+  "draft-test": [
+    "ui_observe",
+    null,
+    "legacy"
+  ],
+  "prepare-self": [
+    "ui_observe",
+    null,
+    "legacy"
+  ],
+  "ping": [
+    "ping"
+  ],
+  "device": [
+    "get_device_info"
+  ],
+  "foreground": [
+    "foreground_package"
+  ],
+  "open-messenger": [
+    "open_app",
+    {
+      "package": "com.facebook.orca"
+    }
+  ],
+  "open-settings": [
+    "open_app",
+    {
+      "package": "com.android.settings"
+    }
+  ]
+}
