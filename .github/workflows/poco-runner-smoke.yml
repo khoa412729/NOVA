@@ -1,0 +1,28 @@
+name: NOVA POCO runner smoke
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [rebirth]
+    paths:
+      - '.github/workflows/poco-runner-smoke.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  physical-poco:
+    runs-on: [self-hosted, Linux, ARM64, nova-poco]
+    steps:
+      - name: Verify execution on enrolled ARM64 runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          uname -m
+          test "$(uname -m)" = aarch64
+          printf 'Runner: %s\n' "$RUNNER_NAME"
+          cat /etc/os-release
+          id -un
+          git --version
+          node --version
+          printf 'NOVA POCO runner smoke passed\n'
