@@ -1,4 +1,4 @@
-# NOVA: transferable runtime knowledge
+# POCO transferable runtime knowledge
 
 Derived from the completed 144-champion / 1,304-retained-image workflow, 2026-12-17.
 The following are reusable implementation techniques, not new mandatory policies.

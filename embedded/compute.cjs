@@ -24,7 +24,7 @@ function provision() {
   }
   const key = utils.parseKey(fs.readFileSync(identity));
   if(key instanceof Error) throw key;
-  return {public_key:key.type+' '+key.getPublicSSH().toString('base64')+' nova-android'};
+  return {public_key:key.type+' '+key.getPublicSSH().toString('base64')+' poco-android'};
 }
 
 function configure({username,port,fingerprint}) {
@@ -86,7 +86,7 @@ async function connect(settings) {
     tried.add(host);
     try {
       const c=await connectAt(config,host,link.address);
-      c.novaGuestHost=host;
+      c.guestHost=host;
       // Refresh the last successful route after a VM address change.
       if(!settings&&config.host!==host) {
         try {
@@ -186,7 +186,7 @@ async function runWithAndroidTcp(c, command, opts) {
 const shellQuote = value => "'" + String(value).replaceAll("'", "'\\''") + "'";
 async function runWithAndroid(c, command, opts) {
   const net=require('node:net');
-  const prepared=await run(c,'mktemp -d /tmp/nova-android.XXXXXXXX');
+  const prepared=await run(c,'mktemp -d /tmp/poco-android.XXXXXXXX');
   if(prepared.exit_code!==0)throw failure('GUEST_SOCKET_SETUP_FAILED');
   const dir=prepared.stdout.trim();
   const socketPath=dir+'/android.sock';
@@ -220,7 +220,7 @@ async function transfer(c,op,local,remote) {
   const hash = crypto.createHash('sha256');
   // SFTP v3 rename on OpenSSH uses link(2), unsupported on Android's shared
   // VirtioFS. Reserve the final name exclusively and remove only our own partial.
-  const tmp = op==='put'?remote:local+'.nova-'+crypto.randomUUID();
+  const tmp = op==='put'?remote:local+'.poco-'+crypto.randomUUID();
   let created=false;
   try {
     const src = op==='put'?fs.createReadStream(local):s.createReadStream(remote);
@@ -247,10 +247,10 @@ async function exercise(c) {
   ch.on('data',b=>{data+=b;});
   await first;
   ch.setWindow(39,106,0,0);
-  ch.write('NOVA-PTY\n');
+  ch.write('POCO-PTY\n');
   await closed;
   const commands=await Promise.all([0,1,2,3].map(i=>run(c,'printf '+i)));
-  return {pty:/25 83/.test(data)&&/39 106/.test(data)&&data.includes('LINE:NOVA-PTY'),
+  return {pty:/25 83/.test(data)&&/39 106/.test(data)&&data.includes('LINE:POCO-PTY'),
           concurrent:commands.every((r,i)=>r.stdout===String(i)&&r.exit_code===0)};
 }
 
@@ -265,7 +265,7 @@ async function migrateDirect(p) {
     const result=await run(c,'id -un; uname -m; cat /proc/sys/kernel/random/boot_id; systemctl is-active ssh.service');
     if(result.exit_code!==0||result.stdout.split('\n')[0]!==old.username)throw failure('GUEST_IDENTITY_MISMATCH');
     if(old.transport!=='avf')fs.writeFileSync(profile+'.forwarded',JSON.stringify(old),{mode:0o600});
-    writeProfile({...next,host:c.novaGuestHost});
+    writeProfile({...next,host:c.guestHost});
     return {...result,transport:'avf',port:22};
   } finally {c.end();}
 }

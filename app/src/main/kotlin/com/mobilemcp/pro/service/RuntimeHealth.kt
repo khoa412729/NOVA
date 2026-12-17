@@ -51,6 +51,7 @@ internal object RuntimeHealth {
     }
 
     fun core(c: Context, starts: Long? = null) = JsonObject().apply {
+        addProperty("agent", "POCO")
         addProperty("version", BuildConfig.VERSION_NAME)
         addProperty("version_code", BuildConfig.VERSION_CODE)
         addProperty("protocol", 2)
@@ -83,7 +84,7 @@ internal object RuntimeHealth {
             "operations" to NativeCapabilities.operations.sorted(),
             "computing" to EmbeddedRdc.status(c),
             "connectivity" to Connectivity.status(c),
-            "version" to BuildConfig.VERSION_NAME, "protocol" to 2,
+            "agent" to "POCO", "version" to BuildConfig.VERSION_NAME, "version_code" to BuildConfig.VERSION_CODE, "protocol" to 2,
             "accessibility" to accessibility(c),
             "tree_granted" to (NativeCapabilities.treeUri(c) != null),
             "notification_access" to NativeCapabilities.accessGranted(c),

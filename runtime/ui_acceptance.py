@@ -1,4 +1,4 @@
-#!/data/data/com.termux/files/usr/bin/python
+#!/usr/bin/env python3
 """Bounded post-install smoke tests. No real message send, deletion or clipboard mutation."""
 import ui_agent as u,json,time,fcntl
 results=[]

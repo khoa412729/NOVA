@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 umask 077
-action=${1:?Usage: poco-release.sh build|sign|install|setup}
+action=${1:?Usage: poco-release.sh build|sign|install|verify|setup}
 cfgroot="${XDG_CONFIG_HOME:-$HOME/.config}"
 config="$cfgroot/poco-release"
 if [[ ! -d "$config" && -d "$cfgroot/nova-release" ]]; then config="$cfgroot/nova-release"; fi
@@ -46,6 +46,9 @@ setup() {
 if [[ "$action" == setup ]]; then setup; exit; fi
 
 sha="$(git rev-parse HEAD)"
+if [[ "$action" == verify && -n "${2:-}" ]]; then
+  sha="$(git rev-parse --verify --end-of-options "$2^{commit}")"
+fi
 out="$releases/ci/$sha"
 mkdir -p "$out"
 unsigned="$out/POCO-$sha-unsigned.apk"
@@ -70,6 +73,7 @@ case "$action" in
     bash tools/build-local-offline.sh :app:testReleaseLocal :app:assembleRelease 2>&1 | tee "$out/build.log"
     cp app/build/outputs/apk/release/app-release-unsigned.apk "$unsigned"
     zipalign_check "$unsigned"
+    sync -- "$unsigned" "$out/build.log" "$out"
     sha256sum "$unsigned"
     ;;
   sign)
@@ -86,54 +90,26 @@ case "$action" in
     test "$actual" = "$expected"
     zipalign_check "$signed"
     sha256sum "$signed" | tee "$out/signed.sha256"
+    # APK replacement may interrupt the guest holding the runner and its dirty pages.
+    sync -- "$signed" "$out/signed.sha256" "$out"
+    if [[ -f "$signed.idsig" ]]; then sync -- "$signed.idsig"; fi
     ;;
-  install)
-    test -f "$signed"
-    test "$(cert "$signed")" = "$(cert "$reference")"
-    test -s "$config/device.serial" && test -s "$config/device.endpoint" || {
-      echo 'One-time device pairing required (tools/poco-release.sh setup).'; exit 1; }
-    expected_serial="$(cat "$config/device.serial")"
-    target="$(cat "$config/device.endpoint")"
-    # Reuse a connected, already authenticated device or the saved endpoint.
-    # Never scan a network or accept a different Android device.
-    matches=()
-    while read -r candidate state _; do
-      if [[ "$state" == device ]] && [[ "$(adb -s "$candidate" shell getprop ro.serialno | tr -d '\r\n')" == "$expected_serial" ]]; then
-        matches+=("$candidate")
-      fi
-    done < <(adb devices | tail -n +2)
-    if (( ${#matches[@]} > 0 )); then
-      target="${matches[0]}"
+  install|verify)
+    test -s "$signed"
+    expected="$(cert "$reference")"
+    test -n "$expected" && test "$(cert "$signed")" = "$expected" || {
+      echo 'Signing identity mismatch'; exit 1; }
+    if [[ "$action" == verify && ! -s "$out/signed.sha256" ]]; then
+      echo 'Original digest unavailable. Checking signed artifact against the installed bytes.'
     else
-      adb connect "$target" || true
-      test "$(adb -s "$target" get-state)" = device || {
-        echo 'Paired ADB endpoint unavailable; check Wireless debugging address.'; exit 1; }
+      recorded="$(cut -d' ' -f1 < "$out/signed.sha256")"
+      test -n "$recorded" && test "$recorded" = "$(sha256sum "$signed" | cut -d' ' -f1)" || {
+        echo 'Signed artifact digest mismatch'; exit 1; }
     fi
-    test "$(adb -s "$target" shell getprop ro.serialno | tr -d '\r\n')" = "$expected_serial"
-    adb -s "$target" shell pm path "$pkg" | grep -q '^package:'
-    # Persist only the authenticated, identity-verified wireless endpoint.
-    if [[ "$target" == *:* ]]; then
-      endpoint_tmp="$(mktemp "$config/device.endpoint.XXXXXX")"
-      printf '%s\n' "$target" > "$endpoint_tmp"
-      mv "$endpoint_tmp" "$config/device.endpoint"
-    fi
-    hash="$(sha256sum "$signed" | cut -d' ' -f1)"
-    adb -s "$target" install -r "$signed"
-    base="$(adb -s "$target" shell pm path "$pkg" | tr -d '\r' | sed -n '1s/^package://p')"
-    test -n "$base"
-    installed="$(adb -s "$target" shell sha256sum "$base" | cut -d' ' -f1)"
-    test "$installed" = "$hash"
-    # PackageUpdateReceiver restarts the existing service according to its
-    # saved preferences. Do not launch the physical UI or force-start it.
-    for i in $(seq 1 30); do
-      if adb -s "$target" shell dumpsys activity services "$pkg/.service.ConnectionForegroundService" | grep -q 'isForeground=true'; then
-        printf 'APK_INSTALLED_SHA256=%s\nPOCO_FOREGROUND_SERVICE=ready\n' "$installed" | tee "$out/deploy.receipt"
-        exit 0
-      fi
-      sleep 2
-    done
-    printf 'APK_INSTALLED_SHA256=%s\nPOCO_FOREGROUND_SERVICE=unverified\n' "$installed" | tee "$out/deploy.receipt"
-    exit 1
+    args=()
+    receipt="$out/deploy.receipt"
+    if [[ "$action" == verify ]]; then args+=(--check); receipt="$out/verify.receipt"; fi
+    python3 tools/deploy.py "${args[@]}" --config "$config" --receipt "$receipt" --commit "$sha" "$signed"
     ;;
   *) echo "Unknown stage: $action"; exit 2 ;;
 esac

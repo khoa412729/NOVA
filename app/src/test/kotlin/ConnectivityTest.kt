@@ -21,19 +21,17 @@ class ConnectivityTest {
         }
     }
 
-    @Test fun onlyRefreshAnOutstandingColdRequestOnce() {
+    @Test fun recoverRequestedAndVerifiedConnectionsAfterDiscoveryTimeout() {
         val stale = cold.copy(wireless = true, pending = false)
-        assertTrue(stale.shouldRefresh("requested", false, false))
-        assertTrue(stale.shouldRefresh("verified", false, false))
-        assertFalse(stale.shouldRefresh("verified", true, false))
-        assertFalse(stale.shouldRefresh("verified", false, true))
+        assertTrue(stale.shouldRefresh("requested", false))
+        assertTrue(stale.shouldRefresh("verified", false))
+        assertFalse(stale.shouldRefresh("verified", true))
         for (phase in listOf("none", "off", "rearming", "refresh_requested", "denied"))
-            assertFalse(stale.shouldRefresh(phase, false, false))
+            assertFalse(stale.shouldRefresh(phase, false))
         for (policy in listOf(cold, stale.copy(wireless = null), stale.copy(wifi = false),
                 stale.copy(enabled = false), stale.copy(pairedReconnect = false), stale.copy(shell = true)))
-            assertFalse(policy.shouldRefresh("requested", false, false))
-        assertFalse(stale.shouldRefresh("requested", true, false))
-        assertFalse(stale.shouldRefresh("requested", false, true))
+            assertFalse(policy.shouldRefresh("requested", false))
+        assertFalse(stale.shouldRefresh("requested", true))
     }
 
     @Test fun existingBinderDoesNotNeedAnotherActivation() {

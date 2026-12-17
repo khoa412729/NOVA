@@ -1,4 +1,4 @@
-"""Live POCO recovery. Rebind only the already-enabled NOVA service, with restoration."""
+"""Live POCO recovery. Rebind only the already-enabled POCO service, with restoration."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 import shlex

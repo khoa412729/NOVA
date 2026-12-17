@@ -1,7 +1,9 @@
 """Native pixel capture/input for an explicitly selected, existing virtual display.
-Uses NOVA's authenticated embedded shell; does not access the physical lock screen."""
+Uses POCO's authenticated embedded shell; does not access the physical lock screen."""
 import fcntl, ctypes as C, subprocess, re, shlex, time, json, hashlib
 from pathlib import Path
+from contextlib import contextmanager, ExitStack
+import selectors
 from local_virtual_backend import TERMINAL, shell, parse_activities, ACTIVITY_QUERY
 from local_vision import image_dimensions
 
@@ -69,32 +71,59 @@ class SurfaceDisplay:
 def virtual_surfaces(raw):
     return {int(s) for s in re.findall(r"^Display (\d+) \(Virtual display\):",raw,re.M)}
 
+@contextmanager
+def secondary_display(transport, apk, geometry, before, timeout=25):
+    """Keep the installed secondary-display helper alive for the caller's scope.
+
+    The normal route is the embedded terminal. During an APK replacement the
+    paired ADB shell owns the helper so its stdin survives the app restart.
+    """
+    if not apk.startswith("/data/app/") or not re.fullmatch(r"[1-9]\d*x[1-9]\d*/[1-9]\d*", geometry):
+        raise ValueError("Missing installed APK or display geometry")
+    q = shlex.quote(apk)
+    command = f"CLASSPATH={q} app_process /system/bin com.mobilemcp.pro.shell.SecondaryDisplayMain {q} {geometry}"
+    with subprocess.Popen([*transport, command], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                          stderr=subprocess.DEVNULL, text=True) as proc:
+        try:
+            with selectors.DefaultSelector() as sel:
+                sel.register(proc.stdout, selectors.EVENT_READ)
+                if not sel.select(timeout):
+                    raise RuntimeError("Display startup timed out")
+                match = re.fullmatch(r"DISPLAY_ID=([1-9]\d*)", proc.stdout.readline().strip())
+            if not match or int(match[1]) in before:
+                raise RuntimeError("New display identity unavailable")
+            yield int(match[1])
+        finally:
+            proc.stdin.close()
+            try:
+                proc.wait(timeout=8)
+            except subprocess.TimeoutExpired:
+                proc.terminate()
+                try:
+                    proc.wait(timeout=8)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+                    proc.wait()
+
+
 class ManagedSurfaceSession:
     """Own the existing SecondaryDisplayMain for exactly the caller's lifetime."""
     def __init__(self,package,width=2756,height=1268,dpi=520):
-        self.package=package;self.width=int(width);self.height=int(height);self.dpi=int(dpi);self.process=None
+        self.package=package;self.width=int(width);self.height=int(height);self.dpi=int(dpi);self.scope=ExitStack()
     def __enter__(self):
         with open(Path(__file__).resolve().parent/"surface-startup.lock","a") as lock:
             fcntl.flock(lock,fcntl.LOCK_EX)
             return self._start()
     def _start(self):
-        import selectors
         from local_virtual_backend import startup_context
         before,activities,component=startup_context(self.package)
         if activities.get(0)==self.package:raise RuntimeError("Target active on physical display")
         surfaces=virtual_surfaces(shell("dumpsys SurfaceFlinger --display-id",read_only=True))
         apk=shell("pm path com.mobilemcp.pro | head -1",read_only=True).removeprefix("package:")
-        if not apk.startswith("/data/app/"):raise RuntimeError("Installed NOVA APK unavailable")
-        cmd="CLASSPATH="+shlex.quote(apk)+" app_process /system/bin com.mobilemcp.pro.shell.SecondaryDisplayMain "+shlex.quote(apk)+" "+f"{self.width}x{self.height}/{self.dpi}"
-        self.process=subprocess.Popen([*TERMINAL,"-c",cmd],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,text=True)
         try:
-            with selectors.DefaultSelector() as sel:
-                sel.register(self.process.stdout,selectors.EVENT_READ)
-                if not sel.select(25):raise RuntimeError("Display startup timed out")
-                line=self.process.stdout.readline().strip()
-            m=re.fullmatch(r"DISPLAY_ID=(\d+)",line)
-            if not m or int(m[1]) in before or int(m[1])<=0:raise RuntimeError("New display identity unavailable")
-            did=int(m[1]);new=virtual_surfaces(shell("dumpsys SurfaceFlinger --display-id",read_only=True))-surfaces
+            geometry=f"{self.width}x{self.height}/{self.dpi}"
+            did=self.scope.enter_context(secondary_display([*TERMINAL,"-c"],apk,geometry,before))
+            new=virtual_surfaces(shell("dumpsys SurfaceFlinger --display-id",read_only=True))-surfaces
             if len(new)!=1:raise RuntimeError("Cannot associate new virtual surface")
             sid=new.pop()
             shell("am start -W --display "+str(did)+" -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n "+shlex.quote(component))
@@ -108,12 +137,7 @@ class ManagedSurfaceSession:
             raise RuntimeError("Target display geometry unavailable")
         except BaseException:self.close();raise
     def close(self):
-        if self.process is not None:
-            try:
-                if self.process.stdin:self.process.stdin.close()
-                self.process.wait(timeout=8)
-            except subprocess.TimeoutExpired:self.process.terminate();self.process.wait(timeout=8)
-            finally:self.process=None
+        self.scope.close()
     def __exit__(self,*args):self.close()
 
 def main():

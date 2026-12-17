@@ -134,7 +134,7 @@ test("a rejected action leaves an open socket usable",async t=>{
 test("terminal exit completes a short command even when EOF crosses the exit frame", async t=>{
  const {spawn}=require("node:child_process");
  const {once}=require("node:events");
- const dir=fs.mkdtempSync(path.join(require("node:os").tmpdir(),"nova-terminal-"));
+ const dir=fs.mkdtempSync(path.join(require("node:os").tmpdir(),"poco-terminal-"));
  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
  fs.copyFileSync(path.resolve(__dirname,"../droidpilot-terminal.cjs"),path.join(dir,"terminal.cjs"));
  fs.writeFileSync(path.join(dir,"droidpilot.token"),token,{mode:0o600});
@@ -162,7 +162,7 @@ test("terminal exit completes a short command even when EOF crosses the exit fra
 
 test("Unix transport samples Android clock before dispatch even when guest time differs",async t=>{
  const os=require("node:os");
- const dir=fs.mkdtempSync(path.join(os.tmpdir(),"nova-clock-"));
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),"poco-clock-"));
  const sock=path.join(dir,"bridge.sock");
  const before=process.env.NOVA_ANDROID_SOCKET;
  const http=require("node:http").createServer();

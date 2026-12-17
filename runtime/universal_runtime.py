@@ -1,4 +1,4 @@
-#!/data/data/com.termux/files/usr/bin/python
+#!/usr/bin/env python3
 """Finite request-scoped session, read-only navigation, verification and receipts."""
 import ui_agent as u,graph_runner as gr,recipe_runner as rr
 import local_vision as lv,vision_agent as v

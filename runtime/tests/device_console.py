@@ -85,7 +85,7 @@ def run(serial, lab, job_id):
         host = call("ui-current")["package"]
         assert host != PKG
         assert call("job-status", {"job_id": job_id})["state"] == "DONE"
-        name = "nova-" + uuid.uuid4().hex + ".jpg"
+        name = "poco-" + uuid.uuid4().hex + ".jpg"
         item = bridge._push(call, lab, name)["file"]
         try:
             with vb.VirtualSession(serial, PKG) as display:

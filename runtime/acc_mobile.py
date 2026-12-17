@@ -1,4 +1,4 @@
-#!/data/data/com.termux/files/usr/bin/python
+#!/usr/bin/env python3
 """Local ACC adapter: bounded requests; durable receipts; never retry uncertain effects."""
 import json,sys,re,sqlite3,time,pathlib,hashlib,statistics,tempfile
 import workflow,ui_agent
@@ -74,7 +74,7 @@ def benchmark(n=20):
             assert workflow.call("ping").get("pong") is True
             samples.append(round((time.monotonic()-t)*1000))
         except Exception: fail+=1
-    out={"attempts":n,"pass":len(samples),"fail":fail,"scope":"Termux CLI to APK, including Node startup"}
+    out={"attempts":n,"pass":len(samples),"fail":fail,"scope":"POCO CLI to APK, including Node startup"}
     if samples:out.update(min_ms=min(samples),median_ms=statistics.median(samples),max_ms=max(samples),mean_ms=round(statistics.mean(samples),1))
     print(json.dumps(out))
 if __name__=="__main__":

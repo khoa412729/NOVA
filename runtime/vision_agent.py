@@ -1,4 +1,4 @@
-#!/data/data/com.termux/files/usr/bin/python
+#!/usr/bin/env python3
 """Request-scoped capture and read-only wait. No autonomous ad engagement."""
 import ui_agent as u, time, json, sys, base64, hashlib, os, fcntl
 RETRY_CAPTURE={"Screenshot timeout","Window screenshot unavailable (code 1)","Window screenshot unavailable (code 3)","Screen changed; observe again","Window geometry changed; observe again"}

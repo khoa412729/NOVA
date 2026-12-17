@@ -1,4 +1,4 @@
-#!/data/data/com.termux/files/usr/bin/python
+#!/usr/bin/env python3
 import sys,json,subprocess,time,pathlib,fcntl,hashlib,tempfile
 BASE=pathlib.Path(__file__).resolve().parent
 def self_name():

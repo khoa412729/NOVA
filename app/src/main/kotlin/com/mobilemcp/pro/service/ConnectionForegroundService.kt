@@ -31,7 +31,7 @@ class ConnectionForegroundService : Service() {
         private const val STOPPED = "server_stopped_by_user"
         private const val LAST_OPEN = "last_explicit_open_ms"
         private const val SOURCE = "resume_source"
-        const val ACTION_EXITED = "com.mobilemcp.pro.NOVA_EXITED"
+        const val ACTION_EXITED = "com.mobilemcp.pro.POCO_EXITED"
         private const val REFRESH = "com.mobilemcp.pro.REFRESH_RESUME"
         @Volatile var startSource = "none"
             private set
@@ -242,7 +242,7 @@ class ConnectionForegroundService : Service() {
                 Thread({
                     try { VmStartup.observe(this@ConnectionForegroundService) }
                     finally { main.post { observingGuest = false } }
-                },"nova-guest-status").start()
+                },"poco-guest-status").start()
             }
             main.postDelayed(this,2000)
         }
@@ -284,7 +284,7 @@ class ConnectionForegroundService : Service() {
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
             }
-        },"nova-shutdown").start()
+        },"poco-shutdown").start()
     }
 
     private var retryPending = false

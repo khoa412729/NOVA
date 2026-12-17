@@ -98,7 +98,7 @@ def run(c,obj,mode):
     return record
 
 def selftest():
-    os.environ["NOVA_SELF_NAME"]="Test"
+    os.environ["POCO_SELF_NAME"]="Test"
     obj={"request_id":"fixture-123456","recipient":"self","text":"Kiểm thử","confirmed":False}
     assert request(obj,"draft-test")==obj
     for bad in (dict(obj,recipient="other"),dict(obj,confirmed=True),dict(obj,text=""),dict(obj,request_id="../bad")):

@@ -1,4 +1,4 @@
-#!/data/data/com.termux/files/usr/bin/python
+#!/usr/bin/env python3
 """Local pixel comparison of explicitly requested frames. No OCR or automatic clicks."""
 import ctypes as C, os, time, json, sys, pathlib, fcntl
 import vision_agent as v

@@ -88,7 +88,7 @@ async function legacy(action,p,send,deadline){
   if(!f)throw Error("Composer focus not verified; no message sent");
   if(action==="focus-self")return result({focused:true,empty:probe(f).empty_composer,sent:false});
   if(!probe(f).empty_composer)throw Error("Existing draft; no overwrite");
-  const marker="NOVA-"+crypto.randomUUID();
+  const marker="POCO-"+crypto.randomUUID();
   try{
    await act(f,editors(f)[0],"set_text","edit",{text:marker});
    f=await observe();

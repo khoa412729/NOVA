@@ -4,13 +4,13 @@ import android.content.Context
 import android.content.Intent
 import com.google.gson.JsonObject
 
-/** System Terminal owns the VM. NOVA owns its isolated display for the connection lifetime. */
+/** System Terminal owns the VM. POCO owns its isolated display for the connection lifetime. */
 internal object VmStartup {
     const val ACTION = "android.virtualization.VM_TERMINAL"
     const val PACKAGE = "com.android.virtualization.terminal"
     @Volatile private var stage = "idle"
     private var launchAt = 0L
-    private var syncedAdbEndpoint: String? = null
+    @Volatile private var syncedAdbEndpoint: String? = null
     @Volatile private var stuckTabRecoveries = 0
     @Volatile private var lastRecovery = ""
     private const val DISPLAY_KEY = "debian"
@@ -22,7 +22,8 @@ internal object VmStartup {
     fun status(c: Context) = NativeCapabilities.objectOf("available" to (intent().resolveActivity(c.packageManager)!=null),
         "resume" to prefs(c).getBoolean("vm_resume",false),"launch" to stage,
         "display_id" to ManagedSecondaryDisplay.peekId(c,DISPLAY_KEY), "backend" to "managed_secondary", "stuck_tab_recoveries" to stuckTabRecoveries,
-        "last_recovery" to lastRecovery)
+        "last_recovery" to lastRecovery,
+        "adb_endpoint_synced" to (syncedAdbEndpoint != null))
 
     fun resume(c: Context) {
         if (ConnectionForegroundService.policy(c).allowed && prefs(c).getBoolean("vm_resume",false)) {
@@ -32,8 +33,15 @@ internal object VmStartup {
 
     // Avoid launching another Terminal when SSH is already usable or the peer
     // explicitly failed authentication. The guest may need time to forward.
-    @Synchronized fun start(c: Context, foreground: Boolean = false): JsonObject {
+    @Synchronized fun start(c: Context, foreground: Boolean = false, prepareDisplay: Boolean = false): JsonObject {
         if (!ConnectionForegroundService.policy(c).allowed) return status(c)
+        // The release command is already running inside this guest. Recreate
+        // only its display so it can move the original Terminal task back.
+        if (prepareDisplay) {
+            require(!foreground)
+            ManagedSecondaryDisplay.ensure(c, DISPLAY_KEY)
+            return status(c)
+        }
         val probe = NativeCapabilities.objectOf("action" to "probe")
         val previous = EmbeddedRdc.handle(c,probe)
         val error = previous.get("error")?.asString
@@ -150,10 +158,14 @@ internal object VmStartup {
             return
         }
         val endpoint = adb.get("local_endpoint")?.takeUnless { it.isJsonNull }?.asString ?: return
-        if (endpoint == syncedAdbEndpoint || !Regex("""(?:[0-9.]+|\[[0-9A-Za-z:.%_-]+\]):[0-9]{1,5}""").matches(endpoint)) return
+        if (endpoint == syncedAdbEndpoint) return
+        syncedAdbEndpoint = null
+        if (!Regex("""(?:[0-9.]+|\[[0-9A-Za-z:.%_-]+\]):[0-9]{1,5}""").matches(endpoint)) return
         val command = """
             set -eu
-            cfg="${'$'}{XDG_CONFIG_HOME:-${'$'}HOME/.config}/nova-release"
+            root="${'$'}{XDG_CONFIG_HOME:-${'$'}HOME/.config}"
+            cfg="${'$'}root/poco-release"
+            if [ ! -d "${'$'}cfg" ]; then cfg="${'$'}root/nova-release"; fi
             test -s "${'$'}cfg/device.serial"
             target='$endpoint'
             if [ "${'$'}(adb -s "${'$'}target" get-state 2>/dev/null || true)" != device ]; then
@@ -161,6 +173,7 @@ internal object VmStartup {
             fi
             test "${'$'}(adb -s "${'$'}target" get-state)" = device
             test "${'$'}(adb -s "${'$'}target" shell getprop ro.serialno | tr -d '\r\n')" = "${'$'}(cat "${'$'}cfg/device.serial")"
+            if [ "${'$'}(cat "${'$'}cfg/device.endpoint 2>/dev/null || true)" = "${'$'}target" ]; then exit 0; fi
             umask 077
             tmp="${'$'}(mktemp "${'$'}cfg/device.endpoint.XXXXXX")"
             printf '%s\n' "${'$'}target" > "${'$'}tmp"
@@ -194,10 +207,15 @@ internal object VmStartup {
             else {
                 syncedAdbEndpoint = null
                 if(error in setOf("ECONNREFUSED","ECONNRESET","ETIMEDOUT","EPIPE","EHOSTUNREACH","ENETUNREACH","GUEST_ROUTE_UNAVAILABLE") &&
-                prefs(c).getBoolean("vm_resume",false)) start(c)
+                    prefs(c).getBoolean("vm_resume",false)) start(c)
                 else stage=error ?: "probe_failed"
             }
         }
     }
-    fun close(wait:Boolean=true) { ManagedSecondaryDisplay.close(DISPLAY_KEY,wait); launchAt=0; stage = "idle" }
+    fun close(wait:Boolean=true) {
+        ManagedSecondaryDisplay.close(DISPLAY_KEY,wait)
+        syncedAdbEndpoint = null
+        launchAt=0
+        stage = "idle"
+    }
 }

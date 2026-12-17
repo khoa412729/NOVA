@@ -1,4 +1,4 @@
-"""Real NOVA app UID -> pinned Debian SSH/SFTP and Android shared Download."""
+"""Real POCO app UID -> pinned Debian SSH/SFTP and Android shared Download."""
 import hashlib
 from pathlib import Path
 import shlex
@@ -26,8 +26,8 @@ def verify(bridge):
         assert status["runtime_ready"] and status["debian_configured"]
         probe=compute("probe")
         assert probe["exit_code"]==0 and probe["stdout"].splitlines()[-1]=="active"
-        replies=execute('read word; printf "%s" "$word"; printf "stderr" >&2; exit 23',23,stdin="Xin chào NOVA\n")
-        assert replies["stdout"]=="Xin chào NOVA" and replies["stderr"]=="stderr"
+        replies=execute('read word; printf "%s" "$word"; printf "stderr" >&2; exit 23',23,stdin="Xin chào POCO\n")
+        assert replies["stdout"]=="Xin chào POCO" and replies["stderr"]=="stderr"
         print("UTF-8 stdin, stdout, stderr and exit 23 verified")
         checks=compute("exercise")
         assert checks["pty"] and checks["concurrent"]
@@ -36,7 +36,7 @@ def verify(bridge):
         folder=execute("mktemp -d")["stdout"].strip()
         assert folder.startswith("/tmp/tmp.") and len(folder.split("/"))==3
         q=shlex.quote(folder)
-        name="nova-compute-"+uuid.uuid4().hex
+        name="poco-compute-"+uuid.uuid4().hex
         shared=Path("/sdcard/Download")/name
         remote="/mnt/shared/"+name
         first=b"Debian \xe2\x86\x92 Android\n"+bytes(range(256))*512
@@ -76,5 +76,5 @@ sha256sum artifact
 
 if __name__=="__main__":
     parser=argparse.ArgumentParser()
-    parser.add_argument("--bridge",type=Path,required=True,help="NOVA app-private bridge directory")
+    parser.add_argument("--bridge",type=Path,required=True,help="POCO app-private bridge directory")
     verify(parser.parse_args().bridge)

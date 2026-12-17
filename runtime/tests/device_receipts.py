@@ -53,8 +53,8 @@ def run():
     t=time.monotonic()
     for op in ops:assert ui_agent.invoke("capability",{"op":op})
     print("per-process ms",round((time.monotonic()-t)*1000))
-    name="nova-"+uuid.uuid4().hex+".txt"
-    text="Kiểm thử NOVA\n"
+    name="poco-"+uuid.uuid4().hex+".txt"
+    text="Kiểm thử POCO\n"
     path=Path("/sdcard/Download")/name
     with path.open("x") as file:file.write(text)
     try:

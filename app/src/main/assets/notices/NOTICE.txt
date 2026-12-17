@@ -15,6 +15,6 @@ Bouncy Castle 1.81 and Java-WebSocket 1.5.6 are covered by the included BouncyCa
 Google ML Kit text recognition 16.0.1
 https://developers.google.com/ml-kit/terms
 
-NOVA uses the Obtainium community data endpoint for source discovery. This does not bundle the Obtainium application.
+POCO uses the Obtainium community data endpoint for source discovery. This does not bundle the Obtainium application.
 
-Secondary display backend: scrcpy, Copyright (C) Genymobile, Apache License 2.0. https://github.com/Genymobile/scrcpy . NOVA uses the existing focus-isolation modification documented in runtime/scrcpy-focus.patch. No video stream is exported by the Debian startup adapter.
+Secondary display backend: scrcpy, Copyright (C) Genymobile, Apache License 2.0. https://github.com/Genymobile/scrcpy . POCO uses the existing focus-isolation modification documented in runtime/scrcpy-focus.patch. No video stream is exported by the Debian startup adapter.

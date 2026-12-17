@@ -6,7 +6,7 @@ const os=require("node:os");
 const {spawnSync}=require("node:child_process");
 
 test("timestamped device authorization is passed to the parent, absent from status",t=>{
-  const home=fs.mkdtempSync(path.join(os.tmpdir(),"nova-host-"));
+  const home=fs.mkdtempSync(path.join(os.tmpdir(),"poco-host-"));
   t.after(()=>fs.rmSync(home,{recursive:true,force:true}));
   const example="https://mcp.desktopcommander.app/example?test=fixture";
   // Android starts the remote CLI itself. Only its stdio worker and descendants
@@ -17,14 +17,14 @@ test("timestamped device authorization is passed to the parent, absent from stat
     'require("./host.cjs");',
     'console.log("[01:23:45]    1. Verify this device in your browser:");',
     'console.log("[01:23:45]     "+process.argv[3]);'
-  ].join("\n"),"nova","remote",example],{cwd:__dirname,env,encoding:"utf8"});
+  ].join("\n"),"poco","remote",example],{cwd:__dirname,env,encoding:"utf8"});
   assert.equal(result.status,0);
   assert.ok(result.stdout.split("\n").includes(example));
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(home,".nova-rdc-state"))),{step:"link_sent"});
 });
 
 test("remote stdio starts in persistent HOME without overriding nested commands",t=>{
-  const home=fs.mkdtempSync(path.join(os.tmpdir(),"nova-cwd-"));
+  const home=fs.mkdtempSync(path.join(os.tmpdir(),"poco-cwd-"));
   t.after(()=>fs.rmSync(home,{recursive:true,force:true}));
   for(const [script,expected] of [
     ["/payload/node_modules/@wonderwhy-er/desktop-commander/dist/index.js",home],
@@ -38,7 +38,7 @@ test("remote stdio starts in persistent HOME without overriding nested commands"
 });
 
 test("a nested command with a remote argument cannot overwrite device state",t=>{
-  const home=fs.mkdtempSync(path.join(os.tmpdir(),"nova-child-"));
+  const home=fs.mkdtempSync(path.join(os.tmpdir(),"poco-child-"));
   t.after(()=>fs.rmSync(home,{recursive:true,force:true}));
   const file=path.join(home,".nova-rdc-state");
   fs.writeFileSync(file,JSON.stringify({step:"connected"}));
@@ -49,7 +49,7 @@ test("a nested command with a remote argument cannot overwrite device state",t=>
 });
 
 test('worker reports running child count and clears it on exit',t=>{
-  const home=fs.mkdtempSync(path.join(os.tmpdir(),'nova-work-'));
+  const home=fs.mkdtempSync(path.join(os.tmpdir(),'poco-work-'));
   t.after(()=>fs.rmSync(home,{recursive:true,force:true}));
   const r=spawnSync(process.execPath,['-e',[
     'require("./host.cjs");',
@@ -64,7 +64,7 @@ test('worker reports running child count and clears it on exit',t=>{
 
 test('shutdown receipt distinguishes local exit from unverified remote effects', async t=>{
   const {spawn}=require('node:child_process'),{once}=require('node:events');
-  const home=fs.mkdtempSync(path.join(os.tmpdir(),'nova-receipt-'));
+  const home=fs.mkdtempSync(path.join(os.tmpdir(),'poco-receipt-'));
   t.after(()=>fs.rmSync(home,{recursive:true,force:true}));
   const entry=path.join(home,'node_modules/@wonderwhy-er/desktop-commander/dist/index.js');
   fs.mkdirSync(path.join(path.dirname(entry),'utils'),{recursive:true});
@@ -102,7 +102,7 @@ test('AVF route discovery uses only valid neighbors on the actual VM link',()=>{
 
 
 test('RDC status recognizes real lifecycle lines, ignores tool payload, and clears a recovered DNS error',t=>{
-  const home=fs.mkdtempSync(path.join(os.tmpdir(),'nova-dns-'));
+  const home=fs.mkdtempSync(path.join(os.tmpdir(),'poco-dns-'));
   t.after(()=>fs.rmSync(home,{recursive:true,force:true}));
   const env={...process.env,HOME:home}; delete env.DC_REMOTE_DEVICE;
   const result=spawnSync(process.execPath,['-e',[
@@ -117,7 +117,7 @@ test('RDC status recognizes real lifecycle lines, ignores tool payload, and clea
     'a.deepEqual(state(),{step:"connected"});',
     'console.log("[02:00:02] [DEBUG] Calling MCP tool: echo Device startup failed: ENOTFOUND");',
     'a.deepEqual(state(),{step:"connected"});'
-  ].join("\n"),"nova","remote"],{cwd:__dirname,env,encoding:"utf8"});
+  ].join("\n"),"poco","remote"],{cwd:__dirname,env,encoding:"utf8"});
   assert.equal(result.status,0,result.stderr);
 });
 

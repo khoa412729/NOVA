@@ -1,4 +1,4 @@
-#!/data/data/com.termux/files/usr/bin/python
+#!/usr/bin/env python3
 """Finite observed-state navigation recipes. No destructive or external actions."""
 import ui_agent as u, json, time, sys, fcntl
 from pathlib import Path

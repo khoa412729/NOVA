@@ -1,0 +1,165 @@
+"""POCO connection evidence and repair of the existing paired Debian ADB route."""
+import argparse
+import ipaddress
+import json
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import time
+
+BASE = Path(__file__).resolve().parent
+
+
+def config_dir():
+    root = Path(os.getenv("XDG_CONFIG_HOME") or Path.home() / ".config")
+    new = root / "poco-release"
+    old = root / "nova-release"
+    return old if old.is_dir() and not new.exists() else new
+
+
+def endpoint(value):
+    if not isinstance(value, str):
+        return None
+    host, _, port = value.rpartition(":")
+    if host.startswith("[") != host.endswith("]") or any(x.isspace() for x in host):
+        return None
+    try:
+        address = ipaddress.ip_address(host.removeprefix("[").removesuffix("]"))
+        if address.version == 4 and host.startswith("["):
+            return None
+        if not port.isascii() or not port.isdecimal() or not 1 <= int(port) <= 65535:
+            return None
+    except ValueError:
+        return None
+    return f"[{address}]:{port}" if address.version == 6 else f"{address}:{port}"
+
+
+def local_target(status):
+    if status.get("connected") and status.get("auto_reconnect"):
+        return endpoint(status.get("local_endpoint"))
+    return None
+
+
+def adb_output(*args, timeout=8):
+    try:
+        p = subprocess.run(["adb", *args], stdin=subprocess.DEVNULL, capture_output=True,
+                           text=True, timeout=timeout)
+        return p.stdout.strip() if p.returncode == 0 else ""
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+
+
+def connected_devices():
+    for line in adb_output("devices").splitlines():
+        fields = line.split()
+        if len(fields) >= 2 and fields[1] == "device":
+            yield fields[0]
+
+
+def matched(target, serial):
+    if not serial or not target:
+        return False
+    return (adb_output("-s", target, "get-state") == "device"
+            and adb_output("-s", target, "shell", "getprop ro.serialno") == serial)
+
+
+def save_endpoint(path, target):
+    with tempfile.NamedTemporaryFile(mode="w", dir=path.parent, delete=False) as f:
+        f.write(target + "\n")
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(f.name, path)
+
+
+def paired_target(config=None, native=None):
+    """Resolve only an enrolled serial, never scan the network or change pairing."""
+    config = config or config_dir()
+    serial = (config / "device.serial").read_text().strip()
+    if not serial:
+        raise ValueError("Missing paired device identity")
+    cache = config / "device.endpoint"
+    saved = endpoint(cache.read_text().strip()) if cache.is_file() else None
+    known = set()
+
+    def remember(target):
+        if endpoint(target) and target != saved:
+            save_endpoint(cache, target)
+        return target
+
+    live = local_target(native or {})
+    if live:
+        if not matched(live, serial):
+            adb_output("connect", live)
+        if matched(live, serial):
+            return remember(live)
+        known.add(live)
+    for target in connected_devices():
+        if target in known:
+            continue
+        if matched(target, serial):
+            return remember(target)
+        known.add(target)
+    candidates = [saved]
+    for line in adb_output("mdns", "services").splitlines():
+        fields = line.split()
+        if (len(fields) == 3 and fields[0].startswith("adb-" + serial + "-")
+                and fields[1].rstrip(".") == "_adb-tls-connect._tcp"):
+            candidates.append(endpoint(fields[2]))
+    for target in candidates:
+        if not target or target in known:
+            continue
+        known.add(target)
+        adb_output("connect", target)
+        if matched(target, serial):
+            return remember(target)
+    raise RuntimeError("Paired device unavailable. Refresh the address from POCO with exec-android and poco_connect.py --connect.")
+
+
+def snapshot(core, catalog):
+    """Keep the independent signals, including disconnected and unknown values."""
+    link = catalog.get("connectivity", {})
+    computing = catalog.get("computing", {})
+    vm = computing.get("terminal", {})
+    return {
+        "agent": "POCO", "version": core.get("version"), "version_code": core.get("version_code"),
+        "listener": core.get("listener", {}).get("state"),
+        "accessibility": core.get("accessibility"),
+        "rdc_phase": computing.get("rdc_phase"), "rdc_diagnostic": computing.get("diagnostic"),
+        "rdc_enabled": computing.get("enabled"), "enrollment_present": computing.get("enrollment_present"),
+        "runtime_ready": computing.get("runtime_ready"),
+        "debian_configured": computing.get("debian_configured"), "debian_state": vm.get("launch"),
+        "debian_display": vm.get("display_id"), "debian_resume": vm.get("resume"),
+        "adb_endpoint_synced": vm.get("adb_endpoint_synced"),
+        **{k: link.get(k) for k in ("native_adb", "embedded_shell", "wifi", "wireless_debugging",
+                                   "auto_reconnect", "autonomous", "last_restore", "restore_pending")},
+    }
+
+
+def inspect(call, *, repair=False, restore=False):
+    def cap(op, **params):
+        return call("capability", {"op": op, **params})
+    if restore:
+        state = cap("connectivity", action="restore")
+        # Two native discovery windows and the intervening recovery tick.
+        until = time.monotonic() + 45
+        while (state["autonomous"] and state["wifi"] and state["auto_reconnect"]
+               and state["last_restore"] not in ("denied", "rejected", "off", "disconnected")
+               and not (state["native_adb"] and state["embedded_shell"]) and time.monotonic() < until):
+            time.sleep(.5)
+            state = cap("connectivity")
+    report = snapshot(call("core"), cap("catalog"))
+    if repair:
+        paired_target(native=cap("adb_status"))
+        report["debian_adb_verified"] = True
+    return report
+
+
+if __name__ == "__main__":
+    from universal_runtime import Session
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--connect", action="store_true", help="Reconcile the previously paired Debian ADB endpoint")
+    parser.add_argument("--restore", action="store_true", help="Request the Android device's configured Wireless ADB recovery")
+    args = parser.parse_args()
+    with Session() as session:
+        print(json.dumps(inspect(session.call, repair=args.connect, restore=args.restore)))

@@ -82,10 +82,10 @@ def test_ui(serial,embedded=False):
             home=visible("Workspace")
             assert call("ui-current")["package"]==host
             print("workspace visible",flush=True)
-            if os.getenv("NOVA_SCREEN_DIR"):
+            if (screen_dir := os.getenv("POCO_SCREEN_DIR") or os.getenv("NOVA_SCREEN_DIR")):
                 # Only the console overview and a lab screen containing test text.
                 z.check()
-                Path(os.environ["NOVA_SCREEN_DIR"],"home.png").write_bytes(vb.png(z.frame()[1]))
+                Path(screen_dir,"home.png").write_bytes(vb.png(z.frame()[1]))
             for label,expected in [("Job history & receipts","Step receipts"),("Apps & updates","App sources"),
                                    ("Files & text recognition","Private file bridge"),("Device & tools","Embedded shell")]:
                 tap(label)
@@ -119,8 +119,8 @@ def test_ui(serial,embedded=False):
             shot=call("screenshot",params)
             assert_geometry(shot, z)
             raw=base64.b64decode(shot["image"],validate=True)
-            if os.getenv("NOVA_SCREEN_DIR"):
-                Path(os.environ["NOVA_SCREEN_DIR"],"lab.jpg").write_bytes(raw)
+            if (screen_dir := os.getenv("POCO_SCREEN_DIR") or os.getenv("NOVA_SCREEN_DIR")):
+                Path(screen_dir,"lab.jpg").write_bytes(raw)
             call("set-text",{**params,"text":""})
             wait(lambda ns:any(n.get("editable") and (n["showing_hint"] or not n["text"]) for n in ns))
             assert z.check().get(0)==host

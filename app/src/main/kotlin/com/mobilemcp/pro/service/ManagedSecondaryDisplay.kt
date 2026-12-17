@@ -58,7 +58,7 @@ internal object ManagedSecondaryDisplay {
     }
     @Synchronized fun ensure(c:Context,key:String):Int {
         id(c,key)?.let { return it }
-        require(ConnectionForegroundService.policy(c).allowed) { "NOVA disconnected" }
+        require(ConnectionForegroundService.policy(c).allowed) { "POCO disconnected" }
         c.assets.open("secondary-display/scrcpy-server.jar").close()
         val epoch=generation.get()
         val apk=c.applicationInfo.sourceDir
@@ -73,7 +73,7 @@ internal object ManagedSecondaryDisplay {
                     lines.forEach { line -> parseId(line)?.let { found.compareAndSet(0,it);ready.countDown() } }
                 }
             } finally { ready.countDown() }
-        },"nova-secondary-output").apply{isDaemon=true;start()}
+        },"poco-secondary-output").apply{isDaemon=true;start()}
         try {
             check(ready.await(RequestDeadline.remaining(18000),TimeUnit.MILLISECONDS)) { "Display startup timeout" }
             val display=found.get()
@@ -82,7 +82,7 @@ internal object ManagedSecondaryDisplay {
             while(display>0 && !alive(c,s) && android.os.SystemClock.elapsedRealtime()<deadline) Thread.sleep(50)
             check(display>0 && alive(c,s)) { "Secondary display unavailable" }
             synchronized(ownership) {
-                check(ConnectionForegroundService.policy(c).allowed && epoch==generation.get()) { "NOVA disconnected" }
+                check(ConnectionForegroundService.policy(c).allowed && epoch==generation.get()) { "POCO disconnected" }
                 sessions[key]=s
             }
             return display
@@ -126,7 +126,7 @@ internal object ManagedSecondaryDisplay {
     }
     fun close(key:String,wait:Boolean=true) {
         if(wait) synchronized(this) { sessions.remove(key)?.let(::release) }
-        else sessions.remove(key)?.let { Thread({release(it)},"nova-display-release").start() }
+        else sessions.remove(key)?.let { Thread({release(it)},"poco-display-release").start() }
     }
     fun closeAll(wait:Boolean=true) {
         val owned=synchronized(ownership) {
@@ -137,6 +137,6 @@ internal object ManagedSecondaryDisplay {
             owned.forEach(::release)
             // An in-flight creation observes the invalidated generation and releases itself.
             synchronized(this) { Unit }
-        } else owned.forEach { s -> Thread({release(s)},"nova-display-release").start() }
+        } else owned.forEach { s -> Thread({release(s)},"poco-display-release").start() }
     }
 }

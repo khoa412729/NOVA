@@ -1,4 +1,4 @@
-#!/data/data/com.termux/files/usr/bin/python
+#!/usr/bin/env python3
 """Bounded read-only navigation graph. No state mutation, no blind replay."""
 import ui_agent as u,recipe_runner as r,json,time,sys,fcntl
 from collections import deque

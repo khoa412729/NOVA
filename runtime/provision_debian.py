@@ -1,4 +1,4 @@
-"""Enroll NOVA's public key through an already authenticated guest account."""
+"""Enroll POCO's public key through an already authenticated guest account."""
 import argparse
 import base64
 import hashlib
@@ -36,7 +36,7 @@ def provision(user, port, known_hosts, identity):
                 raise RuntimeError(result["error"])
             return result
         public = compute("identity")["public_key"]
-        if not re.fullmatch(r"ssh-ed25519 [a-zA-Z0-9+/=]+ nova-android", public):
+        if not re.fullmatch(r"ssh-ed25519 [a-zA-Z0-9+/=]+ (?:poco|nova)-android", public):
             raise RuntimeError("Invalid client public key")
         # Only the public key crosses UIDs. Preserve existing keys and permissions.
         script = """set -eu
@@ -45,8 +45,14 @@ mkdir -p "$HOME/.ssh"
 file="$HOME/.ssh/authorized_keys"
 IFS= read -r key
 touch "$file"
-if ! grep -Fqx -- "$key" "$file"; then printf '\\n%s\\n' "$key" >> "$file"; fi
-grep -Fqx -- "$key" "$file"
+# The comment may change with the agent name. Key options and identity must survive.
+present() {
+    awk -v public="${key% *}" '!/^[[:space:]]*#/ {
+        for (i=1; i<NF; i++) if ($i " " $(i+1) == public) found=1
+    } END { exit !found }' "$file"
+}
+if ! present; then printf '\\n%s\\n' "$key" >> "$file"; fi
+present
 """
         subprocess.run(ssh+[script],input=public+"\n",text=True,timeout=20,check=True)
         configured = compute("configure",username=user,port=port,fingerprint=pin)

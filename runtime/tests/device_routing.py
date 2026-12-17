@@ -1,11 +1,11 @@
-"""POCO: one authorized NOVA-only Accessibility cycle, real Clock, no physical input."""
+"""POCO: one authorized POCO-only Accessibility cycle, real Clock, no physical input."""
 from concurrent.futures import ThreadPoolExecutor
 import uuid
 
 from device_recovery import cycle_binding, wait_for
 from device_production import CLOCK, TAB, matches, observe, vb
 from universal_runtime import CommandError, Session
-from nova_connect import local_target
+from poco_connect import local_target
 
 
 def rejected(call, action, params):

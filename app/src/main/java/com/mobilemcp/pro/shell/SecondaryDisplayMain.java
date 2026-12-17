@@ -22,7 +22,7 @@ public final class SecondaryDisplayMain {
     }
     private static void close(LocalSocket s) { try { s.close(); } catch (IOException ignored) {} }
     public static void main(String[] args) throws Exception {
-        File jar = File.createTempFile("nova-secondary-", ".jar", new File("/data/local/tmp"));
+        File jar = File.createTempFile("poco-secondary-", ".jar", new File("/data/local/tmp"));
         try {
             try (ZipFile apk = new ZipFile(args[0])) {
                 var entry = apk.getEntry("assets/secondary-display/scrcpy-server.jar");
@@ -54,7 +54,7 @@ public final class SecondaryDisplayMain {
                             if (match.find()) { System.out.println("DISPLAY_ID="+match.group(1)); System.out.flush(); }
                         }
                     } catch (IOException ignored) {}
-                }, "nova-secondary-log");
+                }, "poco-secondary-log");
                 log.setDaemon(true); log.start();
                 try (LocalSocket video = connect("scrcpy_"+scid); LocalSocket control = connect("scrcpy_"+scid)) {
                     // Closing the Binder-owned stdin tears down the display.
@@ -62,7 +62,7 @@ public final class SecondaryDisplayMain {
                         try { while (System.in.read() != -1) {} }
                         catch (IOException ignored) {}
                         finally { close(video); close(control); }
-                    }, "nova-secondary-owner");
+                    }, "poco-secondary-owner");
                     owner.setDaemon(true); owner.start();
                     // Never forward, record, or expose the video/control sockets.
                     InputStream frames = video.getInputStream();

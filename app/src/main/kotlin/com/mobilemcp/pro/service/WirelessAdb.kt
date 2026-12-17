@@ -85,7 +85,7 @@ internal object WirelessAdb {
     @Volatile private var localEndpoint:String?=null
 
     // The same libadb Android discovery used by connectTls filters for this device.
-    // Retain its resolved port so Termux builds without mDNS can also connect.
+    // Retain its resolved port so guest builds without mDNS can also connect.
     private const val DISCOVERY_TIMEOUT = "LocalAdbDiscoveryTimeout"
     private class DiscoveryTimeout : java.util.concurrent.TimeoutException()
 
@@ -133,7 +133,7 @@ internal object WirelessAdb {
                 CertificateFactory.getInstance("X.509").generateCertificate(cert.inputStream())
         }
         val pair=KeyPairGenerator.getInstance("RSA").apply{initialize(2048)}.generateKeyPair()
-        val subject=X500Principal("CN=DroidPilot Nova")
+        val subject=X500Principal("CN=POCO")
         val now=System.currentTimeMillis()
         val holder=JcaX509v3CertificateBuilder(subject,BigInteger(160,java.security.SecureRandom()).abs().add(BigInteger.ONE),
             Date(now-86400000L),Date(now+315576000000L),subject,pair.public)

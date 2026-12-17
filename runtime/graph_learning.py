@@ -1,4 +1,4 @@
-#!/data/data/com.termux/files/usr/bin/python
+#!/usr/bin/env python3
 """Learn explicitly reviewed navigation edges, not arbitrary actions."""
 import ui_agent as u,graph_runner as gr,recipe_runner as rr
 import json,time,sys,fcntl,os,copy

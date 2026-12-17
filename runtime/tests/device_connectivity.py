@@ -1,37 +1,33 @@
-"""Read-only chain checks and a real app workflow. Invoke from the remote session."""
+"""Verify the live Android connection from Debian via POCO exec-android."""
 import argparse
 import subprocess
+import sys
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from device_production import run
+import poco_connect as poco
 from universal_runtime import Session
-import nova_connect as nova
 
 
 def verify(previous_boot, embedded):
     with Session() as session:
-        status = nova.inspect(session.call)  # No local repair, including ADB connect.
-        assert len(nova.agents()) == 1
-        assert status["rdc_process"] and status["listener"] == "RUNNING"
-        assert status["accessibility"] and status["window"]
-        state = session.call("capability", {"op": "connectivity"})
+        def capability(op):
+            return session.call("capability", {"op": op})
+        status = poco.inspect(session.call)
+        assert status["rdc_phase"] == "connected" and status["listener"] == "RUNNING"
+        assert status["accessibility"]["bound"]
+        state = capability("connectivity")
         if previous_boot is not None:
             assert state["boot_count"] > previous_boot
             assert state["bootstrap_event"] == "boot"
-        assert state["rdc_process_seen"] and state["companion_age_ms"] >= 0
-        assert state["embedded_shell"] and status["embedded_shell"]
-        target = nova.local_target(session.call("capability", {"op": "adb_status"}))
         if not embedded:
-            assert state["termux_adb_seen"] and status["termux_adb"] and target
-            assert session.call("capability", {"op": "adb_probe"})["outcome_verified"]
-        assert session.call("capability", {"op": "embedded_shell_probe"})["outcome_verified"]
-        uid = subprocess.check_output(["node", str(Path(nova.BASE) / "droidpilot-terminal.cjs"),
+            assert status["native_adb"] and capability("adb_probe")["outcome_verified"]
+        assert status["embedded_shell"] and capability("embedded_shell_probe")["outcome_verified"]
+        uid = subprocess.check_output(["node", str(poco.BASE / "droidpilot-terminal.cjs"),
                                        "-c", "id -u"], stdin=subprocess.DEVNULL, timeout=20, text=True)
         assert uid.strip() == "2000"
-        print(status, "boot", state["boot_count"], "event", state["bootstrap_event"],
-              "last companion report ms", state["companion_age_ms"])
-    run(target if not embedded else "embedded", embedded)
-    print("Verified remote workflow")
+        assert capability("computing")["runtime_ready"]
+        print(status, "boot", state["boot_count"], "event", state["bootstrap_event"])
 
 
 if __name__ == "__main__":

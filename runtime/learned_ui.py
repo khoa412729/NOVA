@@ -1,4 +1,4 @@
-#!/data/data/com.termux/files/usr/bin/python
+#!/usr/bin/env python3
 """Local visual templates and state-based, non-destructive fixture recipes."""
 import json,time,sys,pathlib,fcntl,math,base64
 import local_vision as lv

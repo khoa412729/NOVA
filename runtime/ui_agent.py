@@ -1,4 +1,4 @@
-#!/data/data/com.termux/files/usr/bin/python
+#!/usr/bin/env python3
 """Request-scoped UI driver; the caller decides actions using observed state."""
 import sys,json,time,pathlib,subprocess,fcntl,base64,re,os,math
 BASE=pathlib.Path(__file__).resolve().parent

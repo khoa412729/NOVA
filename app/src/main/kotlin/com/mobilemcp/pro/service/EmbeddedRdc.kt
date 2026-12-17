@@ -88,7 +88,7 @@ internal object EmbeddedRdc {
                 // A slow or unavailable guest must never delay the remote CLI.
                 Thread({
                     if (payload === host && ConnectionForegroundService.policy(app).allowed) VmStartup.resume(app)
-                }, "nova-debian-resume").start()
+                }, "poco-debian-resume").start()
             } catch (e:Exception) {
                 synchronized(this) {
                     if (id == attachment) {
@@ -254,7 +254,7 @@ internal object EmbeddedRdc {
         val app = c.applicationContext
         val action = p.get("action")?.asString ?: "status"
         if (action != "status" && ConnectionForegroundService.policy(app).manuallyStopped)
-            return NativeCapabilities.objectOf("error" to "NOVA_DISCONNECTED")
+            return NativeCapabilities.objectOf("error" to "POCO_DISCONNECTED")
         when (action) {
             "status" -> Unit
             "start" -> synchronized(this) {
@@ -274,7 +274,8 @@ internal object EmbeddedRdc {
             "authorize" -> pairing?.let {
                 c.startActivity(Intent(Intent.ACTION_VIEW,it).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             }
-            "vm_start" -> return VmStartup.start(app,p.get("foreground")?.asBoolean == true)
+            "vm_start" -> return VmStartup.start(app, p.get("foreground")?.asBoolean == true,
+                prepareDisplay = p.get("prepare_display")?.asBoolean == true)
             "vm_resume" -> VmStartup.setResume(app,p["enabled"].asBoolean)
             else -> {
                 val host = payload ?: return NativeCapabilities.objectOf("error" to "RUNTIME_NOT_READY","rdc_phase" to phase)

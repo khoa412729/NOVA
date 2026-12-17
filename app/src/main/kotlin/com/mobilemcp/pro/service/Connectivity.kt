@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
-import android.os.SystemClock
 import android.provider.Settings
 import com.google.gson.JsonObject
 
@@ -26,9 +25,6 @@ internal object Connectivity {
             cm.getNetworkCapabilities(it)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true
         }
     }
-    @Volatile private var companionAt = 0L
-    @Volatile private var remoteProcess = false
-    @Volatile private var termuxAdb = false
     private fun phase(c: Context) = prefs(c).getString("restore_phase", null) ?: "none"
     private fun record(c: Context, phase: String) {
         prefs(c).edit().putString("restore_phase", phase).apply()
@@ -81,11 +77,11 @@ internal object Connectivity {
 
     // Called with the ADB lock held, never during a borrowed stream. A setting
     // write is asynchronous. Give the OS until the next tick to finish stopping
-    // the listener. Persist the second half in case NOVA itself is replaced.
+    // the listener. Persist the second half in case POCO itself is replaced.
     @Synchronized fun discoveryTimedOut(c: Context) {
         if (!canWrite(c)) return
         val native = WirelessAdb.status(c)["connected"].asBoolean
-        if (!policy(c).shouldRefresh(phase(c), native, termuxAdb)) return
+        if (!policy(c).shouldRefresh(phase(c), native)) return
         if (!prefs(c).edit().putString("restore_phase", "rearming").commit()) return
         val result = request(c, 0, "rearming")
         if (result != "rearming") record(c, result)
@@ -106,11 +102,6 @@ internal object Connectivity {
                 configure(c, args["enabled"].asBoolean)
             }
             "restore" -> prepare(c, explicit = true)
-            "companion" -> {
-                remoteProcess = args["rdc_process"].asBoolean
-                termuxAdb = args["termux_adb"].asBoolean
-                companionAt = SystemClock.elapsedRealtime()
-            }
             "status" -> Unit
             else -> throw IllegalArgumentException("Unknown connectivity action")
         }
@@ -120,7 +111,6 @@ internal object Connectivity {
     fun status(c: Context): JsonObject {
         val state = policy(c)
         val pilot = c.getSharedPreferences("local_pilot", Context.MODE_PRIVATE)
-        val seen = companionAt
         return NativeCapabilities.objectOf(
             "autonomous" to state.enabled, "wifi" to state.wifi, "wireless_debugging" to state.wireless,
             "write_secure_settings" to canWrite(c), "restore_pending" to (state.enabled && state.pairedReconnect && (state.pending || phase(c) in setOf("requested", "refresh_requested"))),
@@ -128,8 +118,6 @@ internal object Connectivity {
             "embedded_shell" to state.shell, "native_adb" to WirelessAdb.status(c)["connected"].asBoolean,
             "boot_count" to boot(c),
             "bootstrap_event" to pilot.getString("last_bootstrap_event", "unknown"),
-            "bootstrap_ms" to pilot.getLong("last_bootstrap_ms", 0),
-            "companion_age_ms" to if (seen == 0L) -1L else SystemClock.elapsedRealtime() - seen,
-            "rdc_process_seen" to remoteProcess, "termux_adb_seen" to termuxAdb)
+            "bootstrap_ms" to pilot.getLong("last_bootstrap_ms", 0))
     }
 }
