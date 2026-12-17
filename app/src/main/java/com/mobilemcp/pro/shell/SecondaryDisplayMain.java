@@ -21,7 +21,26 @@ public final class SecondaryDisplayMain {
         throw new IOException("Display socket unavailable");
     }
     private static void close(LocalSocket s) { try { s.close(); } catch (IOException ignored) {} }
+    // scrcpy's fixed-length inject-touch-event message. The owner pipe is private
+    // to the authenticated shell. No socket listener or clipboard forwarding.
+    private static void consumeInput(LocalSocket control, boolean touch) throws IOException {
+        if (!touch) {
+            while (System.in.read() != -1) {}
+            return;
+        }
+        DataInputStream in = new DataInputStream(System.in);
+        OutputStream out = control.getOutputStream();
+        byte[] packet = new byte[32];
+        while (true) {
+            in.readFully(packet);
+            if (packet[0] != 2 || packet[1] < 0 || packet[1] > 2)
+                throw new IOException("Unsupported touch message");
+            out.write(packet);
+            out.flush();
+        }
+    }
     public static void main(String[] args) throws Exception {
+        boolean touch = args.length == 3 && "touch".equals(args[2]);
         File jar = File.createTempFile("poco-secondary-", ".jar", new File("/data/local/tmp"));
         try {
             try (ZipFile apk = new ZipFile(args[0])) {
@@ -51,7 +70,13 @@ public final class SecondaryDisplayMain {
                         String line;
                         while ((line = in.readLine()) != null) {
                             var match = id.matcher(line);
-                            if (match.find()) { System.out.println("DISPLAY_ID="+match.group(1)); System.out.flush(); }
+                            if (match.find()) {
+                                // The server has loaded its dex. Unlink its private staging copy
+                                // now, including when a later package replacement kills this owner.
+                                jar.delete();
+                                System.out.println("DISPLAY_ID=" + match.group(1) + (touch ? " TOUCH" : ""));
+                                System.out.flush();
+                            }
                         }
                     } catch (IOException ignored) {}
                 }, "poco-secondary-log");
@@ -59,12 +84,12 @@ public final class SecondaryDisplayMain {
                 try (LocalSocket video = connect("scrcpy_"+scid); LocalSocket control = connect("scrcpy_"+scid)) {
                     // Closing the Binder-owned stdin tears down the display.
                     Thread owner = new Thread(() -> {
-                        try { while (System.in.read() != -1) {} }
+                        try { consumeInput(control, touch); }
                         catch (IOException ignored) {}
                         finally { close(video); close(control); }
                     }, "poco-secondary-owner");
                     owner.setDaemon(true); owner.start();
-                    // Never forward, record, or expose the video/control sockets.
+                    // Do not record or forward video. Captures select this surface on demand.
                     InputStream frames = video.getInputStream();
                     byte[] discard = new byte[65536];
                     while (frames.read(discard) != -1) {}

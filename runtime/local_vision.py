@@ -22,6 +22,37 @@ def decoder():
     lib.tjDestroy.argtypes=[P];lib.tjDestroy.restype=I
     return lib
 
+class PNG(C.Structure):
+    _fields_=[("opaque",C.c_void_p)]+[(k,C.c_uint32) for k in ("version","width","height","format","flags","colormap_entries","warning_or_error")]+[("message",C.c_char*64)]
+
+def png_pixels(data):
+    lib=C.CDLL("libpng16.so.16")
+    lib.png_image_begin_read_from_memory.argtypes=[C.POINTER(PNG),C.c_void_p,C.c_size_t]
+    lib.png_image_finish_read.argtypes=[C.POINTER(PNG),C.c_void_p,C.c_void_p,C.c_int32,C.c_void_p]
+    lib.png_image_free.argtypes=[C.POINTER(PNG)]
+    p=PNG();p.version=1
+    if not lib.png_image_begin_read_from_memory(C.byref(p),data,len(data)):raise ValueError("Invalid PNG")
+    try:
+        p.format=2;w,h=p.width,p.height;buf=C.create_string_buffer(w*h*3)
+        if not lib.png_image_finish_read(C.byref(p),None,buf,0,None):raise ValueError("PNG decode failed")
+    finally:lib.png_image_free(C.byref(p))
+    return w,h,buf.raw
+
+def png_to_jpeg(data,quality=95):
+    w,h,buf=png_pixels(data)
+    j=decoder()
+    j.tjInitCompress.restype=C.c_void_p
+    j.tjCompress2.argtypes=[C.c_void_p,C.c_void_p,C.c_int,C.c_int,C.c_int,C.c_int,C.POINTER(C.c_void_p),C.POINTER(C.c_ulong),C.c_int,C.c_int,C.c_int]
+    j.tjFree.argtypes=[C.c_void_p];j.tjDestroy.argtypes=[C.c_void_p]
+    c=j.tjInitCompress();o=C.c_void_p();n=C.c_ulong()
+    if not c:raise RuntimeError("Encoder unavailable")
+    try:
+        if j.tjCompress2(c,buf,w,w*3,h,0,C.byref(o),C.byref(n),2,quality,0):raise RuntimeError("JPEG encode failed")
+        return C.string_at(o,n.value)
+    finally:
+        if o:j.tjFree(o)
+        j.tjDestroy(c)
+
 def image_dimensions(data):
     """Header-only geometry for explicit local files, not UI coordinate mapping."""
     if data.startswith(b"\x89PNG\r\n\x1a\n"):
@@ -42,14 +73,25 @@ def image_dimensions(data):
     return width,height
 
 def decode(data,scale=4):
-    if not data.startswith(b"\xff\xd8") or len(data)>1400000:raise ValueError("Invalid JPEG")
+    if scale not in (1,2,4,8):raise ValueError("Scale")
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        w,h,raw=png_pixels(data)
+        if scale==1:return w,h,raw
+        width=(w+scale-1)//scale
+        height=(h+scale-1)//scale
+        pixels=bytearray(width*height*3)
+        for out,y in enumerate(range(0,h,scale)):
+            row=raw[y*w*3:(y+1)*w*3]
+            for ch in range(3):
+                pixels[out*width*3+ch:(out+1)*width*3:3]=row[ch::scale*3]
+        return width,height,bytes(pixels)
+    if not data.startswith(b"\xff\xd8"):raise ValueError("Invalid JPEG or PNG")
     lib=decoder();src=C.create_string_buffer(data);h=lib.tjInitDecompress()
     if not h:raise RuntimeError("Decoder unavailable")
     try:
         w,y,sub,col=I(),I(),I(),I()
         if lib.tjDecompressHeader3(h,src,len(data),C.byref(w),C.byref(y),C.byref(sub),C.byref(col)):raise ValueError("Invalid header")
-        if not (1<=w.value<=4096 and 1<=y.value<=4096 and w.value*y.value<=10000000):raise ValueError("Image dimensions")
-        if scale not in (1,2,4,8):raise ValueError('Scale')
+        if min(w.value,y.value)<1:raise ValueError("Image dimensions")
         width=(w.value+scale-1)//scale;height=(y.value+scale-1)//scale
         dst=C.create_string_buffer(width*height*3)
         if lib.tjDecompress2(h,src,len(data),dst,width,width*3,height,0,2048):raise RuntimeError("Decode failed")

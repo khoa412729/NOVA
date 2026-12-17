@@ -40,7 +40,8 @@ def catalog():
             'sdk_entrypoint': '--virtual-sdk-session SERIAL PACKAGE',
             'sdk_operations': ['pinch', 'text_ascii'],
             'unicode': 'display_scoped_accessibility',
-            'automatic_routing': 'Preserve host and use physical controls only for the foreground target',
+            'automatic_routing': 'Isolated display via paired ADB or embedded shell. Explicit --physical-session for a foreground target.',
+            'paired_target': 'Use paired for the enrolled phone or specify its ADB target',
             'auto_entrypoint': '--auto-session SERIAL PACKAGE',
             'local_entrypoint': '--local-session SERIAL PACKAGE',
             'local_transport': 'embedded_shell_binder via authenticated terminal',
@@ -50,14 +51,9 @@ def catalog():
         'independent_bootstrap': {
             'entrypoint': '--bootstrap SERIAL',
             'transport': 'paired ADB',
-            'scope': 'unlocked Android; verified app and normal Start Server dialog; no credential read or change',
+            'scope': 'Open POCO with its existing enrollment and verify an authenticated ping',
+            'isolated': '--bootstrap-virtual SERIAL',
             'status': 'requires_paired_adb',
-        },
-        'peer_bridge': {
-            'transport': 'explicit LAN SSH key and pinned host',
-            'listener': '~/AI-Workspace/Runtime/PeerBridge/peer_listener.sh SECONDS',
-            'inbox_bridge': 'peer_bridge.py to-apk/from-apk',
-            'status': 'requires_peer',
         },
         'shared_runtime_primitives': {
             'isolated_surface': 'surface_display.ManagedSurfaceSession',
@@ -109,9 +105,8 @@ def discover():
     info["messenger_self_configured"]=bool(os.getenv("POCO_SELF_NAME") or os.getenv("NOVA_SELF_NAME") or (BASE/"messenger.local.json").is_file())
     info["perception"]={"tesseract":bool(shutil.which("tesseract")),
                         "languages":sorted(p.stem for p in (BASE/"native-tessdata").glob("*.traineddata"))}
-    info["virtual_backend"].update(embedded_helper=(BASE/"local-video-control.jar").is_file(),
-        focus_server=Path(os.environ.get("SCRCPY_SERVER_PATH",BASE/"scrcpy-focus-server")).is_file(),
-        external_adb=bool(shutil.which("adb")),scrcpy=bool(shutil.which("scrcpy")))
+    info["virtual_backend"].update(capture="android_surface", owner="installed_apk",
+                                      external_adb=bool(shutil.which("adb")))
     native=info["native"]={"connected":False}
     try:
         with rt.Session() as s:
@@ -374,14 +369,19 @@ def serve_virtual(serial,package,*,sdk_controls=False,auto=False,local=False,phy
             connection=pool.enter_context(rt.Session())
         return connection.call(action,params)
     if local:
-        import local_virtual_backend as lb
         route["transport"]="embedded_local"
-        sess=lb.LocalVirtualSession(serial,package)
-    else:sess=vb.PhysicalSession(serial,package,call=invoke) if physical else vb.VirtualSession(serial,package,sdk_controls=sdk_controls)
-    commands=["status","set_text","observe","act","job-run","close"] if physical else ["status","frame","tap","key","swipe","set_text","observe","act","job-run","recover","close"]+(["pinch","text_ascii"] if local else ["pinch","text_ascii"] if sdk_controls else [])
+    sess=(vb.PhysicalSession(serial,package,call=invoke) if physical else
+          vb.VirtualSession(serial,package,sdk_controls=sdk_controls,embedded=local))
     try:
         sess.__enter__()
-        print(json.dumps({"state":"READY","backend":route["backend"],"route":route,"display":sess.did,"package":package,"commands":commands,"sdk_controls":sdk_controls and not physical and not local}),flush=True)
+        commands=["status","set_text","observe","act","job-run","close"]
+        if not physical:
+            commands.extend(["frame","tap","key","swipe","recover"])
+            if sess.sdk_controls:
+                commands.append("text_ascii")
+                if sess.owner.touch:commands.append("pinch")
+            route["transport"]="embedded_local" if local else "paired_adb"
+        print(json.dumps({"state":"READY","backend":route["backend"],"route":route,"display":sess.did,"package":package,"commands":commands,"sdk_controls":"pinch" in commands}),flush=True)
         for line in sys.stdin:
             try:
                 req=json.loads(line);op=req.get("op")
@@ -398,9 +398,9 @@ def serve_virtual(serial,package,*,sdk_controls=False,auto=False,local=False,phy
                 elif op=="status":
                     a=sess.check();out={"display":sess.did,"package":package,"host":a.get(0),"uptime_ms":round((time.monotonic()-started)*1000)}
                 elif op=="frame":
-                    seq,im=sess.frame();p=Path(sess.tmp.name)/"latest.png"
-                    p.write_bytes(vb.png(im));p.chmod(0o600)
-                    out={"display":sess.did,"frame":seq,"path":str(p),"size":[im[0],im[1]],"read_only":True,"capture_backend":sess.frame_backend}
+                    seq,data=sess.capture();p=Path(sess.tmp.name)/"latest.png"
+                    p.write_bytes(data);p.chmod(0o600)
+                    out={"display":sess.did,"frame":seq,"path":str(p),"size":[sess.width,sess.height],"read_only":True,"capture_backend":sess.frame_backend}
                 elif op=="tap":out=sess.tap(req["x"],req["y"],req.get("source","touchscreen"))
                 elif op=="key":out=sess.key(req["key"])
                 elif op=="swipe":out=sess.swipe(req["x1"],req["y1"],req["x2"],req["y2"],req.get("duration",300))
@@ -438,7 +438,7 @@ def serve_virtual(serial,package,*,sdk_controls=False,auto=False,local=False,phy
         sess.close()
     close_result={"state":"CLOSED","display":sess.did,"remaining_displays":None}
     if not physical:
-        try:close_result["remaining_displays"]=sorted(lb.displays()) if local else sorted(vb.displays(serial))
+        try:close_result["remaining_displays"]=sorted(vb.surface.displays()) if local else sorted(vb.displays(sess.serial))
         except Exception as e:close_result["cleanup_verification_error"]=str(e)[:180]
     print(json.dumps(close_result),flush=True)
 
@@ -454,8 +454,8 @@ def run_plan(plan,identifier=None,source="direct"):
 
 def main():
     if len(sys.argv)==3 and sys.argv[1]=="--bootstrap-virtual":
-        import virtual_bootstrap
-        print(json.dumps(virtual_bootstrap.run(sys.argv[2]),ensure_ascii=False));return
+        import independent_bootstrap as bootstrap
+        print(json.dumps(bootstrap.run(sys.argv[2], virtual=True),ensure_ascii=False));return
     if len(sys.argv)==3 and sys.argv[1]=="--bootstrap":
         import independent_bootstrap as bootstrap
         print(json.dumps(bootstrap.run(sys.argv[2]),ensure_ascii=False));return

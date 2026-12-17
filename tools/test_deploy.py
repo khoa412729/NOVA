@@ -83,7 +83,7 @@ Display #81 (activities):
             raise subprocess.TimeoutExpired(cmd, 1)
         self.dev.installed.side_effect = [(self.base, "a" * 64)] + [(self.base, self.digest)] * 2
         with patch.object(subprocess, "run", side_effect=install) as run, \
-                patch.object(deploy, "secondary_display", return_value=contextlib.nullcontext(82)):
+                patch.object(deploy, "secondary_display", return_value=contextlib.nullcontext((82, None, False))):
             self.dev.release(self.apk, False, self.receipt, "abc")
         run.assert_called_once()
         self.assertEqual(self.activity, {0: ("foreground/.One", 20), 84: (deploy.TERMINAL, 7)})
@@ -93,7 +93,7 @@ Display #81 (activities):
         self.dev.installed.return_value = (self.base, "a" * 64)
         self.call.side_effect = lambda *args, **kw: dict(terminal=dict(display_id=81))
         with patch.object(subprocess, "run") as run, \
-                patch.object(deploy, "secondary_display", return_value=contextlib.nullcontext(82)), \
+                patch.object(deploy, "secondary_display", return_value=contextlib.nullcontext((82, None, False))), \
                 self.assertRaisesRegex(RuntimeError, "Install not verified"):
             self.dev.release(self.apk, False, self.receipt, "abc")
         run.assert_called_once()

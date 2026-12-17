@@ -124,7 +124,9 @@ def settings(session, display, android_version):
 
 def run(serial, embedded):
     if embedded:
-        from local_virtual_backend import LocalVirtualSession as factory, displays, shell
+        from functools import partial
+        from surface_display import displays, shell
+        factory = partial(vb.VirtualSession, embedded=True)
         version = shell("getprop ro.build.version.release", read_only=True)
     else:
         factory = vb.VirtualSession

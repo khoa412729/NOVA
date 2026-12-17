@@ -299,7 +299,7 @@ def search_download_row(c,name):
     if rish.is_file() and os.access(rish,os.X_OK):
         subprocess.run([str(rish),"-c","input keyevent 66"],capture_output=True,text=True,timeout=9,check=True)
     else:
-        from local_virtual_backend import shell
+        from surface_display import shell
         shell("input keyevent 66",timeout=9)
     a=e.a
     deadline=time.monotonic()+7

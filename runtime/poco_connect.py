@@ -1,5 +1,6 @@
 """POCO connection evidence and repair of the existing paired Debian ADB route."""
 import argparse
+import contextlib
 import ipaddress
 import json
 import os
@@ -115,6 +116,31 @@ def paired_target(config=None, native=None):
             return remember(target)
     raise RuntimeError("Paired device unavailable. Refresh the address from POCO with exec-android and poco_connect.py --connect.")
 
+
+@contextlib.contextmanager
+def android_client(target, runtime=BASE, timeout=20):
+    # Reuse the authenticated companion without a new TCP listener or copying its token.
+    with tempfile.TemporaryDirectory() as temp:
+        socket = temp + "/android.sock"
+        local = "localfilesystem:" + socket
+        p = subprocess.run(["adb", "-s", target] + ["forward", "--no-rebind", local, "tcp:8765"],
+                           capture_output=True, timeout=10)
+        if p.returncode:
+            raise RuntimeError("Paired ADB socket forwarding failed")
+        try:
+            def call(command, **params):
+                cmd = ["node", str(runtime / "droidpilot.cjs"), command, json.dumps(params)]
+                try:
+                    p = subprocess.run(cmd, env=dict(os.environ, POCO_ANDROID_SOCKET=socket),
+                                       stdin=subprocess.DEVNULL, capture_output=True,
+                                       text=True, timeout=timeout)
+                    reply = json.loads(p.stdout) if not p.returncode else {}
+                except (subprocess.TimeoutExpired, json.JSONDecodeError):
+                    return None
+                return reply.get("data") if reply.get("ok") else None
+            yield call
+        finally:
+            adb_output("-s", target, "forward", "--remove", local)
 
 def snapshot(core, catalog):
     """Keep the independent signals, including disconnected and unknown values."""

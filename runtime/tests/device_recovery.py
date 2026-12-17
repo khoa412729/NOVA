@@ -122,7 +122,7 @@ def lifecycle(serial, session, display, cancel):
 
 def recovery(serial, session, display):
     prior = display.did
-    child = display.decoder if getattr(display, "transport", None) == "embedded_local" else display.scrcpy
+    child = display.worker
     child.terminate()
     child.wait(timeout=5)
     assert display.needs_recreation()
@@ -144,7 +144,9 @@ if __name__ == "__main__":
     parser.add_argument("mode", choices=["rebind", "cancel", "adb", "embedded"])
     args = parser.parse_args()
     if args.mode == "embedded":
-        from local_virtual_backend import LocalVirtualSession as factory, displays
+        from functools import partial
+        from surface_display import displays
+        factory = partial(vb.VirtualSession, embedded=True)
     else:
         factory = vb.VirtualSession
         displays = lambda: vb.displays(args.serial)

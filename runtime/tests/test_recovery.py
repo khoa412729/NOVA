@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import MagicMock, Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import local_virtual_backend as local
+import surface_display as local
 import unified_runtime as runtime
 import universal_runtime as rt
 import virtual_backend as vb

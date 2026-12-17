@@ -39,8 +39,8 @@ def verify_image(call, raw):
 def test_ui(serial,embedded=False):
     factory=vb.VirtualSession
     if embedded:
-        from local_virtual_backend import LocalVirtualSession
-        factory=LocalVirtualSession
+        from functools import partial
+        factory=partial(vb.VirtualSession, embedded=True)
     with Session() as session:
         call=session.call
         host=call("ui-current")["package"]

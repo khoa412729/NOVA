@@ -3,7 +3,6 @@
 import argparse
 import contextlib
 import hashlib
-import json
 import os
 from pathlib import Path
 import re
@@ -14,27 +13,11 @@ import time
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "runtime"))
 import poco_connect as link
-from surface_display import secondary_display
+from surface_display import secondary_display, resumed_tasks as tasks, ACTIVITY_QUERY
 
 PACKAGE = "com.mobilemcp.pro"
 TERMINAL = "com.android.virtualization.terminal/.MainActivity"
 SERVICE = PACKAGE + "/.service.ConnectionForegroundService"
-
-
-def tasks(raw):
-    """Only resumed activities, indexed by logical display. Never use global focus."""
-    result = {}
-    current = None
-    for line in raw.splitlines():
-        display = re.match(r"^\s*Display #(\d+)\b", line)
-        if display:
-            current = int(display[1])
-        if current is None:
-            continue
-        activity = re.search(r"topResumedActivity=ActivityRecord\{\S+ u\d+ (\S+) t(\d+)", line)
-        if activity:
-            result[current] = (activity[1], int(activity[2]))
-    return result
 
 
 def write_receipt(path, **fields):
@@ -78,7 +61,7 @@ class Device:
         return link.adb_output("-s", self.target, "shell", *args, timeout=15)
 
     def activity(self):
-        return tasks(self.shell("dumpsys activity activities | grep -E '^Display #|topResumedActivity='"))
+        return tasks(self.shell(ACTIVITY_QUERY))
 
     def displays(self):
         return {int(v) for v in self.shell("cmd display get-displays -i").splitlines() if v.isdigit()}
@@ -93,30 +76,8 @@ class Device:
             raise RuntimeError("Could not read installed APK digest")
         return base, digest
 
-    @contextlib.contextmanager
     def client(self):
-        # Reuse the authenticated companion without a new TCP listener or copying its token.
-        with tempfile.TemporaryDirectory() as temp:
-            socket = temp + "/android.sock"
-            local = "localfilesystem:" + socket
-            p = subprocess.run(self.adb + ["forward", "--no-rebind", local, "tcp:8765"],
-                               capture_output=True, timeout=10)
-            if p.returncode:
-                raise RuntimeError("Paired ADB socket forwarding failed")
-            try:
-                def call(command, **params):
-                    cmd = ["node", str(self.runtime / "droidpilot.cjs"), command, json.dumps(params)]
-                    try:
-                        p = subprocess.run(cmd, env=dict(os.environ, POCO_ANDROID_SOCKET=socket),
-                                           stdin=subprocess.DEVNULL, capture_output=True,
-                                           text=True, timeout=self.timeout)
-                        reply = json.loads(p.stdout) if not p.returncode else {}
-                    except (subprocess.TimeoutExpired, json.JSONDecodeError):
-                        return None
-                    return reply.get("data") if reply.get("ok") else None
-                yield call
-            finally:
-                link.adb_output("-s", self.target, "forward", "--remove", local)
+        return link.android_client(self.target, self.runtime, self.timeout)
 
     def move(self, task, source, target):
         if (source <= 0 or target <= 0 or source == target
@@ -145,7 +106,7 @@ class Device:
         geometry = size[-1] + "/" + dpi[-1]
         displays = self.displays()
         managed = None
-        with secondary_display([*self.adb, "shell", "-T"], base, geometry, displays) as temporary:
+        with secondary_display([*self.adb, "shell", "-T"], base, geometry, displays) as (temporary, _, _):
             try:
                 self.move(task, src, temporary)
                 yield True
