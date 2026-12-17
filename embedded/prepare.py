@@ -5,7 +5,7 @@ import hashlib, json, os, pathlib, re, shutil, subprocess, sys, zipfile
 Path = pathlib.Path
 here = Path(__file__).resolve().parent
 runtime = here.parent / "runtime"
-native = os.environ.get("NOVA_NATIVE_PAYLOAD")
+native = os.environ.get("POCO_NATIVE_PAYLOAD") or os.environ.get("NOVA_NATIVE_PAYLOAD")
 prefix = Path(os.environ["PREFIX"]) if not native else None
 out = Path(sys.argv[1]).resolve()
 abi = "arm64-v8a"
@@ -25,7 +25,7 @@ if native:
         artifact = source_lib / name
         shutil.copyfile(artifact, lib / name)
     meta = "android arm64 (existing native payload)"
-    if not os.environ.get("NOVA_SCRCPY_SERVER"):
+    if not (os.environ.get("POCO_SCRCPY_SERVER") or os.environ.get("NOVA_SCRCPY_SERVER")):
         os.environ["NOVA_SCRCPY_SERVER"] = str(source / "assets" / "secondary-display" / "scrcpy-server.jar")
 else:
     for old in lib.glob("libnova_*.so"):
@@ -46,11 +46,11 @@ else:
     if not meta.startswith("android arm64 ") or tuple(map(int,meta.split()[-1].split("."))) < (24,5,0):
         raise SystemExit("Use an Android ARM64 build of Node >=24.5")
     collect(node, "libnova_node.so")
-    rg = Path(os.environ.get("NOVA_RIPGREP",prefix/"bin/rg"))
+    rg = Path(os.environ.get("POCO_RIPGREP") or os.environ.get("NOVA_RIPGREP",prefix/"bin/rg"))
     if rg.is_file():
         collect(rg,"libnova_rg.so")
         aliases["rg"] = "libnova_rg.so"
-    elif "NOVA_RIPGREP" in os.environ:
+    elif "POCO_RIPGREP" in os.environ or "NOVA_RIPGREP" in os.environ:
         raise FileNotFoundError(rg)
     else:
         print("No ripgrep supplied. RDC content search will be unavailable.",file=sys.stderr)
@@ -92,7 +92,7 @@ linux_only_packages = {
 }
 # Source maps are useful for debugging but not required by ordinary execution.
 # Keep them by default; a lean APK can omit them without altering the npm tree.
-omit_source_maps = os.environ.get("NOVA_OMIT_SOURCE_MAPS") == "1"
+omit_source_maps = os.environ.get("POCO_OMIT_SOURCE_MAPS",os.environ.get("NOVA_OMIT_SOURCE_MAPS")) == "1"
 with zipfile.ZipFile(assets/"nova-runtime.zip","w",compression=zipfile.ZIP_DEFLATED,compresslevel=6) as z:
     z.writestr("libraries.json",json.dumps(aliases))
     for root,folder in targets:
@@ -121,7 +121,7 @@ with (assets/"nova-runtime.zip").open("rb") as f:
 display_dir = assets / "secondary-display"
 display_dir.mkdir(exist_ok=True)
 display = display_dir / "scrcpy-server.jar"
-server = os.environ.get("NOVA_SCRCPY_SERVER")
+server = (os.environ.get("POCO_SCRCPY_SERVER") or os.environ.get("NOVA_SCRCPY_SERVER"))
 source = Path(server) if server else (runtime/"scrcpy-focus-server" if (runtime/"scrcpy-focus-server").is_file() else display)
 if source.is_file():
     expected = "1573ae4addb8c6f9a37e5edcdabf1498edfca8b1fd1cd49a849b490ba1fa21ec"

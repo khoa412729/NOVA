@@ -45,7 +45,7 @@ test("a closed connection, uncertain effect or mismatched response is never retr
  }
 });
 test("every wire name exists in the native router",()=>{
- const source=process.env.NOVA_SOURCE_ROOT || path.resolve(__dirname,"../..");
+ const source=process.env.POCO_SOURCE_ROOT || process.env.NOVA_SOURCE_ROOT || path.resolve(__dirname,"../..");
  const dir=path.resolve(source,"app/src/main/kotlin/com/mobilemcp/pro/service");
  const router=fs.readFileSync(path.join(dir,"UniversalExecutionCore.kt"),"utf8");
  const cases=router.slice(router.indexOf("when(r.command)"),router.indexOf("else -> fail(\"Unknown command"));

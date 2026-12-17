@@ -106,7 +106,7 @@ def discover():
     import shutil
     info=catalog()
     info["aliases"]=sorted(u.COMMANDS)
-    info["messenger_self_configured"]=bool(os.getenv("NOVA_SELF_NAME") or (BASE/"messenger.local.json").is_file())
+    info["messenger_self_configured"]=bool(os.getenv("POCO_SELF_NAME") or os.getenv("NOVA_SELF_NAME") or (BASE/"messenger.local.json").is_file())
     info["perception"]={"tesseract":bool(shutil.which("tesseract")),
                         "languages":sorted(p.stem for p in (BASE/"native-tessdata").glob("*.traineddata"))}
     info["virtual_backend"].update(embedded_helper=(BASE/"local-video-control.jar").is_file(),

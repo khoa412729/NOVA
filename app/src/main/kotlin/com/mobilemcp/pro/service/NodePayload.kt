@@ -86,7 +86,10 @@ internal class NodePayload private constructor(val home: File, val tree: File, v
                 put("PATH","$bin:/system/bin:/system/xbin")
                 put("LD_LIBRARY_PATH",bin)
                 put("OPENSSL_CONF","/dev/null")
-                put("NOVA",File(tree,"nova.cjs").path)
+                put("POCO",File(tree,"poco.cjs").path)
+                put("POCO_TERMINAL",File(tree,"droidpilot-terminal.cjs").path)
+                put("POCO_ANDROID",File(tree,"droidpilot.cjs").path)
+                put("NOVA",File(tree,"poco.cjs").path)
                 put("NOVA_TERMINAL",File(tree,"droidpilot-terminal.cjs").path)
                 put("NOVA_ANDROID",File(tree,"droidpilot.cjs").path)
                 put("NODE_OPTIONS","--require="+File(tree,"host.cjs").path)
@@ -162,7 +165,7 @@ internal class NodePayload private constructor(val home: File, val tree: File, v
 
     fun invoke(params: JsonObject): JsonObject {
         RequestDeadline.checkTime()
-        val child = process(File(tree,"nova.cjs").path,"--json").start()
+        val child = process(File(tree,"poco.cjs").path,"--json").start()
         val tracked = params.get("action")?.asString != "probe"
         if (tracked) active.add(child)
         val output = streams.submit<String> { child.inputStream.bufferedReader().use { it.readText() } }

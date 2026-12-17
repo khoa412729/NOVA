@@ -1,4 +1,4 @@
-name: NOVA native upstream rebuild
+name: POCO native upstream rebuild
 
 on:
   workflow_dispatch:

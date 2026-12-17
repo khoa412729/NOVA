@@ -18,9 +18,9 @@ android {
         applicationId = "com.mobilemcp.pro"
         minSdk = 30
         targetSdk = 34
-        versionCode = 126
+        versionCode = 127
         if (!universalApk) ndk { abiFilters.add("arm64-v8a") }
-        versionName = "5.2.8-nova"
+        versionName = "5.2.8-poco"
     }
 
     providers.gradleProperty("novaEmbeddedDir").orNull?.let { payload ->
@@ -73,13 +73,13 @@ dependencies {
 }
 
 // Export each successful debug build to shared Downloads.
-val downloadVersion = android.defaultConfig.versionName!!.removeSuffix("-nova")
+val downloadVersion = android.defaultConfig.versionName!!.removeSuffix("-poco")
 val debugApk = layout.buildDirectory.file("outputs/apk/debug/app-debug.apk")
 tasks.matching { it.name == "assembleDebug" }.configureEach {
     doLast {
         val folder = providers.gradleProperty("apkExportDirectory").orNull?.let { File(it).apply { mkdirs() } }
             ?: File("/sdcard/Download").takeIf { it.isDirectory && it.canWrite() } ?: return@doLast
-        val destination = File(folder, "DroidPilot-Nova-$downloadVersion$abiSuffix.apk")
+        val destination = File(folder, "POCO-$downloadVersion$abiSuffix.apk")
         debugApk.get().asFile.copyTo(destination, overwrite = true)
         logger.lifecycle("APK exported: "+destination.absolutePath+" ("+destination.length()+" bytes)")
     }

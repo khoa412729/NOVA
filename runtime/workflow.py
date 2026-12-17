@@ -3,7 +3,7 @@ import sys,json,subprocess,time,pathlib,fcntl,hashlib,tempfile
 BASE=pathlib.Path(__file__).resolve().parent
 def self_name():
     import os
-    name=os.environ.get("NOVA_SELF_NAME")
+    name=os.environ.get("POCO_SELF_NAME") or os.environ.get("NOVA_SELF_NAME")
     if not name:
         profile=BASE/"messenger.local.json"
         if profile.is_file(): name=json.loads(profile.read_text())["name"]

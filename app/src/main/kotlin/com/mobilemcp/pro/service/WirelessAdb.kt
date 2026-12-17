@@ -153,7 +153,7 @@ internal object WirelessAdb {
         return object:AbsAdbConnectionManager(){
             override fun getPrivateKey()=key
             override fun getCertificate()=cert
-            override fun getDeviceName()="DroidPilot-Nova"
+            override fun getDeviceName()="POCO"
         }.apply{
             setApi(Build.VERSION.SDK_INT)
             setTimeout(10,TimeUnit.SECONDS)

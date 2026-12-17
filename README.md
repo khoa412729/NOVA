@@ -1,30 +1,18 @@
-# NOVA
+# POCO
 
-NOVA brings Android device interaction, application management, perception and job execution into one project. The Android app provides the on-device tools and authenticated local service. The migrated Debian ARM64 workspace adds typed plans, file exchange, offline inference and virtual displays without a Termux installation.
+POCO (formerly NOVA) brings Android device interaction, application management, perception and job execution into one project. The Android app provides the on-device tools and authenticated local service. The migrated Debian ARM64 workspace adds typed plans, file exchange and virtual displays without a Termux installation.
 
 ## Current status — 17 December 2026
 
-**NOVA 5.2.7-nova (125, protocol 2) — operational PASS.** Installed APK independently matched release SHA-256; size 125,903,904 bytes. Android/RDC and Debian use the existing authenticated direct AVF SSH path, without the Termux app.
+POCO is the Android agent in Personal AI OS, alongside Zenny (Windows) and ACC (orchestration). NOVA is its historical name, not a separate agent. The installed 5.2.8-nova release at baseline a83d17f was verified at 88,695,840 bytes: Android 68/68, Python 29/29, Node transport 13/13 in the repository, generic isolated Settings navigation PASS and runner smoke PASS. The POCO naming changes in this source are not an installed-release claim.
 
-| Area | Current result |
-| --- | --- |
-| RDC, Accessibility, listener, Debian Python/Git | Live PASS; diagnostic empty; RDC restarts 0 |
-| DNS false diagnostic | RESOLVED — live regression PASS; DNS lookup and HTTPS 200 |
-| UI | Live observation PASS (48 nodes, verified bounds and snapshot); full interaction suite not rerun on 5.2.7 |
-| Lifecycle | Prior cold reboot and shutdown receipt PASS; port 18765 bridge retired; Termux removed |
-| Release build | 87/87 tests recorded (Android 67, Node host 7, transport 13); APK hash independently verified |
-| Terminal stuck-tab | RESOLVED — MONITORING, owner decision; exact hardware recovery not reproduced |
-| Native upstream | First build PASS, upload failed on colon in package filename; tar.gz fix fixture PASS. [Replacement CI](https://github.com/khoa412729/NOVA/actions/runs/49964052546) compiling at last check; artifact and binary compatibility pending |
+The package ID, signing identity, existing enrollment and private data paths are preserved for in-place upgrades. The canonical embedded CLI is `poco.cjs` / `$POCO`; older NOVA command and environment names remain compatible during migration. Historical receipts and native library identifiers are not rewritten. The current Debian workspace is `~/AI-Workspace/Runtime/POCO-Agent`.
 
-Real DNS fault recovery and the old transient missing-module cause remain unverified. Android permission revocation after Force Stop remains OS-managed. APK scan was scoped, not a device-wide inventory.
-
-**Evidence:** [5.2.7 acceptance and independent follow-up](docs/acceptance/2026-12-17-NOVA-5.2.7-DNS-Diagnostic.md) · [lifecycle and reboot](docs/acceptance/2026-12-17-NOVA-5.2.5-Remaining-Issues.md) · [direct AVF SSH](docs/acceptance/2026-12-17-NOVA-5.2.4-Direct-AVF-SSH.md) · [Termux independence](docs/acceptance/2026-12-16-NOVA-5.2.0-Termux-Independence.md).
-
-This section is the compact current-status entry point. [Past acceptance records](docs/acceptance/) and [audit history](docs/audits/README.md) retain dated evidence and original links, rather than serving as competing current status reports. Routine updates can be made here; detailed evidence is kept where it originates.
+Sharp WASM loads but PNG creation still times out. See [runtime knowledge](runtime/RUNTIME-LEARNED.md), [historical acceptance](docs/acceptance/) and [audit history](docs/audits/README.md).
 
 ## Use the Android app
 
-Open **Workspace** in DroidPilot Nova. The existing package and update identity are preserved.
+Open **Workspace** in POCO. The existing package and update identity are preserved.
 
 | Task | Where to go |
 | --- | --- |
@@ -39,23 +27,23 @@ Enable **Resume paired server after reconnect or update** to resume an already p
 
 ## Choose a runtime
 
-Select **NOVA** in Remote Desktop Commander for the app's persistent private workspace. The default shell is Android's app shell. Run these commands there. The Debian commands use the previously enrolled guest account through the private AVF link and pinned SSH host key.
+Select **POCO** (formerly NOVA) in Remote Desktop Commander for the app's persistent private workspace. The default shell is Android's app shell. Run these commands there. The Debian commands use the previously enrolled guest account through the private AVF link and pinned SSH host key.
 
 ```sh
-node "$NOVA" android core
-node "$NOVA" android capability '{"op":"computing","action":"status"}'
-node "$NOVA_TERMINAL" -c 'id -u' </dev/null
-node "$NOVA" exec 'python3 --version && git --version'
-node "$NOVA" pty 'bash -i'
+node "$POCO" android core
+node "$POCO" android capability '{"op":"computing","action":"status"}'
+node "$POCO_TERMINAL" -c 'id -u' </dev/null
+node "$POCO" exec 'python3 --version && git --version'
+node "$POCO" pty 'bash -i'
 ```
 
-**Device & tools → NOVA RDC** controls the app's remote client. **Debian · Linux Terminal** controls VM startup and provides an SSH check. Use the NOVA Debian guest for the migrated workspace, typed plans, models and Android builds. The old POCO Termux enrollment is historical.
+**Device & tools → POCO RDC** controls the app's remote client. **Debian · Linux Terminal** controls VM startup and provides an SSH check. Use the POCO Debian guest for the migrated workspace, typed plans, models and Android builds. The old POCO Termux enrollment is historical.
 
 ## Connectivity on POCO
 
 **Device & tools → Kết nối nền** shows native ADB, Embedded Shell and the age of the last Termux report. The remote process indicator is local evidence. A successful command from ChatGPT verifies the cloud connection. **Wireless ADB → Tự kết nối** controls preparation of the shell and restoration after boot or a Wi-Fi return. Android controls network trust and pairing.
 
-The former Termux connectivity controls are historical. The current lifecycle is managed by NOVA; the Android OS retains control of permissions and wireless trust.
+The former Termux connectivity controls are historical. The current lifecycle is managed by POCO; the Android OS retains control of permissions and wireless trust.
 
 ## Use the runtime
 
@@ -75,7 +63,7 @@ python unified_runtime.py --execute '[{"id":"ready","op":"interaction_status","a
 - `--auto-session SERIAL PACKAGE` selects a secondary display through paired ADB or the embedded shell. If the target is already active on the physical display, request `--physical-session` explicitly to work there. Use `--virtual-session` or `--local-session` for explicit transport selection.
 - `core` reports listener startup source and policy, the current Accessibility binding generation and counts for window captures, retries and recovered callbacks. Counters reset with the Android process.
 - A persistent session reconnects for the next request. When a display is recreated, use a fresh observation before acting. A `REOBSERVE_REQUIRED` response with `action_dispatched=false` confirms the requested input was withheld. If delivery is uncertain, check the job receipt or observe the actual app state before deciding what to do.
-- The optional Messenger self profile uses `NOVA_SELF_NAME` or a private `messenger.local.json` with a `name` field. The [local ACC adapter](runtime/ACC-mobile-contract.json) has no send action.
+- The optional Messenger self profile uses `POCO_SELF_NAME` or a private `messenger.local.json` with a `name` field. The [local ACC adapter](runtime/ACC-mobile-contract.json) has no send action.
 
 ### Shared runtime primitives
 

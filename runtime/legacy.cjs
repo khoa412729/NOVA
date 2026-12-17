@@ -18,7 +18,7 @@ function matches(n,p){
 }
 function selfName(){
  const file=path.join(__dirname,"messenger.local.json");
- const name=process.env.NOVA_SELF_NAME || (fs.existsSync(file)&&JSON.parse(fs.readFileSync(file,"utf8")).name);
+ const name=process.env.POCO_SELF_NAME || process.env.NOVA_SELF_NAME || (fs.existsSync(file)&&JSON.parse(fs.readFileSync(file,"utf8")).name);
  if(typeof name!=="string"||!name.trim())throw Error("Configure the Messenger self display name");
  return name.trim();
 }

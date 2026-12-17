@@ -2,6 +2,11 @@
 # Cached NOVA build without Gradle/Kotlin daemon listening ports.
 # Ordinary connected builds and arbitrary Debian commands remain unchanged.
 set -eu
+# POCO names are canonical; the existing build variables remain compatible.
+if [ -n "${POCO_ADB_DEPENDENCY_CACHE:-}" ]; then export NOVA_ADB_DEPENDENCY_CACHE="$POCO_ADB_DEPENDENCY_CACHE"; fi
+if [ -n "${POCO_BUILD_PAYLOAD:-}" ]; then export NOVA_BUILD_PAYLOAD="$POCO_BUILD_PAYLOAD"; fi
+if [ -n "${POCO_ENVIRONMENT_DIR:-}" ]; then export NOVA_ENVIRONMENT_DIR="$POCO_ENVIRONMENT_DIR"; fi
+if [ -n "${POCO_NATIVE_PAYLOAD:-}" ]; then export NOVA_NATIVE_PAYLOAD="$POCO_NATIVE_PAYLOAD"; fi
 cd "$(dirname "$0")/.."
 E="${NOVA_ENVIRONMENT_DIR:-$HOME/AI-Workspace/Environments}"
 export GRADLE_USER_HOME="${GRADLE_USER_HOME:-$E/gradle-home}"

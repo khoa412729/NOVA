@@ -39,7 +39,8 @@ function failure(r) {
 // deadline, request correlation and explicit pre-admission retry semantics.
 async function connect(token,port=8765) {
  if(!/^[0-9a-f]{64}$/.test(token))throw Error("Invalid token");
- const url=process.env.NOVA_ANDROID_SOCKET ? "ws+unix://"+process.env.NOVA_ANDROID_SOCKET+":/" : "ws://127.0.0.1:"+port;
+ const androidSocket=process.env.POCO_ANDROID_SOCKET || process.env.NOVA_ANDROID_SOCKET;
+ const url=androidSocket ? "ws+unix://"+androidSocket+":/" : "ws://127.0.0.1:"+port;
  const ws=new WS(url,{headers:{Authorization:"Bearer "+token},handshakeTimeout:5000,maxPayload:2097152});
  let pending=null;
  function settle(error,value) {
@@ -60,7 +61,7 @@ async function connect(token,port=8765) {
  // Read-only authenticated clock sample is independent of the guest wall
  // clock. The existing wire deadline stays absolute in Android's clock.
  let serverClock=null;
- if(process.env.NOVA_ANDROID_SOCKET){
+ if(androidSocket){
   try {
    const id=crypto.randomUUID(),start=performance.now();
    const sample=await new Promise((resolve,reject)=>{

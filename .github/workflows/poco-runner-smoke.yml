@@ -1,4 +1,4 @@
-name: NOVA POCO runner smoke
+name: POCO runner smoke
 
 on:
   workflow_dispatch:
@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   physical-poco:
-    runs-on: [self-hosted, Linux, ARM64, nova-poco]
+    runs-on: [self-hosted, Linux, ARM64, poco]
     steps:
       - name: Verify execution on enrolled ARM64 runner
         shell: bash
@@ -25,4 +25,4 @@ jobs:
           id -un
           git --version
           node --version
-          printf 'NOVA POCO runner smoke passed\n'
+          printf 'POCO runner smoke passed\n'

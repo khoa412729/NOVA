@@ -64,9 +64,10 @@ function neighborHosts(output,link) {
     .map(parts=>parts[0]).filter(host=>sameLink(host,link)))];
 }
 async function discoverGuest(link) {
-  if(!process.env.NOVA_TERMINAL)return [];
+  const terminal=process.env.POCO_TERMINAL || process.env.NOVA_TERMINAL;
+  if(!terminal)return [];
   try {
-    const {stdout}=await promisify(execFile)(process.execPath,[process.env.NOVA_TERMINAL,'-c',
+    const {stdout}=await promisify(execFile)(process.execPath,[terminal,'-c',
       'ip -4 neigh show dev '+link.name],{timeout:5000,maxBuffer:16384});
     return neighborHosts(stdout,link);
   } catch {return [];}
@@ -205,7 +206,7 @@ async function runWithAndroid(c, command, opts) {
   try {
     await promisify(c.openssh_forwardInStreamLocal.bind(c))(socketPath);
     forwarded=true;
-    return await run(c,'export NOVA_ANDROID_SOCKET='+shellQuote(socketPath)+';\n'+command,opts);
+    return await run(c,'export POCO_ANDROID_SOCKET='+shellQuote(socketPath)+' NOVA_ANDROID_SOCKET='+shellQuote(socketPath)+';\n'+command,opts);
   } finally {
     c.off('unix connection',onConnection);
     for(const socket of sockets)socket.destroy();
@@ -282,7 +283,7 @@ async function perform(p,stream=false,wake) {
       if(wake){
         const requested=await wake();
         wake=null;
-        if(requested)windowMs=Math.max(windowMs,Number(process.env.NOVA_VM_WAIT_MS||60000));
+        if(requested)windowMs=Math.max(windowMs,Number(process.env.POCO_VM_WAIT_MS||process.env.NOVA_VM_WAIT_MS||60000));
       }
       if(performance.now()-start+delay>windowMs)throw e;
       await sleep(delay);

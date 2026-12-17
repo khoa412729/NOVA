@@ -324,7 +324,7 @@ class OperationsActivity : AppCompatActivity() {
             val vm = compute.getAsJsonObject("terminal")
             val account = if (compute["enrollment_present"].asBoolean) "Đã lưu phiên" else "Chưa liên kết"
             val linux = if (compute["debian_configured"].asBoolean) "Đã cấu hình SSH" else "Chưa cấu hình SSH"
-            card("NOVA RDC", account+" · "+compute.field("rdc_phase")+"\nChạy trong ứng dụng NOVA") {
+            card("POCO RDC", account+" · "+compute.field("rdc_phase")+"\nChạy trong ứng dụng POCO") {
                 button(if (compute["enabled"].asBoolean) "Dừng RDC" else "Bật RDC") {
                     request({ action(if (compute["enabled"].asBoolean) "stop" else "start") }) { load() }
                 }
@@ -343,7 +343,7 @@ class OperationsActivity : AppCompatActivity() {
                     } }
                     button("Mở Linux Terminal") { startActivity(com.mobilemcp.pro.service.VmStartup.intent()) }
                     val enabled = vm["resume"].asBoolean
-                    button(if (enabled) "Tắt tự khởi động Debian" else "Khởi động Debian cùng NOVA") {
+                    button(if (enabled) "Tắt tự khởi động Debian" else "Khởi động Debian cùng POCO") {
                         request({ cap("computing","action" to "vm_resume","enabled" to !enabled) }) { load() }
                     }
                 }

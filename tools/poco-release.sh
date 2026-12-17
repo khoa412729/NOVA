@@ -1,5 +1,12 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
+# POCO names are canonical; the existing build variables remain compatible.
+if [ -n "${POCO_BUILD_PAYLOAD:-}" ]; then export NOVA_BUILD_PAYLOAD="$POCO_BUILD_PAYLOAD"; fi
+if [ -n "${POCO_ENVIRONMENT_DIR:-}" ]; then export NOVA_ENVIRONMENT_DIR="$POCO_ENVIRONMENT_DIR"; fi
+if [ -n "${POCO_NATIVE_PAYLOAD:-}" ]; then export NOVA_NATIVE_PAYLOAD="$POCO_NATIVE_PAYLOAD"; fi
+if [ -n "${POCO_OMIT_SOURCE_MAPS:-}" ]; then export NOVA_OMIT_SOURCE_MAPS="$POCO_OMIT_SOURCE_MAPS"; fi
+if [ -n "${POCO_RELEASE_KEYSTORE:-}" ]; then export NOVA_RELEASE_KEYSTORE="$POCO_RELEASE_KEYSTORE"; fi
+if [ -n "${POCO_RELEASE_KEY_ALIAS:-}" ]; then export NOVA_RELEASE_KEY_ALIAS="$POCO_RELEASE_KEY_ALIAS"; fi
 umask 077
 action=${1:?Usage: poco-release.sh build|sign|install|setup}
 config="${XDG_CONFIG_HOME:-$HOME/.config}/nova-release"
@@ -46,8 +53,8 @@ if [[ "$action" == setup ]]; then setup; exit; fi
 sha="$(git rev-parse HEAD)"
 out="$releases/ci/$sha"
 mkdir -p "$out"
-unsigned="$out/NOVA-$sha-unsigned.apk"
-signed="$out/NOVA-$sha-arm64.apk"
+unsigned="$out/POCO-$sha-unsigned.apk"
+signed="$out/POCO-$sha-arm64.apk"
 reference="$releases/NOVA-5.2.7-arm64.apk"
 cert() {
   "$signer" verify --print-certs "$1" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p'
@@ -123,12 +130,12 @@ case "$action" in
     # saved preferences. Do not launch the physical UI or force-start it.
     for i in $(seq 1 30); do
       if adb -s "$target" shell dumpsys activity services "$pkg/.service.ConnectionForegroundService" | grep -q 'isForeground=true'; then
-        printf 'APK_INSTALLED_SHA256=%s\nNOVA_FOREGROUND_SERVICE=ready\n' "$installed" | tee "$out/deploy.receipt"
+        printf 'APK_INSTALLED_SHA256=%s\nPOCO_FOREGROUND_SERVICE=ready\n' "$installed" | tee "$out/deploy.receipt"
         exit 0
       fi
       sleep 2
     done
-    printf 'APK_INSTALLED_SHA256=%s\nNOVA_FOREGROUND_SERVICE=unverified\n' "$installed" | tee "$out/deploy.receipt"
+    printf 'APK_INSTALLED_SHA256=%s\nPOCO_FOREGROUND_SERVICE=unverified\n' "$installed" | tee "$out/deploy.receipt"
     exit 1
     ;;
   *) echo "Unknown stage: $action"; exit 2 ;;

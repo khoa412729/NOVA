@@ -12,7 +12,8 @@ const ttyRaw = useTTY && process.stdin.isTTY && typeof process.stdin.setRawMode 
 function restoreTTY() { if(ttyRaw)process.stdin.setRawMode(false); }
 process.on("exit",restoreTTY);
 const argv = args[0] === "-c" ? ["/system/bin/sh","-c",args.slice(1).join(" ")] : args.length ? args : ["/system/bin/sh"];
-const endpoint = process.env.NOVA_ANDROID_SOCKET ? "ws+unix://"+process.env.NOVA_ANDROID_SOCKET+":/" : "ws://127.0.0.1:"+(process.env.POCO_PORT || 8765);
+const androidSocket=process.env.POCO_ANDROID_SOCKET || process.env.NOVA_ANDROID_SOCKET;
+const endpoint = androidSocket ? "ws+unix://"+androidSocket+":/" : "ws://127.0.0.1:"+(process.env.POCO_PORT || 8765);
 const ws = new WS(endpoint,{headers:{Authorization:"Bearer "+token},handshakeTimeout:5000});
 let done=false;
 const send = (op,extra={}) => { if(!done && ws.readyState===WS.OPEN)ws.send(JSON.stringify({command:"terminal",params:{op,...extra}})); };

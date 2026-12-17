@@ -66,7 +66,7 @@ if(process.env.DC_REMOTE_DEVICE==='true' &&
     } finally { publish(children.every(ch=>ch.exitCode!==null||ch.signalCode!==null)?'completed':'partial',results);process.exit(0); }
   });
 }
-os.hostname = () => process.env.NOVA_DEVICE_NAME || 'NOVA';
+os.hostname = () => process.env.POCO_DEVICE_NAME || process.env.NOVA_DEVICE_NAME || 'POCO';
 require('node:module').syncBuiltinESMExports();
 process.umask(0o077);
 const file = path.join(home,'.nova-rdc-state');
