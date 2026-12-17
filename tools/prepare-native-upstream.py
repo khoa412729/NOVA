@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Prepare NOVA's native payload from a verified upstream build artifact."""
+"""Prepare POCO's native payload from a verified upstream build artifact."""
 import argparse
 import hashlib
 import json
 import pathlib
-import re
+import sys
 import shutil
 import subprocess
 import tarfile
@@ -12,9 +12,8 @@ import tempfile
 import zipfile
 
 P = pathlib.Path
-def sha(path):
-    with path.open("rb") as f:
-        return hashlib.file_digest(f, "sha256").hexdigest()
+sys.path.insert(0, str(P(__file__).resolve().parents[1]))
+from embedded.prepare import collect_native, sha, DISPLAY_SHA256
 
 def prepare(archive, expected, base, out):
     if sha(archive) != expected:
@@ -22,10 +21,13 @@ def prepare(archive, expected, base, out):
     if base.resolve() == out.resolve():
         raise ValueError("Prepare the new native payload separately")
     out.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix="nova-native-", dir=out.parent) as work:
+    with tempfile.TemporaryDirectory(prefix="poco-native-", dir=out.parent) as work:
         w = P(work)
-        with zipfile.ZipFile(archive) as z, z.open("nova-arm64-upstream-candidate.tar.gz") as f:
-            with tarfile.open(fileobj=f, mode="r|gz") as t:
+        with zipfile.ZipFile(archive) as z:
+            name = "poco-arm64-upstream-candidate.tar.gz"
+            if name not in z.namelist():
+                name = "nova-arm64-upstream-candidate.tar.gz"
+            with z.open(name) as f, tarfile.open(fileobj=f, mode="r|gz") as t:
                 for m in t:
                     if m.isdir():
                         continue
@@ -61,29 +63,14 @@ def prepare(archive, expected, base, out):
         staged = w / "payload"
         lib = staged / "libs/arm64-v8a"
         lib.mkdir(parents=True)
-        aliases = {}
-        platform = {"libc.so", "libm.so", "libdl.so", "liblog.so", "libandroid.so"}
-        def collect(src, dest):
-            shutil.copyfile(src, lib / dest)
-            for needed in re.findall(r"\(NEEDED\).*?\[([^\]]+)\]", subprocess.check_output(
-                ["readelf", "-d", str(src)], text=True
-            )):
-                if needed in platform or needed in aliases:
-                    continue
-                name = "libnova_" + re.sub(r"[^a-zA-Z0-9_]", "_", needed) + ".so"
-                aliases[needed] = name
-                collect(prefix / "lib" / needed, name)
-        collect(prefix / "bin/node", "libnova_node.so")
-        collect(prefix / "bin/rg", "libnova_rg.so")
-        aliases["rg"] = "libnova_rg.so"
-        assets = staged / "assets"
-        (assets / "secondary-display").mkdir(parents=True)
-        with zipfile.ZipFile(assets / "nova-runtime.zip", "w") as z:
-            z.writestr("libraries.json", json.dumps(aliases))
-        shutil.copyfile(base / "assets/secondary-display/scrcpy-server.jar",
-                        assets / "secondary-display/scrcpy-server.jar")
-        for name in ("clean", "js"):
-            (staged / name).symlink_to((base / name).resolve(), target_is_directory=True)
+        aliases = collect_native(prefix, lib, prefix / "bin/rg")
+        (staged / "libraries.json").write_text(json.dumps(aliases, sort_keys=True))
+        relative = P("assets/secondary-display/scrcpy-server.jar")
+        display = base if base.is_file() else base / relative
+        if sha(display) != DISPLAY_SHA256:
+            raise ValueError("Secondary display server checksum mismatch")
+        (staged / relative).parent.mkdir(parents=True)
+        shutil.copyfile(display, staged / relative)
         receipt = {
             "upstream_commit": (evidence / "upstream-commit.txt").read_text().strip(),
             "artifact_sha256": expected,

@@ -1,135 +1,214 @@
 #!/usr/bin/env python3
-"""Build a private ARM64 APK payload from a Bionic Node and two clean npm trees."""
-import hashlib, json, os, pathlib, re, shutil, subprocess, sys, zipfile
+"""Assemble the Android payload from the pinned Bionic libraries and one npm lock."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import zipfile
 
-Path = pathlib.Path
-here = Path(__file__).resolve().parent
-runtime = here.parent / "runtime"
-native = os.environ.get("POCO_NATIVE_PAYLOAD") or os.environ.get("NOVA_NATIVE_PAYLOAD")
-prefix = Path(os.environ["PREFIX"]) if not native else None
-out = Path(sys.argv[1]).resolve()
-abi = "arm64-v8a"
-lib, assets = out / "libs" / abi, out / "assets"
-lib.mkdir(parents=True, exist_ok=True)
-assets.mkdir(parents=True, exist_ok=True)
-if native:
-    source = Path(native).resolve()
-    if source == out:
-        raise ValueError("Use a separate output for payload regeneration")
-    source_lib = source / "libs" / abi
-    with zipfile.ZipFile(source / "assets" / "nova-runtime.zip") as previous:
-        aliases = json.loads(previous.read("libraries.json"))
-    for old in lib.glob("libnova_*.so"):
-        old.unlink()
-    for name in {"libnova_node.so", *aliases.values()}:
-        artifact = source_lib / name
-        shutil.copyfile(artifact, lib / name)
-    meta = "android arm64 (existing native payload)"
-    if not (os.environ.get("POCO_SCRCPY_SERVER") or os.environ.get("NOVA_SCRCPY_SERVER")):
-        os.environ["NOVA_SCRCPY_SERVER"] = str(source / "assets" / "secondary-display" / "scrcpy-server.jar")
-else:
-    for old in lib.glob("libnova_*.so"):
-        old.unlink()
+HERE = Path(__file__).resolve().parent
+ABI = "arm64-v8a"
+DISPLAY_SHA256 = "1573ae4addb8c6f9a37e5edcdabf1498edfca8b1fd1cd49a849b490ba1fa21ec"
+SYSTEM_LIBS = {"libc.so", "libm.so", "libdl.so", "liblog.so", "libandroid.so"}
+
+
+def setting(name, default=None):
+    return os.environ.get("POCO_" + name) or os.environ.get("NOVA_" + name) or default
+
+
+def sha(path):
+    with path.open("rb") as f:
+        return hashlib.file_digest(f, "sha256").hexdigest()
+
+
+def check_abi(path):
+    # ELF64, little endian, EM_AARCH64. Android loads these from the signed APK.
+    with path.open("rb") as f:
+        header = f.read(20)
+    if header[:6] != b"\x7fELF\x02\x01" or header[18:20] != b"\xb7\x00":
+        raise ValueError(f"Expected ARM64 ELF: {path.name}")
+
+
+def collect_native(prefix, lib, rg=None):
+    """Follow DT_NEEDED once for both the upstream rebuild and local Bionic builds."""
     aliases = {}
-    def collect(file, dest):
-        info = subprocess.check_output(["readelf", "-d", file], text=True)
-        shutil.copyfile(file, lib / dest)
-        for name in re.findall(r"\(NEEDED\).*?\[([^\]]+)\]", info):
-            if name in aliases or name in ("libc.so","libm.so","libdl.so","liblog.so","libandroid.so"):
-                continue
-            artifact = "libnova_" + re.sub(r"[^a-zA-Z0-9_]", "_", name) + ".so"
-            aliases[name] = artifact
-            collect(prefix / "lib" / name, artifact)
 
-    node = prefix / "bin/node"
-    meta = subprocess.check_output([node,"-p","[process.platform,process.arch,process.versions.node].join(' ')"],text=True).strip()
-    if not meta.startswith("android arm64 ") or tuple(map(int,meta.split()[-1].split("."))) < (24,5,0):
-        raise SystemExit("Use an Android ARM64 build of Node >=24.5")
-    collect(node, "libnova_node.so")
-    rg = Path(os.environ.get("POCO_RIPGREP") or os.environ.get("NOVA_RIPGREP",prefix/"bin/rg"))
-    if rg.is_file():
-        collect(rg,"libnova_rg.so")
-        aliases["rg"] = "libnova_rg.so"
-    elif "POCO_RIPGREP" in os.environ or "NOVA_RIPGREP" in os.environ:
-        raise FileNotFoundError(rg)
+    def collect(path, name):
+        check_abi(path)
+        shutil.copyfile(path, lib / name)
+        info = subprocess.check_output(["readelf", "-d", path], text=True)
+        for needed in re.findall(r"\(NEEDED\).*?\[([^\]]+)\]", info):
+            if needed in SYSTEM_LIBS or needed in aliases:
+                continue
+            alias = "libpoco_" + re.sub(r"[^a-zA-Z0-9_]", "_", needed) + ".so"
+            if alias in aliases.values():
+                raise ValueError("Conflicting native library names")
+            aliases[needed] = alias
+            collect(prefix / "lib" / needed, alias)
+
+    collect(prefix / "bin/node", "libpoco_node.so")
+    if rg is not None:
+        collect(rg, "libpoco_rg.so")
+        aliases["rg"] = "libpoco_rg.so"
+    return aliases
+
+
+def reuse_native(source, lib):
+    manifest = source / "native-provenance.json"
+    expected = json.loads(manifest.read_text())["native_files"] if manifest.is_file() else None
+    mapping = source / "libraries.json"
+    if mapping.is_file():
+        names = json.loads(mapping.read_text())
     else:
-        print("No ripgrep supplied. RDC content search will be unavailable.",file=sys.stderr)
-# Only clean install directories with public lockfile entries. Never package a user home.
-targets = [(out/"clean", ""), (out/"js","compute/")]
-for root, folder in targets:
-    root.mkdir(exist_ok=True)
+        # Previously verified payloads carry the SONAME mapping inside the ZIP.
+        archives = [source / "assets" / (prefix + "-runtime.zip") for prefix in ("poco", "nova")]
+        with zipfile.ZipFile(next(p for p in archives if p.is_file())) as z:
+            names = json.loads(z.read("libraries.json"))
+    inputs = source / "libs" / ABI
+    node = "libpoco_node.so" if (inputs / "libpoco_node.so").is_file() else "libnova_node.so"
+    native = {node, *names.values()}
+    if expected is not None and set(expected) != native:
+        raise ValueError("Native input set differs from provenance")
+
+    def canonical(name):
+        return name.replace("libnova_", "libpoco_", 1)
+
+    for name in sorted(native):
+        if not re.fullmatch(r"lib(?:poco|nova)_[a-zA-Z0-9_]+\.so", name):
+            raise ValueError("Invalid native alias")
+        path = inputs / name
+        check_abi(path)
+        if expected is not None and sha(path) != expected[name]:
+            raise ValueError(f"Native digest mismatch: {name}")
+        dest = lib / canonical(name)
+        # The input is immutable. Unlink the old staging name before replacing it.
+        try:
+            os.link(path, dest)
+        except OSError:
+            shutil.copyfile(path, dest)
+    return {k: canonical(v) for k, v in names.items()}
+
+
+def dependencies(root):
+    root.mkdir(parents=True, exist_ok=True)
+    lock = json.loads((HERE / "package-lock.json").read_text())
+    entries = lock["packages"]
+    for key, entry in entries.items():
+        if key and (not entry.get("integrity") or not entry.get("resolved", "").startswith("https://registry.npmjs.org/")):
+            raise ValueError("Expected pinned public npm package: " + key)
+    required = {key for key, entry in entries.items() if key and not entry.get("optional")}
+    # These are optional to upstream desktop packages, but required on Bionic.
+    required.update(("node_modules/@img/sharp-wasm32", "node_modules/@emnapi/runtime"))
+
+    def incomplete():
+        for key in sorted(required):
+            try:
+                package = json.loads((root / key / "package.json").read_text())
+                if package["version"] != entries[key]["version"]:
+                    return key
+            except (OSError, ValueError, KeyError):
+                return key
+
     changed = False
-    for name in ("package.json","package-lock.json"):
-        expected = here / root.name / name
-        installed = root / name
-        if not installed.exists() or installed.read_bytes() != expected.read_bytes():
-            shutil.copyfile(expected,installed)
+    for name in ("package.json", "package-lock.json"):
+        target = root / name
+        if not target.exists() or target.read_bytes() != (HERE / name).read_bytes():
+            shutil.copyfile(HERE / name, target)
             changed = True
-    lock = json.loads((root/"package-lock.json").read_text())
-    for key, entry in lock["packages"].items():
-        if key and (not entry.get("integrity") or not entry.get("resolved","").startswith("https://registry.npmjs.org/")):
-            raise ValueError("Expected public npm integrity metadata for " + key)
-    # An interrupted npm ci may leave a directory and a matching lockfile.
-    # Rebuild that tree if any required locked package is absent.
-    required = [key for key, entry in lock["packages"].items()
-                if key and not entry.get("optional")]
-    def missing_packages():
-        return [key for key in required if not (root/key/"package.json").is_file()]
-    if changed or missing_packages() or not (root/"node_modules").exists():
-        subprocess.run(["npm","ci","--ignore-scripts","--no-fund","--no-audit"],cwd=root,check=True)
-    missing = missing_packages()
+    if changed or incomplete():
+        subprocess.run(["npm", "ci", "--ignore-scripts", "--no-fund", "--no-audit"], cwd=root, check=True)
+    missing = incomplete()
     if missing:
-        raise RuntimeError("Incomplete npm installation: " + ", ".join(missing[:10]))
-    print(root.name, "required npm packages", len(required), "verified")
-# This archive is used by the Android/Bionic Node process. The Debian guest
-# has its own runtime and is reached via SSH. Keep Sharp WASM and native rg.
-linux_only_packages = {
-    ("@img", "sharp-libvips-linux-arm64"),
-    ("@img", "sharp-libvips-linuxmusl-arm64"),
-    ("@img", "sharp-linux-arm64"),
-    ("@img", "sharp-linuxmusl-arm64"),
-    ("@vscode", "ripgrep-linux-arm64"),
-}
-# Source maps are useful for debugging but not required by ordinary execution.
-# Keep them by default; a lean APK can omit them without altering the npm tree.
-omit_source_maps = os.environ.get("POCO_OMIT_SOURCE_MAPS",os.environ.get("NOVA_OMIT_SOURCE_MAPS")) == "1"
-with zipfile.ZipFile(assets/"nova-runtime.zip","w",compression=zipfile.ZIP_DEFLATED,compresslevel=6) as z:
-    z.writestr("libraries.json",json.dumps(aliases))
-    for root,folder in targets:
-        for path in sorted((root/"node_modules").rglob("*")):
-            if path.is_symlink() or not path.is_file() or ".bin" in path.parts:
-                continue
-            if path.name in (".npmrc",".env","device.json","droidpilot.token"):
-                raise ValueError("Unexpected credential file in npm tree")
-            relative = path.relative_to(root)
-            if relative.parts[1:3] in linux_only_packages:
-                continue
-            if omit_source_maps and path.suffix == ".map":
-                continue
-            z.write(path,folder+relative.as_posix())
-    for path in here.glob("*.cjs"):
-        if path.name == "compute.cjs": continue
-        z.write(path,path.name)
-    for name in ["droidpilot.cjs","droidpilot-terminal.cjs","commands.json","legacy.cjs"]:
-        z.write(runtime/name,name)
-    z.write(here/"compute.cjs","compute/compute.cjs")
-with (assets/"nova-runtime.zip").open("rb") as f:
-    digest=hashlib.file_digest(f,"sha256").hexdigest()
-(assets/"nova-runtime.sha256").write_text(digest)
-# The same audited secondary-display server used by the existing POCO virtual backend.
-# It is a build input, never read from Termux at runtime.
-display_dir = assets / "secondary-display"
-display_dir.mkdir(exist_ok=True)
-display = display_dir / "scrcpy-server.jar"
-server = (os.environ.get("POCO_SCRCPY_SERVER") or os.environ.get("NOVA_SCRCPY_SERVER"))
-source = Path(server) if server else (runtime/"scrcpy-focus-server" if (runtime/"scrcpy-focus-server").is_file() else display)
-if source.is_file():
-    expected = "1573ae4addb8c6f9a37e5edcdabf1498edfca8b1fd1cd49a849b490ba1fa21ec"
-    with source.open("rb") as f:
-        if hashlib.file_digest(f,"sha256").hexdigest() != expected:
-            raise ValueError("Secondary display build input differs from the audited server")
-    if source.resolve()!=display.resolve(): shutil.copyfile(source,display)
-    print("Secondary display server",expected)
-else:
-    raise FileNotFoundError("Supply the audited secondary display server with NOVA_SCRCPY_SERVER")
-print(meta, "libraries",len(aliases),"archive",digest)
+        raise RuntimeError("Incomplete npm installation: " + missing)
+    # Names, host architectures and npm's optional selections vary across builders.
+    excluded = set()
+    for key, entry in entries.items():
+        for field, value in (("os", "android"), ("cpu", "arm64")):
+            allowed = entry.get(field, [])
+            if "!" + value in allowed or (any(not a.startswith("!") for a in allowed) and value not in allowed):
+                excluded.add(key)
+    return entries, excluded
+
+
+def archive(root, assets, aliases):
+    entries, excluded = dependencies(root)
+    omit_maps = setting("OMIT_SOURCE_MAPS") == "1"
+    runtime = HERE.parent / "runtime"
+    with tempfile.TemporaryDirectory(dir=assets.parent) as work:
+        path = Path(work) / "poco-runtime.zip"
+        with zipfile.ZipFile(path, "w") as z:
+            def write(name, data):
+                # Stable timestamps allow reuse of an unchanged extracted runtime.
+                z.writestr(zipfile.ZipInfo(name), data, compress_type=zipfile.ZIP_DEFLATED, compresslevel=6)
+            write("libraries.json", json.dumps(aliases, sort_keys=True))
+            for folder, dirs, files in os.walk(root / "node_modules"):
+                base = Path(folder)
+                rel = base.relative_to(root)
+                dirs[:] = sorted(d for d in dirs if d != ".bin" and (rel / d).as_posix() not in excluded)
+                if base.name == "node_modules":
+                    # Ignore unrelated, stale installs. A scope contains package subdirectories.
+                    dirs[:] = [d for d in dirs if d.startswith("@") or (rel / d).as_posix() in entries]
+                elif base.parent.name == "node_modules" and base.name.startswith("@"):
+                    dirs[:] = [d for d in dirs if (rel / d).as_posix() in entries]
+                for name in sorted(files):
+                    f = base / name
+                    if f.is_symlink() or name == ".package-lock.json" or (omit_maps and f.suffix == ".map"):
+                        continue
+                    if name in (".npmrc", ".env", "device.json", "droidpilot.token"):
+                        raise ValueError("Unexpected credential file in npm tree")
+                    write((rel / name).as_posix(), f.read_bytes())
+            for f in sorted(HERE.glob("*.cjs")):
+                write(("compute/" if f.name == "compute.cjs" else "") + f.name, f.read_bytes())
+            for name in ("droidpilot.cjs", "droidpilot-terminal.cjs", "commands.json", "legacy.cjs"):
+                write(name, (runtime / name).read_bytes())
+        digest = sha(path)
+        path.replace(assets / path.name)
+        (assets / "poco-runtime.sha256").write_text(digest)
+    return digest
+
+
+def prepare(out):
+    native = setting("NATIVE_PAYLOAD")
+    source = Path(native).resolve() if native else None
+    if source == out:
+        raise ValueError("Keep immutable native inputs separate from generated files")
+    lib, assets = out / "libs" / ABI, out / "assets"
+    lib.mkdir(parents=True, exist_ok=True)
+    assets.mkdir(parents=True, exist_ok=True)
+    for pattern in ("libpoco_*.so", "libnova_*.so"):
+        for old in lib.glob(pattern):
+            old.unlink()
+    if source:
+        aliases = reuse_native(source, lib)
+    else:
+        prefix = Path(os.environ["PREFIX"])
+        node = prefix / "bin/node"
+        meta = subprocess.check_output([node, "-p", "[process.platform,process.arch,process.versions.node].join(' ')"], text=True).strip()
+        if not meta.startswith("android arm64 ") or tuple(map(int, meta.split()[-1].split("."))) < (24, 5, 0):
+            raise SystemExit("Use an Android ARM64 build of Node >=24.5")
+        rg = Path(setting("RIPGREP", prefix / "bin/rg"))
+        if not rg.is_file() and not setting("RIPGREP"):
+            print("No ripgrep supplied. RDC content search will be unavailable.", file=sys.stderr)
+            rg = None
+        aliases = collect_native(prefix, lib, rg)
+    display = assets / "secondary-display/scrcpy-server.jar"
+    display.parent.mkdir(exist_ok=True)
+    default = source / "assets/secondary-display/scrcpy-server.jar" if source else HERE.parent / "runtime/scrcpy-focus-server"
+    server = Path(setting("SCRCPY_SERVER", default if default.is_file() else display))
+    if not server.is_file() or sha(server) != DISPLAY_SHA256:
+        raise ValueError("Supply the audited display server via POCO_SCRCPY_SERVER")
+    if server.resolve() != display.resolve():
+        shutil.copyfile(server, display)
+    digest = archive(out / "npm", assets, aliases)
+    for suffix in ("zip", "sha256"):
+        (assets / f"nova-runtime.{suffix}").unlink(missing_ok=True)
+    print("POCO ARM64 libraries", len(aliases) + 1, "archive", digest)
+
+
+if __name__ == "__main__":
+    prepare(Path(sys.argv[1]).resolve())

@@ -1,18 +1,13 @@
 #!/bin/sh
-# Cached NOVA build without Gradle/Kotlin daemon listening ports.
+# Cached POCO build without Gradle/Kotlin daemon listening ports.
 # Ordinary connected builds and arbitrary Debian commands remain unchanged.
 set -eu
-# POCO names are canonical; the existing build variables remain compatible.
-if [ -n "${POCO_ADB_DEPENDENCY_CACHE:-}" ]; then export NOVA_ADB_DEPENDENCY_CACHE="$POCO_ADB_DEPENDENCY_CACHE"; fi
-if [ -n "${POCO_BUILD_PAYLOAD:-}" ]; then export NOVA_BUILD_PAYLOAD="$POCO_BUILD_PAYLOAD"; fi
-if [ -n "${POCO_ENVIRONMENT_DIR:-}" ]; then export NOVA_ENVIRONMENT_DIR="$POCO_ENVIRONMENT_DIR"; fi
-if [ -n "${POCO_NATIVE_PAYLOAD:-}" ]; then export NOVA_NATIVE_PAYLOAD="$POCO_NATIVE_PAYLOAD"; fi
 cd "$(dirname "$0")/.."
-E="${NOVA_ENVIRONMENT_DIR:-$HOME/AI-Workspace/Environments}"
+E="${POCO_ENVIRONMENT_DIR:-${NOVA_ENVIRONMENT_DIR:-$HOME/AI-Workspace/Environments}}"
 export GRADLE_USER_HOME="${GRADLE_USER_HOME:-$E/gradle-home}"
 # A clean checkout intentionally excludes the ADB jars/AARs. Restore the
 # already verified local artifacts, then use the existing upstream fetch/check.
-adb_cache="${NOVA_ADB_DEPENDENCY_CACHE:-$E/adb-dependencies}"
+adb_cache="${POCO_ADB_DEPENDENCY_CACHE:-${NOVA_ADB_DEPENDENCY_CACHE:-$E/adb-dependencies}}"
 mkdir -p app/libs/adb
 while read -r digest artifact; do
   cached="$adb_cache/${artifact##*/}"
@@ -23,15 +18,8 @@ while read -r digest artifact; do
 done < adb.sha256
 bash tools/prepare-adb.sh
 export PATH="$E/node24/node_modules/.bin:$PATH"
-export NOVA_NATIVE_PAYLOAD="${NOVA_NATIVE_PAYLOAD:-$E/nova-payload-post-removal}"
-stage="${NOVA_BUILD_PAYLOAD:-$E/nova-payload-local}"
-mkdir -p "$stage"
-for tree in clean js; do
-  if [ ! -d "$stage/$tree/node_modules" ] && [ -d "$NOVA_NATIVE_PAYLOAD/$tree/node_modules" ]; then
-    mkdir -p "$stage/$tree"
-    cp -a "$NOVA_NATIVE_PAYLOAD/$tree/." "$stage/$tree/"
-  fi
-done
+export POCO_NATIVE_PAYLOAD="${POCO_NATIVE_PAYLOAD:-${NOVA_NATIVE_PAYLOAD:-$E/poco-native-463d499}}"
+stage="${POCO_BUILD_PAYLOAD:-${NOVA_BUILD_PAYLOAD:-$E/poco-payload}}"
 npm_config_offline=true python3 embedded/prepare.py "$stage"
 version=$(sed -n 's/.*gradle-\([0-9.]*\)-bin.zip.*/\1/p' gradle/wrapper/gradle-wrapper.properties)
 launcher=$(find "$GRADLE_USER_HOME/wrapper/dists" -name "gradle-launcher-$version.jar" -print -quit)
@@ -51,4 +39,4 @@ exec java \
  $jvmargs -Duser.country -Duser.language=en -Duser.variant \
  -javaagent:"$agent" -cp "$launcher" org.gradle.launcher.GradleMain \
  --offline --no-daemon -Pkotlin.compiler.execution.strategy=in-process \
- -PnovaEmbeddedDir="$stage" -Pandroid.aapt2FromMavenOverride="$E/bin/aapt2" "$@"
+ -PpocoEmbeddedDir="$stage" -Pandroid.aapt2FromMavenOverride="$E/bin/aapt2" "$@"

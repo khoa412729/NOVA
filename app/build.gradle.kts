@@ -18,18 +18,18 @@ android {
         applicationId = "com.mobilemcp.pro"
         minSdk = 30
         targetSdk = 34
-        versionCode = 127
+        versionCode = 128
         if (!universalApk) ndk { abiFilters.add("arm64-v8a") }
-        versionName = "5.2.8-poco"
+        versionName = "5.2.9-poco"
     }
 
-    providers.gradleProperty("novaEmbeddedDir").orNull?.let { payload ->
+    providers.gradleProperty("pocoEmbeddedDir").orElse(providers.gradleProperty("novaEmbeddedDir")).orNull?.let { payload ->
         val root = File(payload)
-        require(File(root, "assets/nova-runtime.zip").isFile) { "Run embedded/prepare.py first" }
+        require(File(root, "assets/poco-runtime.zip").isFile) { "Run embedded/prepare.py first" }
         sourceSets["main"].jniLibs.srcDir(File(root, "libs"))
         sourceSets["main"].assets.srcDir(File(root, "assets"))
         packaging.jniLibs.useLegacyPackaging = true
-        packaging.jniLibs.keepDebugSymbols += "**/libnova_*.so"
+        packaging.jniLibs.keepDebugSymbols += "**/libpoco_*.so"
         androidResources.noCompress += "zip"
     }
 

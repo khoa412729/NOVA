@@ -15,13 +15,13 @@ import java.util.concurrent.TimeUnit
 internal class NodePayload private constructor(val home: File, val tree: File, val node: File, val tmp: File) {
     companion object {
         private val streams = Executors.newCachedThreadPool()
-        private fun node(c: Context) = File(c.applicationInfo.nativeLibraryDir,"libnova_node.so")
+        private fun node(c: Context) = File(c.applicationInfo.nativeLibraryDir,"libpoco_node.so")
         fun available(c: Context) = node(c).canExecute()
 
         @Synchronized fun prepare(c: Context): NodePayload {
             val root = File(c.noBackupFilesDir,"computing").apply { mkdirs() }
             val home = File(root,"home").apply { mkdirs() }
-            val digest = c.assets.open("nova-runtime.sha256").bufferedReader().use { it.readText().trim() }
+            val digest = c.assets.open("poco-runtime.sha256").bufferedReader().use { it.readText().trim() }
             require(digest.matches(Regex("[a-f0-9]{64}")))
             val dest = File(root,"runtime-$digest")
             if (!dest.isDirectory) {
@@ -29,7 +29,7 @@ internal class NodePayload private constructor(val home: File, val tree: File, v
                 if (stage.exists()) check(stage.deleteRecursively())
                 check(stage.mkdir())
                 val hash = MessageDigest.getInstance("SHA-256")
-                DigestInputStream(c.assets.open("nova-runtime.zip").buffered(131072),hash).use { input ->
+                DigestInputStream(c.assets.open("poco-runtime.zip").buffered(131072),hash).use { input ->
                     val zip = ZipInputStream(input)
                     val buffer = ByteArray(65536)
                     while (true) {

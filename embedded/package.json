@@ -1,0 +1,10 @@
+{
+  "name": "poco-embedded-runtime",
+  "private": true,
+  "version": "1.0.0",
+  "dependencies": {
+    "@wonderwhy-er/desktop-commander": "0.3.6",
+    "ssh2": "1.17.0",
+    "ws": "8.23.2"
+  }
+}
