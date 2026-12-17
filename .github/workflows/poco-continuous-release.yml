@@ -1,0 +1,24 @@
+name: NOVA POCO continuous release
+on:
+  push:
+    branches: [rebirth]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: nova-poco-release
+  cancel-in-progress: false
+jobs:
+  release:
+    if: github.repository == 'khoa412729/NOVA' && github.ref == 'refs/heads/rebirth'
+    runs-on: [self-hosted, Linux, ARM64, nova-poco]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and run Android regression tests
+        run: bash tools/poco-release.sh build
+      - name: Sign with the locally configured NOVA identity
+        run: bash tools/poco-release.sh sign
+      - name: Install in place and verify installed APK
+        run: bash tools/poco-release.sh install
