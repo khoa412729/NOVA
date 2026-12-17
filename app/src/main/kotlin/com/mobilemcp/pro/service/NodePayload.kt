@@ -195,7 +195,7 @@ internal class NodePayload private constructor(val home: File, val tree: File, v
 // "completed" describes the observation, not an assertion about remote effects.
 // Only an explicit ESRCH observation establishes local process absence.
 internal fun reconcileShutdownReceipt(receipt:JsonObject,now:Long,absent:(Int)->Boolean):JsonObject? {
-    if(receipt.get("state")?.asString!="requested") return null
+    if(receipt.get("state")?.asString !in setOf("requested","partial")) return null
     val worker=receipt.get("worker_pid")?.asInt ?: return null
     if(worker<=0 || !absent(worker))return null
     if (receipt.get("processes")?.isJsonArray != true) return null
@@ -205,7 +205,7 @@ internal fun reconcileShutdownReceipt(receipt:JsonObject,now:Long,absent:(Int)->
     for(row in rows) {
         val item=row.asJsonObject
         val pid=item.get("pid")?.takeUnless { it.isJsonNull }?.asInt
-        val gone=pid!=null && pid>0 && absent(pid)
+        val gone=item.get("local_process_absent")?.asBoolean==true || (pid!=null && pid>0 && absent(pid))
         item.addProperty("local_process_absent",gone)
         if(!gone)allAbsent=false
     }

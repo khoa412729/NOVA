@@ -25,6 +25,8 @@ internal object EmbeddedRdc {
     @Volatile private var payload: NodePayload? = null
     @Volatile private var phase = "stopped"
     @Volatile private var detail = ""
+    @Volatile private var missingModule: String? = null
+    @Volatile private var lastDiagnosticAt: Long? = null
     @Volatile private var pairing: Uri? = null
     @Volatile private var restarts = 0
     private fun prefs(c: Context) = c.getSharedPreferences("embedded_runtime",Context.MODE_PRIVATE)
@@ -40,7 +42,7 @@ internal object EmbeddedRdc {
     fun status(c: Context) = NativeCapabilities.objectOf(
         "packaged" to NodePayload.available(c), "runtime_ready" to (payload != null),
         "enabled" to enabled(c), "enrollment_present" to enrolled(c),
-        "rdc_phase" to phase, "diagnostic" to detail, "pairing_available" to (pairing != null),
+        "rdc_phase" to phase, "diagnostic" to detail, "diagnostic_module" to missingModule, "diagnostic_at_ms" to lastDiagnosticAt, "pairing_available" to (pairing != null),
         "restarts" to restarts, "execution" to "android_app",
         "active_compute" to (payload?.activeCount() ?: 0),
         "active_remote_processes" to if (phase == "connected") (payload?.remoteProcessCount() ?: 0) else 0,
@@ -68,6 +70,8 @@ internal object EmbeddedRdc {
         worker.execute {
             try {
                 val host = NodePayload.prepare(app)
+                val previousShutdown=prefs(app).getLong("remote_shutdown_requested_ms",0L)
+                if(previousShutdown>0L) runCatching { host.reconcileRemoteShutdown(previousShutdown) }
                 synchronized(this) {
                     if (id != attachment) return@execute
                     payload = host
@@ -114,6 +118,8 @@ internal object EmbeddedRdc {
         val id = ++generation
         phase = "starting"
         detail = ""
+        missingModule=null
+        lastDiagnosticAt=null
         worker.execute { serve(c,host,id) }
     }
 
@@ -146,7 +152,15 @@ internal object EmbeddedRdc {
                             "Device ready:" in line || "Status: Online" in line -> phase = "connected"
                             "Retrying in the background" in line -> phase = "reconnecting"
                             "CANNOT LINK EXECUTABLE" in line -> detail = "native_link"
-                            "MODULE_NOT_FOUND" in line -> detail = "missing_module"
+                            missingModuleName(line)!=null -> {
+                                missingModule=missingModuleName(line)
+                                detail="missing_module"
+                                lastDiagnosticAt=System.currentTimeMillis()
+                            }
+                            "MODULE_NOT_FOUND" in line || "ERR_MODULE_NOT_FOUND" in line -> {
+                                detail="missing_module"
+                                lastDiagnosticAt=System.currentTimeMillis()
+                            }
                             "Device startup failed" in line -> detail = "startup_failed"
                             "ENOTFOUND" in line -> detail = "dns"
                             "EACCES" in line -> detail = "access_denied"
@@ -207,7 +221,11 @@ internal object EmbeddedRdc {
             }
             host?.cancelActive()
             runCatching { host?.reconcileRemoteShutdown(requestedAt) }
-            return if (host != null) VmStartup.shutdown(c, host) else "runtime_not_ready"
+            val result=if (host != null) VmStartup.shutdown(c, host) else "runtime_not_ready"
+            // Guest poweroff closes outstanding SSH channels. Observe again
+            // after that point, rather than declaring a live child absent.
+            runCatching { host?.reconcileRemoteShutdown(requestedAt) }
+            return result
         } finally {
             try { VmStartup.close(); ManagedSecondaryDisplay.closeAll() }
             finally { payload=null }
@@ -256,4 +274,12 @@ internal object EmbeddedRdc {
         }
         return status(app)
     }
+}
+
+
+// Capture only a public package-style identifier, not an absolute path,
+// command argument, URL, account identifier or raw CLI output.
+internal fun missingModuleName(line:String):String? {
+    val value=Regex("""Cannot find (?:module|package) ['"]([^'"]+)['"]""").find(line)?.groupValues?.get(1) ?: return null
+    return value.takeIf { it.length<=160 && Regex("""(?:@[a-zA-Z0-9_.-]+/)?[a-zA-Z0-9_-][a-zA-Z0-9_.-]*(?:/[a-zA-Z0-9_.-]+)*""").matches(it) && it.split('/').none { part -> part==".." || part=="." } }
 }

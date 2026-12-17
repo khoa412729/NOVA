@@ -14,15 +14,23 @@ class LifecycleTest {
         assertNull(reconcileShutdownReceipt(receipt,200){it==20})
         val partial=reconcileShutdownReceipt(receipt,200){it==10}!!
         assertEquals("partial",partial["state"].asString)
-        val complete=reconcileShutdownReceipt(receipt,200){true}!!
+        val complete=reconcileShutdownReceipt(partial,250){true}!!
         assertEquals("completed",complete["state"].asString)
-        assertEquals(200L,complete["completed_at_ms"].asLong)
+        assertEquals(250L,complete["completed_at_ms"].asLong)
         val row=complete.getAsJsonArray("processes")[0].asJsonObject
         assertTrue(row["local_process_absent"].asBoolean)
         assertFalse(row["local_exit_observed"].asBoolean)
         assertTrue(row["exit_code"].isJsonNull)
         assertEquals("not_verified",row["remote_effect"].asString)
         assertEquals("requested",receipt["state"].asString)
+    }
+
+    @Test fun moduleDiagnosticRecordsPackageNotPrivatePath() {
+        assertEquals("@modelcontextprotocol/sdk/server/index.js",missingModuleName("Cannot find module '@modelcontextprotocol/sdk/server/index.js'"))
+        assertEquals("optional-module",missingModuleName("Cannot find package 'optional-module'"))
+        assertNull(missingModuleName("Cannot find module '/data/user/0/private/file.js'"))
+        assertNull(missingModuleName("Cannot find module '../private'"))
+        assertNull(missingModuleName("Cannot find module 'https://example.com/token'"))
     }
 
     @Test fun terminalRecoveryMatchesObservedErrorTitlesNotHealthyTabs() {
