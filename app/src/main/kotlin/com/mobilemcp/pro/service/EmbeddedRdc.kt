@@ -206,6 +206,7 @@ internal object EmbeddedRdc {
                 old.waitFor(2,TimeUnit.SECONDS)
             }
             host?.cancelActive()
+            runCatching { host?.reconcileRemoteShutdown(requestedAt) }
             return if (host != null) VmStartup.shutdown(c, host) else "runtime_not_ready"
         } finally {
             try { VmStartup.close(); ManagedSecondaryDisplay.closeAll() }

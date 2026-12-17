@@ -7,6 +7,24 @@ import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
 class LifecycleTest {
+    @Test fun interruptedWorkerReceiptUsesObservedProcessAbsenceWithoutInventingExit() {
+        val receipt=com.google.gson.JsonParser.parseString(
+            """{"state":"requested","worker_pid":10,"requested_at_ms":100,"processes":[{"pid":20,"exit_code":null,"signal":null,"local_exit_observed":false,"remote_effect":"not_verified"}]}"""
+        ).asJsonObject
+        assertNull(reconcileShutdownReceipt(receipt,200){it==20})
+        val partial=reconcileShutdownReceipt(receipt,200){it==10}!!
+        assertEquals("partial",partial["state"].asString)
+        val complete=reconcileShutdownReceipt(receipt,200){true}!!
+        assertEquals("completed",complete["state"].asString)
+        assertEquals(200L,complete["completed_at_ms"].asLong)
+        val row=complete.getAsJsonArray("processes")[0].asJsonObject
+        assertTrue(row["local_process_absent"].asBoolean)
+        assertFalse(row["local_exit_observed"].asBoolean)
+        assertTrue(row["exit_code"].isJsonNull)
+        assertEquals("not_verified",row["remote_effect"].asString)
+        assertEquals("requested",receipt["state"].asString)
+    }
+
     @Test fun terminalRecoveryMatchesObservedErrorTitlesNotHealthyTabs() {
         assertTrue(VmStartup.isTerminalErrorTitle("Trang web hiện không khả dụng"))
         assertTrue(VmStartup.isTerminalErrorTitle("Web page not available"))

@@ -18,9 +18,9 @@ android {
         applicationId = "com.mobilemcp.pro"
         minSdk = 30
         targetSdk = 34
-        versionCode = 119
+        versionCode = 120
         if (!universalApk) ndk { abiFilters.add("arm64-v8a") }
-        versionName = "5.2.1-nova"
+        versionName = "5.2.2-nova"
     }
 
     providers.gradleProperty("novaEmbeddedDir").orNull?.let { payload ->
@@ -92,4 +92,22 @@ tasks.register<Exec>("deployBackground") {
 }
 tasks.register<Exec>("verifyBackground") {
     commandLine("bash", rootProject.file("deploy-background.sh").absolutePath, "--check")
+}
+
+
+// Run the same compiled JUnit 4 release tests without Gradle's TCP test-worker
+// protocol. The standard testReleaseUnitTest task stays available.
+tasks.register<JavaExec>("testReleaseLocal") {
+    dependsOn("compileReleaseUnitTestKotlin", "compileReleaseUnitTestJavaWithJavac", "processReleaseUnitTestJavaRes")
+    mainClass.set("org.junit.runner.JUnitCore")
+    doFirst {
+        val suite = tasks.named<org.gradle.api.tasks.testing.Test>("testReleaseUnitTest").get()
+        classpath = files(suite.testClassesDirs, suite.classpath)
+        val names = suite.testClassesDirs.files.flatMap { dir ->
+            if (!dir.isDirectory) emptyList() else dir.walkTopDown()
+                .filter { it.isFile && it.name.endsWith("Test.class") && !it.name.contains('$') }
+                .map { it.relativeTo(dir).invariantSeparatorsPath.removeSuffix(".class").replace('/', '.') }.toList()
+        }.distinct().sorted()
+        setArgs(names)
+    }
 }

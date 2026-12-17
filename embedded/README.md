@@ -94,3 +94,13 @@ See the [POCO results and limitations](../docs/acceptance/2026-12-16-Embedded-RD
 ### Guest-to-Android transport
 
 Use `node "$NOVA" exec-android '...'` with the first-party runtime client. It receives `NOVA_ANDROID_SOCKET` (a private per-invocation Unix-domain socket) and does not open a guest TCP listening port. The pre-existing authenticated SSH forwarding port remains configured using Android Terminal's saved allowed ports. Existing external clients that explicitly require TCP 8765 can use `exec-android-tcp`. No Android permission is granted by this transport. Update the migrated first-party runtime client from `runtime/droidpilot.cjs`; its TCP default remains compatible when the socket environment variable is absent.
+
+### Cached self-hosted build without daemon-port prompts
+
+For the migrated Debian build environment, use the existing cached distribution and payload:
+
+```sh
+tools/build-local-offline.sh :app:testReleaseLocal :app:assembleRelease
+```
+
+The local build starts Gradle directly in its matching JVM with the existing instrumentation agent and runs Kotlin in-process. The local JUnit task runs the compiled release tests with their Gradle runtime classpath via JUnitCore rather than the TCP test-worker protocol. Standard connected builds and Gradle test tasks remain available. Android Terminal's existing SSH 18765 forwarding is still managed by the OS. Internal build ports do not need Android host forwarding; do not grant them just to run a build.

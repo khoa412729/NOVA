@@ -127,6 +127,27 @@ internal class NodePayload private constructor(val home: File, val tree: File, v
         }
     }
 
+    /** The CLI can exit before its worker writes the final receipt. Reconcile
+     * the recorded processes after the parent is stopped, without inventing
+     * an exit code, signal or remote side-effect result. */
+    fun reconcileRemoteShutdown(requestedAt:Long) {
+        val file=File(home,".nova-rdc-shutdown.json")
+        val receipt=runCatching { JsonParser.parseString(file.readText()).asJsonObject }.getOrNull() ?: return
+        if ((receipt.get("requested_at_ms")?.asLong ?: 0L)<requestedAt) return
+        val updated=reconcileShutdownReceipt(receipt,System.currentTimeMillis()) { pid ->
+            try {
+                Os.kill(pid,0)
+                false
+            } catch(e:android.system.ErrnoException) {
+                e.errno==android.system.OsConstants.ESRCH
+            }
+        } ?: return
+        val temp=File(home,".nova-rdc-shutdown.reconcile")
+        temp.writeText(updated.toString())
+        android.system.Os.chmod(temp.path,384)
+        check(temp.renameTo(file))
+    }
+
     fun cancelActive() {
         for (p in active.toList()) {
             p.destroy()
@@ -168,4 +189,29 @@ internal class NodePayload private constructor(val home: File, val tree: File, v
             active.remove(child)
         }
     }
+}
+
+
+// "completed" describes the observation, not an assertion about remote effects.
+// Only an explicit ESRCH observation establishes local process absence.
+internal fun reconcileShutdownReceipt(receipt:JsonObject,now:Long,absent:(Int)->Boolean):JsonObject? {
+    if(receipt.get("state")?.asString!="requested") return null
+    val worker=receipt.get("worker_pid")?.asInt ?: return null
+    if(worker<=0 || !absent(worker))return null
+    if (receipt.get("processes")?.isJsonArray != true) return null
+    val out=receipt.deepCopy()
+    val rows=out.getAsJsonArray("processes")
+    var allAbsent=true
+    for(row in rows) {
+        val item=row.asJsonObject
+        val pid=item.get("pid")?.takeUnless { it.isJsonNull }?.asInt
+        val gone=pid!=null && pid>0 && absent(pid)
+        item.addProperty("local_process_absent",gone)
+        if(!gone)allAbsent=false
+    }
+    out.addProperty("state",if(allAbsent)"completed" else "partial")
+    out.addProperty("completed_at_ms",now)
+    out.addProperty("verification","post_shutdown_process_observation")
+    out.addProperty("worker_absent",true)
+    return out
 }
