@@ -66,10 +66,13 @@ jobs:
         env:
           TERMUX_BUILDER_IMAGE_NAME: nova-native-builder:463d499
         run: |
-          # Keep the original package recipes and checksums. Seed only verified downloads.
-          export TERMUX_DOCKER_RUN_EXTRA_ARGS="--volume $PWD/.nova-readline-cache:/home/builder/.termux-build/readline/cache"
-          # Do not use -i/-I: build dependencies from upstream recipes too.
-          ./scripts/run-docker.sh ./build-package.sh -a aarch64 -f nodejs-lts ripgrep
+          # The repository is already mounted by the upstream Docker launcher.
+          # Create cache directories as the builder user, not via a nested bind mount.
+          ./scripts/run-docker.sh bash -ec '
+            mkdir -p "$HOME/.termux-build/readline/cache"
+            cp -a .nova-readline-cache/. "$HOME/.termux-build/readline/cache/"
+            exec ./build-package.sh -a aarch64 -f nodejs-lts ripgrep
+          '
       - name: Record build inputs and outputs
         working-directory: termux-packages
         run: |
