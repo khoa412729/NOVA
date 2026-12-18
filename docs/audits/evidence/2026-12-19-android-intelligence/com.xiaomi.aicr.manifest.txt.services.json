@@ -1,0 +1,176 @@
+[
+  {
+    "name": "com.xiaomi.aicr.access.AiCrCoreService",
+    "enabled": "true",
+    "exported": "true",
+    "actions": [
+      "com.xiaomi.aicr.access.AICR_ENGINE"
+    ]
+  },
+  {
+    "name": "com.xiaomi.aicr.access.AiCrCognitionService",
+    "enabled": "true",
+    "exported": "true",
+    "actions": [
+      "com.xiaomi.aicr.access.AICR_CONGNITION_ENGINE"
+    ]
+  },
+  {
+    "name": "com.xiaomi.aicr.llm.LLMService",
+    "permission": "com.xiaomi.aicr.permission.OPEN_CAPABILITY_INTERFACE",
+    "enabled": "true",
+    "exported": "true",
+    "actions": [
+      "com.xiaomi.aicr.llmmodel.AICR_LLM_ENGINE"
+    ]
+  },
+  {
+    "name": "androidx.work.multiprocess.RemoteWorkerService",
+    "exported": "false"
+  },
+  {
+    "name": "androidx.work.multiprocess.RemoteWorkManagerService",
+    "exported": "false"
+  },
+  {
+    "name": "androidx.work.impl.background.systemjob.SystemJobService",
+    "permission": "android.permission.BIND_JOB_SERVICE",
+    "enabled": "@0x7f05000d",
+    "exported": "true"
+  },
+  {
+    "name": "androidx.room.MultiInstanceInvalidationService",
+    "exported": "false"
+  },
+  {
+    "name": "com.xiaomi.aicr.service.DailyJobService",
+    "permission": "android.permission.BIND_JOB_SERVICE",
+    "exported": "false"
+  },
+  {
+    "name": "com.google.android.accessibility.selecttospeak.SelectToSpeakService",
+    "permission": "android.permission.BIND_ACCESSIBILITY_SERVICE",
+    "enabled": "true",
+    "exported": "true",
+    "actions": [
+      "android.accessibilityservice.AccessibilityService"
+    ]
+  },
+  {
+    "name": "com.xiaomi.aicr.foundation.perception.perceptions.schema.MessageNotificationListenerService",
+    "permission": "android.permission.BIND_NOTIFICATION_LISTENER_SERVICE",
+    "enabled": "true",
+    "exported": "false",
+    "actions": [
+      "android.service.notification.NotificationListenerService"
+    ]
+  },
+  {
+    "name": "com.xiaomi.aicr.foundation.perception.task.PerceptionSystemJobService",
+    "permission": "android.permission.BIND_JOB_SERVICE"
+  },
+  {
+    "name": "com.xiaomi.aicr.searchpro.service.AiCrSearchDataBaseService",
+    "enabled": "true",
+    "exported": "true",
+    "actions": [
+      "com.xiaomi.aicr.searchpro.AICR_SEARCHDATABASE_ENGINE"
+    ]
+  },
+  {
+    "name": "com.xiaomi.aicr.aisearch.regularTask.SearchRemoteWorkerService",
+    "exported": "false"
+  },
+  {
+    "name": "com.xiaomi.aireco.sdk.messenger.AirecoMessageService"
+  },
+  {
+    "name": "com.xiaomi.aireco.focus.notify.action.AirecoOperationService",
+    "permission": "com.xiaomi.aicr.permission.aireco",
+    "exported": "true",
+    "actions": [
+      "com.xiaomi.aicr.aireco.OperationService"
+    ]
+  },
+  {
+    "name": "com.xiaomi.aireco.maml.service.MamlService",
+    "permission": "android.permission.BIND_APPWIDGET",
+    "exported": "true",
+    "actions": [
+      "com.xiaomi.aicr.aireco.maml.OperationService"
+    ]
+  },
+  {
+    "name": "com.xiaomi.aicr.common.download.DownloadService",
+    "exported": "false",
+    "actions": [
+      "com.xiaomi.aicr.common.Download"
+    ]
+  },
+  {
+    "name": "androidx.work.impl.foreground.SystemForegroundService",
+    "enabled": "@0x7f05000c",
+    "exported": "false"
+  },
+  {
+    "name": "androidx.appfunctions.service.PlatformAppFunctionService",
+    "permission": "android.permission.BIND_APP_FUNCTION_SERVICE",
+    "enabled": "@0x7f05000a",
+    "exported": "true",
+    "actions": [
+      "android.app.appfunctions.AppFunctionService"
+    ]
+  },
+  {
+    "name": "androidx.appfunctions.service.ExtensionAppFunctionService",
+    "permission": "android.permission.BIND_APP_FUNCTION_SERVICE",
+    "enabled": "@0x7f050009",
+    "exported": "true",
+    "actions": [
+      "android.app.appfunctions.AppFunctionService"
+    ]
+  },
+  {
+    "name": "com.xiaomi.passport.accountmanager.OwnAppXiaomiAccountAuthenticatorService",
+    "exported": "false",
+    "actions": [
+      "com.xiaomi.accounts.AccountAuthenticator"
+    ]
+  },
+  {
+    "name": "com.xiaomi.account.service.AppAccountExchangeService",
+    "permission": "com.xiaomi.permission.CLOUD_MANAGER",
+    "exported": "true",
+    "actions": [
+      "com.xiaomi.account.action.BIND_ACCOUNT_EXCHANGE_SERVICE_V2"
+    ]
+  },
+  {
+    "name": "com.google.mlkit.common.internal.MlKitComponentDiscoveryService",
+    "exported": "false"
+  },
+  {
+    "name": "com.google.android.datatransport.runtime.backends.TransportBackendDiscovery",
+    "exported": "false"
+  },
+  {
+    "name": "com.xiaomi.push.service.XMPushService",
+    "enabled": "true"
+  },
+  {
+    "name": "com.xiaomi.push.service.XMJobService",
+    "permission": "android.permission.BIND_JOB_SERVICE",
+    "enabled": "true",
+    "exported": "false"
+  },
+  {
+    "name": "com.xiaomi.mipush.sdk.PushMessageHandler",
+    "permission": "com.xiaomi.xmsf.permission.MIPUSH_RECEIVE",
+    "enabled": "true",
+    "exported": "true"
+  },
+  {
+    "name": "com.xiaomi.mipush.sdk.MessageHandleService",
+    "enabled": "true"
+  }
+]

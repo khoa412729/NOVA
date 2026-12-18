@@ -1,0 +1,58 @@
+--------- beginning of main
+12-19 03:17:35.794 32066 10822 I POCO_AI_SERVICES: UID=10324 SDK=36
+12-19 03:17:35.798 32066 10822 I POCO_AI_SERVICES: permission=com.xiaomi.aiservice.permission.AI_ABILITY protection=0x0 granted=true
+12-19 03:17:35.799 32066 10822 I POCO_AI_SERVICES: permission=com.xiaomi.aicr.permission.OPEN_CAPABILITY_INTERFACE protection=0x12 granted=false
+12-19 03:17:35.799 32066 10822 I POCO_AI_SERVICES: permission=xiaomi.permission.aivision.MI_AI_TRANSLATE protection=0x12 granted=false
+12-19 03:17:35.800 32066 10822 I POCO_AI_SERVICES: permission=android.permission.EXECUTE_APP_FUNCTIONS protection=0x14 granted=false
+12-19 03:17:35.800 32066 10822 I POCO_AI_SERVICES: permission=android.permission.DISCOVER_APP_FUNCTIONS not registered/visible
+12-19 03:17:35.800 32066 10822 I POCO_AI_SERVICES: permission=android.permission.EXECUTE_APP_FUNCTIONS_SYSTEM not registered/visible
+12-19 03:17:35.801 32066 10822 I POCO_AI_SERVICES: manager=app_function class=android.app.appfunctions.AppFunctionManager
+12-19 03:17:35.807 32066 10822 I POCO_AI_SERVICES: manager=app_search class=android.app.appsearch.AppSearchManager
+12-19 03:17:35.819 32066 10822 I POCO_AI_SERVICES: manager=on_device_intelligence class=android.app.ondeviceintelligence.OnDeviceIntelligenceManager
+12-19 03:17:35.819 32066 10822 I POCO_AI_SERVICES: manager=textclassification class=android.view.textclassifier.TextClassificationManager
+12-19 03:17:35.930 32066 10822 I POCO_AI_SERVICES: textclassifier synthetic=email:1.0, actions=2 ms=110.598154
+12-19 03:17:35.932 32066 10822 I POCO_AI_SERVICES: speech_recognition_available=true on_device_available=true
+12-19 03:17:36.487 32066 10822 I POCO_AI_SERVICES: TTS engine=com.google.android.tts
+12-19 03:17:36.684 32066 10822 I POCO_AI_SERVICES: TTS lang=en advertised_local_voices=28
+12-19 03:17:38.520 32066 10822 I POCO_AI_SERVICES: TTS lang=en voice=en-AU-language set=0 request=0 result=0 bytes=145186 ms=1833.401847
+12-19 03:17:38.520 32066 10822 I POCO_AI_SERVICES: TTS lang=vi advertised_local_voices=6
+12-19 03:17:38.707 32066 10822 I POCO_AI_SERVICES: TTS lang=vi voice=vi-VN-language set=0 request=0 result=0 bytes=145868 ms=185.617769
+12-19 03:17:38.721 32066 10822 I POCO_AI_SERVICES: service=com.xiaomi.aiservice.multiprocess.OcrService bind_return=true
+12-19 03:17:38.873 32066 32066 I POCO_AI_SERVICES: service=com.xiaomi.aiservice.multiprocess.OcrService NULL_BINDING ms=163.000923
+12-19 03:17:38.881 32066 10822 I POCO_AI_SERVICES: service=com.xiaomi.aiservice.multiprocess.OcrExpService bind_return=true
+12-19 03:17:38.999 32066 32066 I POCO_AI_SERVICES: service=com.xiaomi.aiservice.multiprocess.OcrExpService NULL_BINDING ms=121.819385
+12-19 03:17:39.017 32066 10822 I POCO_AI_SERVICES: service=com.xiaomi.aiservice.multiprocess.NerService bind_return=true
+12-19 03:17:39.172 32066 32066 I POCO_AI_SERVICES: service=com.xiaomi.aiservice.multiprocess.NerService NULL_BINDING ms=165.273769
+12-19 03:17:39.183 32066 10822 I POCO_AI_SERVICES: service=com.xiaomi.aiservice.multiprocess.BertService bind_return=true
+12-19 03:17:39.327 32066 32066 I POCO_AI_SERVICES: service=com.xiaomi.aiservice.multiprocess.BertService NULL_BINDING ms=149.413462
+12-19 03:17:39.340 32066 10822 I POCO_AI_SERVICES: service=com.xiaomi.aiservice.multiprocess.ClipService bind_return=true
+12-19 03:17:39.475 32066 32066 I POCO_AI_SERVICES: service=com.xiaomi.aiservice.multiprocess.ClipService NULL_BINDING ms=139.732847
+12-19 03:17:39.490 32066 10822 I POCO_AI_SERVICES: service=com.xiaomi.aiservice.multiprocess.SiglipService bind_return=true
+12-19 03:17:39.624 32066 32066 I POCO_AI_SERVICES: service=com.xiaomi.aiservice.multiprocess.SiglipService NULL_BINDING ms=139.07077
+12-19 03:17:39.645 32066 10822 I POCO_AI_SERVICES: service=com.xiaomi.aiservice.multiprocess.NluService bind_return=true
+12-19 03:17:39.769 32066 32066 I POCO_AI_SERVICES: service=com.xiaomi.aiservice.multiprocess.NluService NULL_BINDING ms=139.927077
+12-19 03:17:39.779 32066 10822 I POCO_AI_SERVICES: service=com.xiaomi.aiservice.multiprocess.NluIntentService bind_return=true
+12-19 03:17:39.907 32066 32066 I POCO_AI_SERVICES: service=com.xiaomi.aiservice.multiprocess.NluIntentService NULL_BINDING ms=132.421231
+12-19 03:17:39.916 32066 10822 I POCO_AI_SERVICES: service=com.xiaomi.aiservice.multiprocess.AsrService bind_return=true
+12-19 03:17:40.052 32066 32066 I POCO_AI_SERVICES: service=com.xiaomi.aiservice.multiprocess.AsrService NULL_BINDING ms=139.992077
+12-19 03:17:40.065 32066 10822 I POCO_AI_SERVICES: service=com.xiaomi.aiservice.multiprocess.TranslateService bind_return=true
+12-19 03:17:40.208 32066 32066 I POCO_AI_SERVICES: service=com.xiaomi.aiservice.multiprocess.TranslateService NULL_BINDING ms=146.736539
+12-19 03:17:40.215 32066 10822 I POCO_AI_SERVICES: service=com.xiaomi.aiservice.multiprocess.SummaryService bind_return=true
+12-19 03:17:40.380 32066 32066 I POCO_AI_SERVICES: service=com.xiaomi.aiservice.multiprocess.SummaryService NULL_BINDING ms=168.13477
+12-19 03:17:40.389 32066 10822 I POCO_AI_SERVICES: service=com.xiaomi.aiservice.multiprocess.AISearchService bind_return=true
+12-19 03:17:40.566 32066 32066 I POCO_AI_SERVICES: service=com.xiaomi.aiservice.multiprocess.AISearchService NULL_BINDING ms=180.468616
+12-19 03:17:40.580 32066 10822 I POCO_AI_SERVICES: service=com.xiaomi.aiservice.multiprocess.SegmentService bind_return=true
+12-19 03:17:40.740 32066 32066 I POCO_AI_SERVICES: service=com.xiaomi.aiservice.multiprocess.SegmentService NULL_BINDING ms=167.339
+12-19 03:17:40.760 32066 10822 I POCO_AI_SERVICES: service=com.xiaomi.aiservice.multiprocess.SimilarityClusterService bind_return=true
+12-19 03:17:40.909 32066 32066 I POCO_AI_SERVICES: service=com.xiaomi.aiservice.multiprocess.SimilarityClusterService NULL_BINDING ms=160.543077
+12-19 03:17:40.926 32066 10822 I POCO_AI_SERVICES: service=com.xiaomi.aiservice.core.AICoreService bind_return=true
+12-19 03:17:40.927 32066 32066 I POCO_AI_SERVICES: service=com.xiaomi.aiservice.core.AICoreService NULL_BINDING ms=9.629846
+12-19 03:17:40.940 32066 10822 I POCO_AI_SERVICES: service=com.xiaomi.aicr.access.AiCrCoreService bind_return=true
+12-19 03:17:40.971 32066 32066 I POCO_AI_SERVICES: service=com.xiaomi.aicr.access.AiCrCoreService CONNECTED descriptor= alive=true ms=36.174846
+12-19 03:17:40.976 32066 10822 I POCO_AI_SERVICES: service=com.xiaomi.aicr.access.AiCrCognitionService bind_return=true
+12-19 03:17:40.983 32066 32066 I POCO_AI_SERVICES: service=com.xiaomi.aicr.access.AiCrCognitionService CONNECTED descriptor=com.xiaomi.aicr.IAiCrCoreService alive=true ms=9.899076
+12-19 03:17:40.987 32066 10822 I POCO_AI_SERVICES: service=com.xiaomi.aicr.llm.LLMService manifest_permission_denied=com.xiaomi.aicr.permission.OPEN_CAPABILITY_INTERFACE
+12-19 03:17:40.991 32066 10822 I POCO_AI_SERVICES: service=com.xiaomi.aiasst.vision.engine.offline.offlineengine.service.TranslateService bind_return=true
+12-19 03:17:41.224 32066 32066 I POCO_AI_SERVICES: service=com.xiaomi.aiasst.vision.engine.offline.offlineengine.service.TranslateService NULL_BINDING ms=237.583154
+12-19 03:17:41.236 32066 10822 I POCO_AI_SERVICES: service=com.xiaomi.aiasst.vision.sdk.TranslateSdkService manifest_permission_denied=xiaomi.permission.aivision.MI_AI_TRANSLATE
+12-19 03:17:41.236 32066 10822 I POCO_AI_SERVICES: ALL_DONE

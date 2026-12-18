@@ -1,0 +1,52 @@
+17 services found:
+  Service #0:
+    priority=0 preferredOrder=0 match=0x108000 specificIndex=-1 isDefault=false
+    com.android.settings/.appfunctions.GoogleDeviceStateAppFunctionService
+  Service #1:
+    priority=0 preferredOrder=0 match=0x108000 specificIndex=-1 isDefault=false
+    com.google.android.apps.photos/.appfunctions.PhotosAppFunctionService
+  Service #2:
+    priority=0 preferredOrder=0 match=0x108000 specificIndex=-1 isDefault=false
+    com.google.android.apps.wellbeing/.appfunctions.WellbeingAppFunctionService
+  Service #3:
+    priority=0 preferredOrder=0 match=0x108000 specificIndex=-1 isDefault=false
+    com.google.android.gms/.appfunctions.GmsAppFunctionService
+  Service #4:
+    priority=0 preferredOrder=0 match=0x108000 specificIndex=-1 isDefault=false
+    com.google.android.googlequicksearchbox/com.google.android.apps.search.assistant.surfaces.voice.robin.robinkit.appfunctions.RobinKitAppFunctionService
+  Service #5:
+    priority=0 preferredOrder=0 match=0x108000 specificIndex=-1 isDefault=false
+    com.google.android.permissioncontroller/com.android.permissioncontroller.permission.service.DeviceStateAppFunctionService
+  Service #6:
+    priority=0 preferredOrder=0 match=0x108000 specificIndex=-1 isDefault=false
+    com.google.android.projection.gearhead/com.android.settingslib.appfunctions.DeviceStateAppFunctionService
+  Service #7:
+    priority=0 preferredOrder=0 match=0x108000 specificIndex=-1 isDefault=false
+    com.miui.gallery/androidx.appfunctions.service.PlatformAppFunctionService
+  Service #8:
+    priority=0 preferredOrder=0 match=0x108000 specificIndex=-1 isDefault=false
+    com.xiaomi.account/androidx.appfunctions.service.PlatformAppFunctionService
+  Service #9:
+    priority=0 preferredOrder=0 match=0x108000 specificIndex=-1 isDefault=false
+    com.xiaomi.aicr/androidx.appfunctions.service.PlatformAppFunctionService
+  Service #10:
+    priority=0 preferredOrder=0 match=0x108000 specificIndex=-1 isDefault=false
+    com.xiaomi.discover/androidx.appfunctions.service.PlatformAppFunctionService
+  Service #11:
+    priority=0 preferredOrder=0 match=0x108000 specificIndex=-1 isDefault=false
+    com.android.deskclock/androidx.appfunctions.service.PlatformAppFunctionService
+  Service #12:
+    priority=0 preferredOrder=0 match=0x108000 specificIndex=-1 isDefault=false
+    com.google.android.apps.adm/.memory.MemoryAppFunctionService
+  Service #13:
+    priority=0 preferredOrder=0 match=0x108000 specificIndex=-1 isDefault=false
+    com.miui.android.fashiongallery/androidx.appfunctions.service.PlatformAppFunctionService
+  Service #14:
+    priority=0 preferredOrder=0 match=0x108000 specificIndex=-1 isDefault=false
+    com.miui.weather2/androidx.appfunctions.service.PlatformAppFunctionService
+  Service #15:
+    priority=0 preferredOrder=0 match=0x108000 specificIndex=-1 isDefault=false
+    com.xiaomi.calendar/com.google.android.appfunctions.service.MainAppFunctionService
+  Service #16:
+    priority=0 preferredOrder=0 match=0x108000 specificIndex=-1 isDefault=false
+    com.xiaomi.calendar/androidx.appfunctions.service.PlatformAppFunctionService

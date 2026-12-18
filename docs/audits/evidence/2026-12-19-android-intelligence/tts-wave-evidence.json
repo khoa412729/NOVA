@@ -1,0 +1,20 @@
+[
+  {
+    "language": "en",
+    "sha256": "457f88b38aaf7f95918897890d1e34b3285267178d6175d5a4566794b09e9a83",
+    "samples": 72571,
+    "rate": 24000,
+    "channels": 1,
+    "sample_width": 2,
+    "duration_s": 3.023791666666667
+  },
+  {
+    "language": "vi",
+    "sha256": "030491aded3ca7f675c54237b2d2dbb86cc825f6ac97a46dce75e8a3670c2131",
+    "samples": 72912,
+    "rate": 24000,
+    "channels": 1,
+    "sample_width": 2,
+    "duration_s": 3.038
+  }
+]

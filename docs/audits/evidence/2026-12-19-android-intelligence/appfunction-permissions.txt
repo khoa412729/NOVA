@@ -1,0 +1,5 @@
+  Permission [android.permission.EXECUTE_APP_FUNCTIONS] (4daef8a):
+    sourcePackage=android
+    uid=1000 gids=[] type=0 prot=internal|privileged
+    perm=PermissionInfo{9b93181 android.permission.EXECUTE_APP_FUNCTIONS}
+    flags=0x0
