@@ -185,7 +185,7 @@ internal object VmStartup {
             fi
             test "${'$'}(adb -s "${'$'}target" get-state)" = device
             test "${'$'}(adb -s "${'$'}target" shell getprop ro.serialno | tr -d '\r\n')" = "${'$'}(cat "${'$'}cfg/device.serial")"
-            if [ "${'$'}(cat "${'$'}cfg/device.endpoint 2>/dev/null || true)" = "${'$'}target" ]; then exit 0; fi
+            if [ "${'$'}(cat "${'$'}cfg/device.endpoint" 2>/dev/null || true)" = "${'$'}target" ]; then exit 0; fi
             umask 077
             tmp="${'$'}(mktemp "${'$'}cfg/device.endpoint.XXXXXX")"
             printf '%s\n' "${'$'}target" > "${'$'}tmp"
