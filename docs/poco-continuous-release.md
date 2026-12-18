@@ -9,8 +9,9 @@
 ```sh
 git ls-remote origin refs/heads/main refs/heads/rebirth
 gh run list -R khoa412729/POCO
-gh run view 50237734609 -R khoa412729/POCO --json headSha,status,conclusion,attempt,jobs
-gh run view 50294867688 -R khoa412729/POCO --json headSha,status,conclusion,attempt,jobs
+gh run view 50237734609 -R khoa412729/POCO --json headSha,status,conclusion,jobs
+gh run view 50294867688 -R khoa412729/POCO --json headSha,status,conclusion,jobs
+gh api repos/khoa412729/POCO/actions/runs/50294867688 --jq '[.run_attempt,.status,.conclusion]'
 ```
 
 The examples identify the accepted 129 release and a later smoke. Follow active jobs by ID. Check current runner registration, labels, Debian availability and service separately. A queued smoke does not invalidate an installed release. Preserve runner work, the Terminal task, VM state and private records.
