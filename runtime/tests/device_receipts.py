@@ -1,5 +1,5 @@
 """Real authenticated probes and temporary, uniquely named file round trips."""
-import hashlib,json,os,sqlite3,subprocess,sys,tempfile,time,uuid
+import base64,json,os,subprocess,sys,tempfile,time,uuid
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import acc_mobile, native_bridge as bridge, unified_runtime as ur, ui_agent
@@ -37,11 +37,17 @@ def run():
     assert live["connected"] and live["core"]["version"]==live["catalog"]["version"]
     assert "job_list" in live["catalog"]["operations"] and "list" in info["native_jobs"]
     print("discovery",len(info["capabilities"]),"typed ops,",len(info["aliases"]),"aliases, ready",live["readiness"]["verified"])
-    db=sqlite3.connect(":memory:")
     req=dict(id=uuid.uuid4().hex,action="health")
-    r=acc_mobile.dispatch(req,db)
-    assert r["status"]=="PASS" and acc_mobile.dispatch(req,db)["replayed"]
-    print("ACC",r["data"]["core"]["version"],r["elapsed_ms"],"ms, idempotent")
+    def local_request(action):
+        return subprocess.run([sys.executable,acc_mobile.__file__,"--request"],
+                              input=json.dumps(dict(req,action=action)),capture_output=True,text=True)
+    first=local_request("health")
+    first.check_returncode()
+    r=json.loads(first.stdout)
+    assert r["status"]=="PASS" and json.loads(local_request("health").stdout)==dict(r,replayed=True)
+    conflict=local_request("probe-self")
+    assert conflict.returncode and "Request ID reused for different action" in conflict.stderr
+    print("ACC",r["data"]["core"]["version"],r["elapsed_ms"],"ms, durable replay and ID binding")
     with Session() as s:
         host=s.call("ui-current")["package"]
         ops=["device","network","jobs","apk_sessions","apk_tracked","file_list","catalog","apk_fixture_inspect"]
@@ -97,8 +103,20 @@ def run():
                     receipt=bridge._push(fn,src,item)
                     bridge._pull(fn,item,dst)
                 else:
-                    receipt=bridge.push(src,item)
+                    # Disconnect at an acknowledged chunk and resume with a new session.
+                    rid=uuid.uuid4().hex
+                    prefix=src.read_bytes()[:bridge.CHUNK]
+                    with Session() as opened:
+                        begin=opened.call("capability",dict(op="file_begin",transfer_id=rid,name=item,
+                                          size=src.stat().st_size,sha256=bridge.sha256(src)))
+                        assert begin=={"state":"READY","offset":0}
+                        ack=opened.call("capability",dict(op="file_chunk",transfer_id=rid,offset=0,
+                                        data_b64=base64.b64encode(prefix).decode()))
+                        assert ack["accepted"] and ack["offset"]==len(prefix)
+                    receipt=bridge.push(src,item,rid)
+                    assert receipt["resumed_from"]==len(prefix)
                     bridge.pull(item,dst)
+                    print("resumed from",receipt["resumed_from"],"verified bytes")
                 assert dst.read_bytes()==src.read_bytes()
                 print("file roundtrip",transport,src.stat().st_size,round((time.monotonic()-t)*1000),"ms")
             finally:

@@ -90,9 +90,11 @@ internal class NativeCapabilities(private val context:Context, private val jobs:
         require(size>=0)
         val m=objectOf("name" to n,"size" to size,"sha256" to hash)
         val f=file(n)
+        // A partial transfer cannot be rebound to an unrelated completed object.
+        val pending=meta(id).exists()
+        if(pending) require(metaRead(id)==m)
         if(f.exists()){val i=info(f);require(i.get("size").asLong==size && i.get("sha256").asString==hash);return objectOf("state" to "DONE","offset" to size)}
-        if(meta(id).exists()) require(metaRead(id)==m)
-        else {
+        if(!pending){
             require(!stage(id).exists())
             val journal=android.util.AtomicFile(meta(id))
             val out=journal.startWrite()

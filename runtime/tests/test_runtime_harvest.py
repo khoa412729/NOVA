@@ -6,6 +6,23 @@ import adaptive_runtime as ad, execution_engine as ex, autonomous_runtime as ar
 from local_vision import crop_rgb
 from native_vision import label_key
 class HarvestTests(unittest.TestCase):
+    def test_resume_requires_exact_offset_and_state(self):
+        import native_bridge as bridge
+        with tempfile.TemporaryDirectory() as d:
+            src=Path(d)/"upload.bin"
+            src.write_bytes(b"test")
+            for state,offset in [("READY",True),("READY",-1),("READY",5),("DONE",0),("INVALID",0)]:
+                def malformed(command,params):
+                    self.assertEqual(params["op"],"file_begin")
+                    return dict(state=state,offset=offset)
+                with self.assertRaisesRegex(RuntimeError,"transfer state"):
+                    bridge._push(malformed,src)
+            info=dict(name=src.name,size=4,sha256=bridge.sha256(src))
+            def finished(command,params):
+                if params["op"]=="file_begin":return dict(state="DONE",offset=4)
+                self.assertEqual(params["op"],"file_info")
+                return info
+            self.assertEqual(bridge._push(finished,src)["resumed_from"],4)
     def test_crop(self):
         self.assertEqual(crop_rgb((2,2,bytes(range(12))),(0,0,.5,1)),(1,2,bytes([0,1,2,6,7,8])))
     def test_names(self):

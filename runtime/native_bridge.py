@@ -17,22 +17,24 @@ def _push(call,source,name=None,transfer_id=None):
     size=source.stat().st_size;digest=sha256(source)
     transfer_id=transfer_id or uuid.uuid4().hex
     b=cap("file_begin",transfer_id=transfer_id,name=name,size=size,sha256=digest)
-    offset=b["offset"]
-    if not isinstance(offset,int) or not 0<=offset<=size:raise RuntimeError("Invalid remote offset")
-    if b.get("state")!="DONE":
+    state=b.get("state")
+    start=offset=b.get("offset")
+    if state not in ("READY","DONE") or type(offset) is not int or not 0<=offset<=size or (state=="DONE" and offset!=size):
+        raise RuntimeError("Invalid remote transfer state or offset")
+    if state=="READY":
         with source.open("rb") as f:
             f.seek(offset)
             while offset<size:
                 data=f.read(min(CHUNK,size-offset))
                 if not data:raise RuntimeError("Source changed")
                 r=cap("file_chunk",transfer_id=transfer_id,offset=offset,data_b64=base64.b64encode(data).decode())
-                if r.get("accepted") is not True or r.get("offset")!=offset+len(data):raise RuntimeError("Chunk acknowledgement mismatch")
+                if r.get("accepted") is not True or type(r.get("offset")) is not int or r["offset"]!=offset+len(data):raise RuntimeError("Chunk acknowledgement mismatch")
                 offset=r["offset"]
         if sha256(source)!=digest:raise RuntimeError("Source changed before completion")
         cap("file_finish",transfer_id=transfer_id)
     i=cap("file_info",name=name)
     if i!={"name":name,"size":size,"sha256":digest}:raise RuntimeError("Remote readback mismatch")
-    return {"status":"PASS","transfer_id":transfer_id,"file":i}
+    return {"status":"PASS","transfer_id":transfer_id,"resumed_from":start,"file":i}
 def pull(name,destination):
     from universal_runtime import Session
     with Session() as session:
