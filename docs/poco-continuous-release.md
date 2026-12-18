@@ -1,13 +1,34 @@
-# POCO continuous release
+# POCO continuous release and recovery
 
-An owner-authorized push to the active development branch `rebirth` queues a release on the enrolled NOVA-POCO runner. Pull requests are not deployment triggers. The existing cached native payload is reused; upstream native rebuild is independent. The runner uses its own checkout, not the user's working tree.
+[Workflow](../.github/workflows/poco-continuous-release.yml) · [release stages](../tools/poco-release.sh) · [device verification](../tools/deploy.py) · [ADB recovery](../runtime/poco_connect.py)
 
-One-time setup, run interactively in Debian from a checkout containing the release script:
+**Pushing to rebirth can replace the production APK.** The release job runs on rebirth for push or manual dispatch. Keep documentation on main. PRs and pushes to main do not trigger this release. The runner uses its own checkout with labels `self-hosted, Linux, ARM64, poco`. Native upstream rebuild and runner smoke are separate workflows.
 
-```bash
-bash tools/poco-release.sh setup
+## Resume before making changes
+
+```sh
+git ls-remote origin refs/heads/main refs/heads/rebirth
+gh run list -R khoa412729/POCO
+gh run view 50237734609 -R khoa412729/POCO --json headSha,status,conclusion,attempt,jobs
+gh run view 50294867688 -R khoa412729/POCO --json headSha,status,conclusion,attempt,jobs
 ```
 
-Enter the existing keystore password locally, then Android's Wireless debugging pairing address/code and the debugging connection address. The password and paired device identity are stored only in the private Debian configuration directory; no signing credentials are committed or uploaded. The setup retains the existing APK certificate and Android package. ADB pairing is authorized by Android; the existing NOVA-embedded ADB identity is not exported.
+The examples identify the accepted 129 release and a later smoke. Follow active jobs by ID. Check current runner registration, labels, Debian availability and service separately. A queued smoke does not invalidate an installed release. Preserve runner work, the Terminal task, VM state and private records.
 
-Each push builds and tests the APK, signs against the current release certificate, installs without uninstalling and verifies the installed bytes plus the foreground service. Receipts and build logs live under `~/AI-Workspace/Releases/ci/<commit>`. RDC connectivity itself is not asserted by the foreground-service check. If the Android debugging port changes and the ADB server has no authenticated active device, the endpoint must be refreshed; mDNS was not discoverable on the AVF link during initial setup. Debian/runner must be online to receive the job. No native rebuild is required for a Kotlin/UI-only release.
+## Existing Debian builder
+
+1. In a clean runner checkout, `bash tools/poco-release.sh build` sets SDK paths, writes local.properties, uses the cached payload and runs release tests and assembly. See [embedded inputs](../embedded/README.md). It verifies alignment and flushes output. Keep local developer edits outside that checkout.
+2. The `sign` stage uses the existing private keystore and alias with SDK 34.0.0 apksigner. The signer digest must match the retained NOVA 5.2.7 reference. Keep that historical file. Verify zip alignment, signed.sha256 and the signed artifact. Signing inputs, pairing data, raw logs and credentials stay on the host.
+3. The `install` stage compares installed bytes, preserves the guest where needed and records intent before in-place replacement. Read back the package, APK digest, foreground service, authenticated version and running listener, plus Terminal handoff and primary display samples. Check post-job cleanup independently. Verify RDC and companion state separately.
+
+The enrolled config is under the private XDG config root in poco-release, with nova-release fallback. For initial enrollment only, `bash tools/poco-release.sh setup` prompts locally for the existing keystore password and Android pairing and connection details. Preserve working enrollment. Use native discovery and paired Debian serial verification for rotating ports. Inspect the cached endpoint and Android sync flag independently.
+
+## Lost receipt or interrupted install
+
+Inspect nonempty files in `~/AI-Workspace/Releases/ci/<full-source-sha>/` including build.log, signed.sha256 and deploy.receipt. Preserve prior receipts privately before writing another. Check the signed APK against the accepted digest and certificate. When fresh device reconciliation is needed, use the **original release commit** in a checkout that contains it:
+
+```sh
+bash tools/poco-release.sh verify f8d6260f0de825b8fa4dcdc1a71c4c7699ccfb67
+```
+
+This checks the existing installation and writes verify.receipt without installing. With a missing original checksum, verify compares the surviving signed artifact with installed bytes. Reconcile independent evidence before inferring success. A failed workflow can still have installed successfully, as happened on 128. Never repeat an installation merely to recreate a receipt. See [release history](rebirth.md) and the [current handoff](https://github.com/khoa412729/Fundamentals/blob/main/agent-harness/operational/POCO-PRE-UXUI.md).

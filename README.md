@@ -2,13 +2,13 @@
 
 POCO (formerly NOVA) brings Android device interaction, application management, perception and job execution into one project. The Android app provides the on-device tools and authenticated local service. The migrated Debian ARM64 workspace adds typed plans, file exchange and virtual displays without a Termux installation.
 
-## Current status — 17 December 2026
+## Production checkpoint — 18 December 2026
 
-POCO is the Android agent in Personal AI OS, alongside Zenny (Windows) and ACC (orchestration). NOVA is its historical name, not a separate agent. The installed 5.2.8-nova release at baseline a83d17f was verified at 88,695,840 bytes: Android 68/68, Python 29/29, Node transport 13/13 in the repository, generic isolated Settings navigation PASS and runner smoke PASS. The POCO naming changes in this source are not an installed-release claim.
+Start with [AGENTS.md](AGENTS.md) and [release recovery](docs/poco-continuous-release.md). [Release 50237734609](https://github.com/khoa412729/POCO/actions/runs/50237734609) installed 5.2.10-poco/129 from f8d6260. The signed and installed APKs matched at 88,609,824 bytes, SHA-256 `150cd9b5064f9c366b720b218665776c8bbf8a4e0d75eaa0cbcfa6a84c82ce06`. This is dated acceptance. Check the current device separately.
 
 The package ID, signing identity, existing enrollment and private data paths are preserved for in-place upgrades. The canonical embedded CLI is `poco.cjs` / `$POCO`; older NOVA command and environment names remain compatible during migration. Historical receipts and native library identifiers are not rewritten. The current Debian workspace is `~/AI-Workspace/Runtime/POCO-Agent`.
 
-Sharp WASM loads but PNG creation still times out. See [runtime knowledge](runtime/RUNTIME-LEARNED.md), [historical acceptance](docs/acceptance/) and [audit history](docs/audits/README.md).
+Sharp PNG creation, resize and JPEG readback passed on 129. The Android ADB endpoint sync flag remains under investigation. See [runtime knowledge](runtime/RUNTIME-LEARNED.md), [historical acceptance](docs/acceptance/) and [audit history](docs/audits/README.md).
 
 ## Use the Android app
 
@@ -41,13 +41,13 @@ node "$POCO" pty 'bash -i'
 
 ## Connectivity on POCO
 
-**Device & tools → Kết nối nền** shows native ADB, Embedded Shell and the age of the last Termux report. The remote process indicator is local evidence. A successful command from ChatGPT verifies the cloud connection. **Wireless ADB → Tự kết nối** controls preparation of the shell and restoration after boot or a Wi-Fi return. Android controls network trust and pairing.
+**Device & tools → Kết nối nền** shows native ADB, Embedded Shell and related connectivity state. The remote process indicator is local evidence. A successful command from ChatGPT verifies the cloud connection. **Wireless ADB → Tự kết nối** controls preparation of the shell and restoration after boot or a Wi-Fi return. Android controls network trust and pairing.
 
 The former Termux connectivity controls are historical. The current lifecycle is managed by POCO; the Android OS retains control of permissions and wireless trust.
 
 ## Use the runtime
 
-In the configured Debian guest, start in `~/AI-Workspace/Runtime/POCO-Agent`. In a checkout, use [runtime/](runtime/) and `npm ci --ignore-scripts`. Offline discovery works before device setup. For live requests, the local client reads `droidpilot.token` from its runtime directory. Keep the token in private storage. The endpoint is authenticated loopback on port 8765.
+In the configured Debian guest, start in `~/AI-Workspace/Runtime/POCO-Agent`. In a checkout, use [runtime/](runtime/) and `npm ci --ignore-scripts`. Use `--capabilities` offline. Live commands require the enrolled runtime and authenticated transport. From the Android shell use the [guest socket route](embedded/README.md#guest-to-android-transport). Android loopback port 8765 is separate from guest loopback. Keep runtime secrets private.
 
 ```sh
 python unified_runtime.py --capabilities
@@ -67,7 +67,7 @@ python unified_runtime.py --execute '[{"id":"ready","op":"interaction_status","a
 
 ### Shared runtime primitives
 
-Use the capability catalog (unified_runtime.py --discover) and [runtime knowledge](runtime/RUNTIME-LEARNED.md) for isolated display capture, region OCR, semantic ordered-list navigation, transition recovery, document picker perception, verified artifact staging and independent pipelines. The completed champion-specific workflow has been retired; its historical receipts remain on the device. The common implementations do not depend on it.
+Use the capability catalog (`python3 unified_runtime.py --discover`) and [runtime knowledge](runtime/RUNTIME-LEARNED.md) for isolated display capture, region OCR, semantic ordered-list navigation, transition recovery, document picker perception, verified artifact staging and independent pipelines. The completed champion-specific workflow has been retired; its historical receipts remain on the device. The common implementations do not depend on it.
 
 ## Build and test
 
@@ -81,7 +81,7 @@ python -m unittest discover -s runtime/tests
 node client/retry-test.cjs
 ```
 
-The default build omits the optional Node payload. For the deployed variant see the [ARM64 packaging instructions](embedded/README.md#build-the-embedded-variant). For the current cached Debian builder, use `tools/build-local-offline.sh :app:testReleaseLocal :app:assembleRelease` with the migrated SDK and payload. The historical Termux instructions are alternate builder instructions. Release output is unsigned. The device's signing identity, personal profiles, files, journals, private endpoints, model weights and runtime caches stay outside Git.
+The default build omits the optional Node payload. For the deployed variant see the [ARM64 packaging instructions](embedded/README.md). For the current cached Debian builder, use `bash tools/build-local-offline.sh :app:testReleaseLocal :app:assembleRelease` with the migrated SDK and payload. The historical Termux instructions are alternate builder instructions. Release output is unsigned. The device's signing identity, personal profiles, files, journals, private endpoints, model weights and runtime caches stay outside Git.
 
 ## Project history
 

@@ -1,5 +1,13 @@
 # Rebirth engineering record
 
+## Current handoff — 18 December 2026
+
+[129](https://github.com/khoa412729/POCO/actions/runs/50237734609) completed through runner cleanup. The [installed digest](../README.md) and both deployment and verification receipts were confirmed. Terminal stayed independent and guest boot identity held. On [128](https://github.com/khoa412729/POCO/actions/runs/50077684407) the runner channel failed after installation. Installed bytes were reconciled separately. Preserve [ADB recovery](https://github.com/khoa412729/POCO/commit/5bbc8d63958b074a261bc34ff189a1507030f552) and investigate the false sync flag using the [Clean Foundation plan](https://github.com/khoa412729/Fundamentals/blob/main/agent-harness/operational/POCO-PRE-UXUI.md#peer-resume).
+
+Use [Debian](../embedded/README.md) and [continuous release](poco-continuous-release.md) for current operations. The Termux builder, source locations, acceptance scripts and test counts below describe the earlier installation.
+
+## Historical acceptance — 16 December 2026
+
 POCO acceptance on 16 December 2026, local device time. The [consolidation brief](audits/2026-12-16-Audit-VIII-Consolidation-Rebirth.md) defines the original findings. This document records the implementation and its verification.
 
 ## What runs where

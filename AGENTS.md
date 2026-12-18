@@ -1,0 +1,13 @@
+# POCO engineering entry
+
+Codex and Claude Code are equal technical peers within the owner's task. The owner switches turns manually. Follow [shared guidance](https://github.com/khoa412729/Fundamentals/blob/main/AGENTS.md) and [handover](https://github.com/khoa412729/Fundamentals/blob/main/agent-harness/operational/PORTFOLIO.md#5-handover--resume-protocol) from current Fundamentals main. With a sibling checkout use `git -C ../Fundamentals fetch origin main` and `git -C ../Fundamentals show FETCH_HEAD:AGENTS.md` from this root. If the hub is unavailable, continue independent work with verified local evidence.
+
+Before editing, inspect HEAD, upstream, `git status -sb -uall`, staged and unstaged diffs, open PRs, active jobs and relevant receipts. Preserve existing changes and completed effects. Reconcile uncertain outcomes before retrying. Record progress in the existing task record as work lands. Keep private data and credentials out of Git.
+
+## Resume Clean Foundation
+
+Read the [Master Plan](https://github.com/khoa412729/Fundamentals/blob/main/agent-harness/operational/POCO-PRE-UXUI.md) on Fundamentals main. It owns A–H, open evidence and the next action. Keep accepted work and ADB recovery. No UX/UI overhaul in this phase. Historical NOVA, Termux and audit instructions describe earlier deployments.
+
+- [README](README.md) covers the app, runtime, tests and build. [Embedded Debian](embedded/README.md) distinguishes Android shell, guest and the authenticated companion. Compare tracked runtime blobs with the deployed files before any sync. Preserve local keys, journals, enrollment, workflow locks and in-flight work.
+- [Release and recovery](docs/poco-continuous-release.md) covers the self-hosted runner, signing and installed evidence. Check `git ls-remote origin refs/heads/main refs/heads/rebirth` and `gh run list -R khoa412729/POCO`. **A push to rebirth can install on the phone.** Keep documentation on main. Reconcile an existing release by its actual SHA even if main has moved.
+- For GUI work use [Universal HCI](https://github.com/khoa412729/Fundamentals/blob/main/ai-skills/local/universal-hci/SKILL.md) with the current device schema. Distinguish offline tests, staged guest changes, installed APK, local ACC health and cloud receipts.
