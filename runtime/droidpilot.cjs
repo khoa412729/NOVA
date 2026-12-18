@@ -60,7 +60,7 @@ async function connect(token,port=8765) {
  });
  // Read-only authenticated clock sample is independent of the guest wall
  // clock. The existing wire deadline stays absolute in Android's clock.
- let serverClock=null;
+ let serverClock=null, initialPing=null;
  if(androidSocket){
   try {
    const id=crypto.randomUUID(),start=performance.now();
@@ -70,13 +70,15 @@ async function connect(token,port=8765) {
      try{const r=JSON.parse(raw);if(r.id!==id)return;
       clearTimeout(timer);ws.off("message",onSample);
       if(!r.success||!r.data?.pong)reject(Error("Clock handshake rejected"));
-      else resolve(r.data.server_time_ms);
+      else resolve(r);
      }catch(e){clearTimeout(timer);ws.off("message",onSample);reject(e)}
     }
     ws.on("message",onSample);
     ws.send(JSON.stringify({id,command:"ping",params:{}}));
    });
-   if(Number.isSafeInteger(sample))serverClock={time:sample,mono:(start+performance.now())/2};
+   initialPing={ok:true,action:"ping",status:sample.status,data:sample.data};
+   if(Number.isSafeInteger(sample.data.server_time_ms))
+    serverClock={time:sample.data.server_time_ms,mono:(start+performance.now())/2};
   }catch(e){ws.terminate();throw e}
  }
  ws.on("message",raw=>{
@@ -112,7 +114,7 @@ async function connect(token,port=8765) {
   const r=mode==="legacy"?await legacy(action,params??{},send,end):await send(command,defaults?{...params,...defaults}:params);
   return {ok:true,action,status:r.status,data:r.data};
  }
- return {execute,isOpen:()=>ws.readyState===WS.OPEN,close:()=>ws.terminate()};
+ return {execute,initialPing,isOpen:()=>ws.readyState===WS.OPEN,close:()=>ws.terminate()};
 }
 async function call(action,token,port=8765,params) {
  const connection=await connect(token,port);

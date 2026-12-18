@@ -21,6 +21,11 @@ async function serve(input,write,open=()=>connect(identity())) {
      session?.close();
      try {session=await open()}
      catch(err){write({ok:false,error:handshakeError(err)});continue}
+     // The Android clock probe is also this request's authenticated ping.
+     // Only the request opening the socket can use it. Later pings go on wire.
+     if(req.action==="ping" && req.params==null && session.initialPing){
+      write(session.initialPing);continue;
+     }
     }
     write(await session.execute(req.action,req.params));
    } catch(e) {

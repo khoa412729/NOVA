@@ -180,4 +180,11 @@ test("Unix transport samples Android clock before dispatch even when guest time 
  assert.equal(r.data.pong,true);assert.equal(seen.length,2);
  assert.equal(seen[0].expiresAtMs,undefined);
  assert.ok(seen[1].expiresAtMs-Date.now()>hostOffset+10000);
+ const results=[];
+ await require("../ui_session.cjs").serve(['{"action":"ping"}','{"action":"ping"}'],
+    r=>results.push(r),()=>connect(token));
+ assert.equal(seen.length,4);
+ assert.ok(results.every(r=>r.ok && r.action==="ping" && r.data.pong));
+ assert.equal(seen[2].expiresAtMs,undefined);
+ assert.ok(seen[3].expiresAtMs-Date.now()>hostOffset+10000);
 });

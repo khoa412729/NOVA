@@ -120,6 +120,9 @@ async function connectAt({username,port,fingerprint},host,localAddress) {
         return !rejected;
       }});
     await ready;
+    // Forwarded interactive replies share this TCP stream. Waiting for a
+    // delayed ACK between short SSH packets adds a full pause to each probe.
+    c.setNoDelay(true);
     return c;
   } catch(e) {
     c.destroy();
