@@ -5,7 +5,7 @@ import vision_agent as v,local_vision as lv,native_vision as nv
 def mapping(f,d):
     b=d.get("image_bounds_screen")
     g=f.get("geometry",{})
-    if not d.get("coordinate_mapping_verified") or not g.get("window_bounds_verified") or g.get("display_id")!=0 or b!=g.get("window_bounds"):
+    if not d.get("coordinate_mapping_verified") or not u.valid_display(g) or b!=g.get("window_bounds"):
         raise RuntimeError("Coordinate mapping unverified")
     if not isinstance(b,list) or len(b)!=4 or b[2]-b[0]!=d.get("width") or b[3]-b[1]!=d.get("height"):
         raise RuntimeError("Image geometry mismatch")

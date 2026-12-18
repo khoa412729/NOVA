@@ -26,7 +26,7 @@ def settled(g,a,sleep,expected=None):
         if expected is not None and state is not None and state!=expected:raise RuntimeError("Navigation state changed")
         if geo is None:return f  # Legacy/mock frames; server still enforces native guards.
         size=geo.get("display_size",[]);b=geo.get("window_bounds",[]);r=geo.get("root_bounds",[])
-        valid=geo.get("window_bounds_verified") and geo.get("display_id")==0 and len(size)==2 and len(b)==4 and len(r)==4
+        valid=u.window_geometry(geo) and len(r)==4
         if valid:
             valid=0<=b[0]<b[2]<=size[0] and 0<=b[1]<b[3]<=size[1] and b[0]<=r[0]<r[2]<=b[2] and b[1]<=r[1]<r[3]<=b[3]
         key=(f.get("window"),geo,state)

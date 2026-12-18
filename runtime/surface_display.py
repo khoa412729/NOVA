@@ -168,14 +168,21 @@ class SurfaceDisplay:
         return shell(shlex.join(["input", source, "-d", str(self.did), command, *map(str, args)]),
                      transport=self.transport)
 
+    def input_geometry(self):
+        previous = self.geometry
+        current = self.check()
+        if current != previous:
+            raise RuntimeError("Display geometry changed; reobserve before input")
+        return current
+
     def tap(self, x, y):
-        w, h = self.check()
+        w, h = self.input_geometry()
         if not (0 <= x < w and 0 <= y < h):
             raise ValueError("Point outside display")
         return shell(f"input touchscreen -d {self.did} tap {int(x)} {int(y)}", transport=self.transport)
 
     def swipe(self, x, y, ex, ey, duration=500):
-        w, h = self.check()
+        w, h = self.input_geometry()
         if not (0 <= x < w and 0 <= ex < w and 0 <= y < h and 0 <= ey < h and duration > 0):
             raise ValueError("Invalid swipe")
         return shell(f"input touchscreen -d {self.did} swipe {int(x)} {int(y)} {int(ex)} {int(ey)} {int(duration)}",

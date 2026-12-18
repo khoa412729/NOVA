@@ -194,10 +194,9 @@ def stable_screen(c,pkg,include_text=False):
     first=a.frame
     prev=(first["window"],first["geometry"],len(first["nodes"])) if rt.geometry_valid(first) else None
     for _ in range(12):
-        f=a.observe(include_text);g=f.get("geometry",{});b=g.get("window_bounds",[]);size=g.get("display_size",[])
+        f=a.observe(include_text);g=f.get("geometry",{})
         key=(f["window"],g,len(f["nodes"]))
-        valid=g.get("window_bounds_verified") and g.get("display_id")==0 and len(b)==4 and len(size)==2 and 0<=b[0]<b[2]<=size[0] and 0<=b[1]<b[3]<=size[1]
-        if valid and key==prev and f["nodes"] and not f.get("sensitive_fields_omitted") and not f.get("truncated"):
+        if rt.geometry_valid(f) and key==prev:
             return f
         prev=key if valid else None;time.sleep(.2)
     raise RuntimeError("Accessible stable screen not verified")
@@ -268,7 +267,7 @@ def text_view_verified(f,expected,name):
     if len(titles)!=1 or len(saves)!=1 or any(n.get("view_id")==prefix+"filename" for n in nodes):return False
     editors=[n for n in nodes if n.get("editable")]
     if not editors:return False
-    if any(n.get("view_id")!=prefix+"edit_line" or n.get("class")!="android.widget.EditText" or not n.get("enabled") or n.get("focused") or n.get("showing_hint") or not inside(n.get("bounds",[])) or not isinstance(n.get("text"),str) or n.get("text_complete",ir.utf16_length(n["text"])<=ir.LEGACY_READBACK_LIMIT) is not True for n in editors):return False
+    if any(n.get("view_id")!=prefix+"edit_line" or n.get("class")!="android.widget.EditText" or not n.get("enabled") or n.get("focused") or n.get("showing_hint") or not inside(n.get("bounds",[])) or not isinstance(n.get("text"),str) or not ir.complete_text(n) for n in editors):return False
     # The viewer renders a vertical stack; adjacent blocks represent LF
     # boundaries. Reject gaps, overlaps, unknown widgets and hidden content.
     editors.sort(key=lambda n:n["bounds"][1])

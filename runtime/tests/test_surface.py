@@ -71,3 +71,30 @@ cat >/dev/null
                 self.assertFalse(boot.run("paired", virtual=isolated)["launched"])
             adb.assert_not_called()
             virtual.assert_not_called()
+
+    def test_pointer_lifecycle_is_checked_before_dispatch(self):
+        session = vb.VirtualSession("paired", "app", sdk_controls=True)
+        session.owner = Mock(touch=True)
+        session.worker = Mock(stdin=io.BytesIO())
+        with patch.object(session, "check"):
+            down = (0, 0, 100, 100, 0)
+            for events in [[down], [down, down], [(2, 1, 105, 105, 0)], [down, (1, 1, 100, 100, 0)]]:
+                with self.assertRaises(ValueError):
+                    session._touch_sequence(events)
+            self.assertEqual(session.worker.stdin.getvalue(), b"")
+
+    def test_editor_readback_is_scoped_and_independent_of_ack(self):
+        session = vb.VirtualSession("paired", "app")
+        session.did = 9
+        view_id = "app:id/field"
+        def reply(op, params):
+            self.assertEqual(params["display_id"], 9)
+            if op == "act":
+                return dict(display_id=9, performed="set_text", outcome_verified=True)
+            return dict(package="app", snapshot="new", window=2,
+                        geometry=dict(display_id=9,display_size=[100,200],
+                                      window_bounds_verified=True,window_bounds=[0,0,100,200]),
+                        nodes=[dict(view_id=view_id,enabled=True,id="e",editable=True,text="before")])
+        with patch.object(session, "check"):
+            with self.assertRaisesRegex(RuntimeError,"do not replay"):
+                session.set_text(view_id,"before","after",reply)

@@ -57,9 +57,21 @@ def observation_budget(explicit=None):
         if type(v) is not int or not 1<=v<=(9223372036854775807 if k=="max_millis" else 2147483647):raise ValueError("Invalid observation budget")
     return dict(explicit)
 
+def valid_display(geometry, expected=None):
+    display=geometry.get("display_id")
+    return (geometry.get("window_bounds_verified") is True and type(display) is int and display>=0
+            and (expected is None or type(expected) is int and display==expected))
+
+def window_geometry(geometry):
+    bounds=geometry.get("window_bounds",[])
+    size=geometry.get("display_size",[])
+    return (valid_display(geometry) and len(bounds)==4 and len(size)==2 and
+            0<=bounds[0]<bounds[2]<=size[0] and 0<=bounds[1]<bounds[3]<=size[1])
+
 class Agent:
     def __init__(self,pkg,call=invoke,sleep=time.sleep,*,budget=None,display_id=None):
         if not isinstance(pkg,str) or not re.fullmatch(r"[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)*",pkg):raise ValueError("Invalid package")
+        if display_id is not None and (type(display_id) is not int or display_id<0):raise ValueError("Invalid display")
         self.display_id=display_id;self.pkg=pkg;self.call=call;self.sleep=sleep;self.frame=None;self.observation_budget=observation_budget(budget)
     def observe(self,include_text=False):
         self.frame=None
@@ -68,7 +80,11 @@ class Agent:
         if self.observation_budget:params["observation_budget"]=self.observation_budget
         d=self.call("observe",params)
         if d.get("package")!=self.pkg or not d.get("snapshot"):raise RuntimeError("Wrong window")
-        if self.display_id is not None and d.get("geometry",{}).get("display_id")!=self.display_id:raise RuntimeError("Display changed")
+        observed=d.get("geometry",{}).get("display_id")
+        if observed is not None or self.display_id is not None:
+            if type(observed) is not int or observed<0 or self.display_id not in (None,observed):raise RuntimeError("Display changed")
+            # Keep the first window's display even if the managed default moves.
+            self.display_id=observed
         if self.observation_budget:
             stats=d.get("observation_stats",{})
             actual=stats.get("budget",{})
@@ -106,7 +122,7 @@ class Agent:
                 raise
             prior=next((n for n in original.get("nodes",[]) if n.get("id")==node),None)
             if prior is None:raise
-            fields=("view_id","class","text","description","hint","editable","clickable")
+            fields=("view_id","class","text","description","hint","editable","clickable","focused","selection_start","selection_end","text_complete")
             identity=tuple(prior.get(k) for k in fields)
             def matches(frame):
                 return [n for n in frame.get("nodes",[]) if tuple(n.get(k) for k in fields)==identity]

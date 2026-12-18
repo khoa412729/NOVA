@@ -21,7 +21,7 @@ def valid(f,pkg,window=None):
     if f.get("package")!=pkg or f.get("truncated") or f.get("sensitive_fields_omitted"):raise RuntimeError("Incomplete, sensitive or wrong window")
     if window is not None and f.get("window")!=window:raise RuntimeError("Window changed; stop")
     g=f.get("geometry",{})
-    if not g.get("window_bounds_verified") or g.get("display_id")!=0:raise RuntimeError("Geometry unverified")
+    if not u.valid_display(g):raise RuntimeError("Geometry unverified")
     return f
 def label(f,t):
     return sum(n.get("text")==t for n in f["nodes"])==1

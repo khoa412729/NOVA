@@ -1,5 +1,6 @@
 """One secondary-display implementation for paired ADB and POCO embedded shell."""
 import re
+import math
 import struct
 import subprocess
 import tempfile
@@ -12,6 +13,8 @@ import surface_display as surface
 
 
 def adb(serial, *args, timeout=7):
+    if serial == "paired":
+        serial = link.paired_target()
     p = subprocess.run(["adb", "-s", serial, *args], stdin=subprocess.DEVNULL,
                        capture_output=True, text=True, timeout=timeout)
     if p.returncode:
@@ -20,7 +23,7 @@ def adb(serial, *args, timeout=7):
 
 
 def transport(serial):
-    return ("adb", "-s", serial, "shell", "-T")
+    return ("adb", "-s", link.paired_target() if serial == "paired" else serial, "shell", "-T")
 
 
 def displays(serial):
@@ -42,40 +45,44 @@ def png(rgb):
             chunk(b"IDAT", zlib.compress(data, 3)) + chunk(b"IEND", b""))
 
 
-def observe_editor(session, view_id, call=None):
-    from ui_agent import invoke
+def observe_editor(session, view_id, call=None, *, budget=None):
+    import input_runtime as ir
+    import ui_agent as ui
     session.check()
-    f = (call or invoke)("observe", {"package": session.package, "display_id": session.did, "include_text": True})
-    if (f.get("package") != session.package or f.get("geometry", {}).get("display_id") != session.did
-            or not f.get("snapshot")):
-        raise RuntimeError("Editor identity not verified")
-    nodes = [n for n in f.get("nodes", []) if n.get("editable") and n.get("view_id") == view_id]
-    if len(nodes) != 1:
-        raise RuntimeError("Editor absent or ambiguous")
-    return f, nodes[0]
+    agent = ui.Agent(session.package, call or ui.invoke, display_id=session.did, budget=budget)
+    frame = agent.observe(True)
+    if (not ui.window_geometry(frame.get("geometry", {})) or frame.get("truncated")
+            or frame.get("sensitive_fields_omitted")):
+        raise RuntimeError("Editor window unavailable or incomplete")
+    nodes = [n for n in frame.get("nodes", []) if n.get("editable") and n.get("view_id") == view_id]
+    if len(nodes) != 1 or not nodes[0].get("enabled") or not ir.complete_text(nodes[0]):
+        raise RuntimeError("Editor absent, disabled, truncated or ambiguous")
+    return frame, nodes[0]
 
 
 def set_text(session, view_id, expected, text, call=None):
+    import input_runtime as ir
     from ui_agent import invoke
-    if not isinstance(expected, str) or not isinstance(text, str):
-        raise ValueError("Text required")
+    ir.edit_payload(expected, text, "all")
     t = time.monotonic()
-    f, n = session.observe_editor(view_id, call)
-    def value(node):
-        return "" if node.get("showing_hint") else node.get("text", "")
-    if value(n) != expected:
+    budget = ir.editor_budget(expected, text)
+    frame, node = session.observe_editor(view_id, call, budget=budget)
+    if ir.value(node) != expected:
         raise RuntimeError("Editor content differs from expected")
+    if text == expected:
+        return {"display": session.did, "method": "unchanged", "actions": 0, "outcome_verified": True}
+    if ir.utf16_length(text) > budget.get("editor_units", node.get("edit_readback_capacity", 2000)):
+        raise RuntimeError("Editor observation capacity insufficient")
     result = (call or invoke)("act", {"package": session.package, "display_id": session.did,
-                                      "snapshot": f["snapshot"], "node": n["id"], "action": "set_text",
+                                      "snapshot": frame["snapshot"], "node": node["id"], "action": "set_text",
                                       "effect": "edit", "text": text})
-    if session.did:
-        session.check()
-        verified = result.get("display_id") == session.did and result.get("outcome_verified") is True
-    else:
-        verified = value(session.observe_editor(view_id, call)[1]) == text
-    if not verified:
+    # Always re-read the actual scoped editor, including on secondary displays.
+    after, current = session.observe_editor(view_id, call, budget=budget)
+    if (result.get("display_id", session.did) != session.did or result.get("performed") != "set_text"
+            or after["window"] != frame["window"] or current.get("class") != node.get("class")
+            or ir.value(current) != text):
         raise RuntimeError("Edit outcome unverified; do not replay")
-    return {"display": session.did, "method": result.get("method", "accessibility"),
+    return {"display": session.did, "method": "accessibility", "actions": 1,
             "outcome_verified": True, "elapsed_ms": round((time.monotonic()-t)*1000)}
 
 
@@ -153,10 +160,26 @@ class VirtualSession:
                            0 if action == 1 else 65535, 0, 0)
 
     def _touch_sequence(self, events):
+        previous = self.width, self.height
         self.check()
+        if previous != (self.width, self.height):
+            raise RuntimeError("Display geometry changed; reobserve before touch")
         if not self.owner.touch:
             raise RuntimeError("Installed display helper does not advertise touch control")
-        packets = [(self._touch_packet(a, p, x, y), delay) for a, p, x, y, delay in events]
+        # Validate the entire contact lifecycle before emitting the first down.
+        active, packets = set(), []
+        for action, pointer, x, y, delay in events:
+            if action not in (0, 1, 2) or action == 0 and pointer in active or action != 0 and pointer not in active:
+                raise ValueError("Unbalanced contact sequence")
+            if not math.isfinite(delay) or delay < 0:
+                raise ValueError("Invalid event timing")
+            if action == 0:
+                active.add(pointer)
+            elif action == 1:
+                active.remove(pointer)
+            packets.append((self._touch_packet(action, pointer, x, y), delay))
+        if active or not packets:
+            raise ValueError("Incomplete contact sequence")
         t = time.monotonic()
         try:
             for packet, delay in packets:
@@ -186,6 +209,8 @@ class VirtualSession:
         return self._action("keyboard", "keyevent", key)
 
     def swipe(self, x1, y1, x2, y2, duration=300):
+        if self.owner.touch:
+            return self.direct_swipe(x1, y1, x2, y2, duration)
         return self._action("touchscreen", "swipe", x1, y1, x2, y2, duration)
 
     def direct_swipe(self, x1, y1, x2, y2, duration=300):

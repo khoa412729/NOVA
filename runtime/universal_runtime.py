@@ -79,8 +79,8 @@ class Session:
         if not d.get("ok"):raise CommandError(d)
         return d
 def geometry_valid(f):
-    g=f.get("geometry",{});b=g.get("window_bounds",[]);size=g.get("display_size",[])
-    return bool(g.get("window_bounds_verified") and g.get("display_id")==0 and len(b)==4 and len(size)==2 and 0<=b[0]<b[2]<=size[0] and 0<=b[1]<b[3]<=size[1] and f.get("nodes") and not f.get("truncated") and not f.get("sensitive_fields_omitted"))
+    return bool(u.window_geometry(f.get("geometry",{})) and f.get("nodes") and
+                not f.get("truncated") and not f.get("sensitive_fields_omitted"))
 def settled_window(a,include_text=False,predicate=lambda f:True,timeout=7):
     deadline=time.monotonic()+timeout;previous=None;stable_since=None
     while time.monotonic()<deadline:
