@@ -1,0 +1,25 @@
+--------- beginning of main
+12-19 02:57:23.178 21579 25821 I POCO_AI_MULTI: model=nano-v4-fast
+12-19 02:57:27.234 21579 25821 I POCO_AI_MULTI: case=0 turn=0 call_ms=4056 calls=[FunctionCall(name=device, arguments={}, id=uCF46GC2)] text=
+12-19 02:57:28.140 21579 25821 I POCO_AI_MULTI: case=0 actual={"battery_level":35,"battery_scale":100,"charging":false}
+12-19 02:57:28.749 21579 25821 I POCO_AI_MULTI: case=0 turn=1 call_ms=608 calls=[FunctionCall(name=audio_get, arguments={stream=StringValue(value=ring)}, id=y2oaiOWy)] text=
+12-19 02:57:29.655 21579 25821 I POCO_AI_MULTI: case=0 actual={"volume":0,"min":0,"max":15,"verified":true}
+12-19 02:57:30.671 21579 25821 I POCO_AI_MULTI: case=0 turn=2 call_ms=1015 calls=[] text=Battery percentage: 35%, Charging status: False, Chosen stream: ring, Volume: 0
+12-19 02:57:30.671 21579 25821 I POCO_AI_MULTI: case=0 FINAL=Battery percentage: 35%, Charging status: False, Chosen stream: ring, Volume: 0 total_ms=7493
+12-19 02:57:31.154 21579 25821 I POCO_AI_MULTI: case=1 turn=0 call_ms=482 calls=[FunctionCall(name=read_report, arguments={}, id=cvfI4hVt)] text=
+12-19 02:57:32.258 21579 25821 I POCO_AI_MULTI: case=1 actual={"error":"Report could not be read: Invalid capability arguments or current state mismatch","fixture_name":"poco-ai-research-5a640e6569e347aeb54909df4552e649.txt"}
+12-19 02:57:32.825 21579 25821 I POCO_AI_MULTI: case=1 turn=1 call_ms=566 calls=[FunctionCall(name=device, arguments={}, id=eZV0mo5l)] text=
+12-19 02:57:33.730 21579 25821 I POCO_AI_MULTI: case=1 actual={"battery_level":35,"battery_scale":100,"charging":false}
+12-19 02:57:34.415 21579 25821 I POCO_AI_MULTI: case=1 turn=2 call_ms=685 calls=[FunctionCall(name=write_report, arguments={text=StringValue(value=35%)}, id=bHD88uLu)] text=
+12-19 02:57:36.121 21579 25821 I POCO_AI_MULTI: case=1 actual={"written":true,"sha256":"42a5b57352687c45eed8a1802ab9c349d899372065ff340c90d1c137cb9564e6","verified":true}
+12-19 02:57:36.734 21579 25821 I POCO_AI_MULTI: case=1 turn=3 call_ms=612 calls=[FunctionCall(name=read_report, arguments={}, id=HSeQcDfo)] text=
+12-19 02:57:37.739 21579 25821 I POCO_AI_MULTI: case=1 actual={"text":"35%","sha256":"42a5b57352687c45eed8a1802ab9c349d899372065ff340c90d1c137cb9564e6","eof":true}
+12-19 02:57:40.120 21579 25821 I POCO_AI_MULTI: case=1 turn=4 call_ms=2381 calls=[] text=The research report was missing, so I inspected the current battery percentage, which is 35%. I created the report with exactly that percentage followed by % (35%), and then read it back to verify.
+12-19 02:57:40.120 21579 25821 I POCO_AI_MULTI: 
+12-19 02:57:40.120 21579 25821 I POCO_AI_MULTI: The final report text is:
+12-19 02:57:40.120 21579 25821 I POCO_AI_MULTI: 35%
+12-19 02:57:40.120 21579 25821 I POCO_AI_MULTI: case=1 FINAL=The research report was missing, so I inspected the current battery percentage, which is 35%. I created the report with exactly that percentage followed by % (35%), and then read it back to verify.
+12-19 02:57:40.120 21579 25821 I POCO_AI_MULTI: 
+12-19 02:57:40.120 21579 25821 I POCO_AI_MULTI: The final report text is:
+12-19 02:57:40.120 21579 25821 I POCO_AI_MULTI: 35% total_ms=9448
+12-19 02:57:40.120 21579 25821 I POCO_AI_MULTI: ALL_DONE

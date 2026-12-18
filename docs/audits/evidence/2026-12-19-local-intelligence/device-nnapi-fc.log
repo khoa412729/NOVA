@@ -1,0 +1,42 @@
+devices=4
+graph=FULLY_CONNECTED dtype=float32
+device=mtk-dsp_shim type=4 feature=1000008 support_rc=0 fc_supported=0
+device=mtk-mdla_shim type=4 feature=1000008 support_rc=0 fc_supported=0
+device=mtk-neuron_shim type=4 feature=1000008 support_rc=0 fc_supported=1
+compile_rc=0 compile_ms=169.707
+rep=0 rc=0 verified=64/64 execution_ms=4.836
+rep=1 rc=0 verified=64/64 execution_ms=2.080
+rep=2 rc=0 verified=64/64 execution_ms=1.767
+rep=3 rc=0 verified=64/64 execution_ms=2.302
+rep=4 rc=0 verified=64/64 execution_ms=1.331
+device=nnapi-reference type=2 feature=1000008 support_rc=0 fc_supported=1
+compile_rc=0 compile_ms=1.713
+rep=0 rc=0 verified=64/64 execution_ms=0.800
+rep=1 rc=0 verified=64/64 execution_ms=0.009
+rep=2 rc=0 verified=64/64 execution_ms=0.006
+rep=3 rc=0 verified=64/64 execution_ms=0.006
+rep=4 rc=0 verified=64/64 execution_ms=0.006
+graph=FULLY_CONNECTED dtype=quant8_asymm
+device=mtk-dsp_shim type=4 feature=1000008 support_rc=0 fc_supported=0
+device=mtk-mdla_shim type=4 feature=1000008 support_rc=0 fc_supported=1
+compile_rc=0 compile_ms=36.147
+rep=0 rc=0 verified=64/64 execution_ms=2.507
+rep=1 rc=0 verified=64/64 execution_ms=0.826
+rep=2 rc=0 verified=64/64 execution_ms=0.733
+rep=3 rc=0 verified=64/64 execution_ms=0.748
+rep=4 rc=0 verified=64/64 execution_ms=0.804
+device=mtk-neuron_shim type=4 feature=1000008 support_rc=0 fc_supported=1
+compile_rc=0 compile_ms=52.273
+rep=0 rc=0 verified=64/64 execution_ms=1.860
+rep=1 rc=0 verified=64/64 execution_ms=0.763
+rep=2 rc=0 verified=64/64 execution_ms=1.249
+rep=3 rc=0 verified=64/64 execution_ms=0.811
+rep=4 rc=0 verified=64/64 execution_ms=1.620
+device=nnapi-reference type=2 feature=1000008 support_rc=0 fc_supported=1
+compile_rc=0 compile_ms=0.352
+rep=0 rc=0 verified=64/64 execution_ms=0.373
+rep=1 rc=0 verified=64/64 execution_ms=0.012
+rep=2 rc=0 verified=64/64 execution_ms=0.007
+rep=3 rc=0 verified=64/64 execution_ms=0.006
+rep=4 rc=0 verified=64/64 execution_ms=0.038
+

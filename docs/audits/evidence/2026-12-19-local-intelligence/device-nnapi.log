@@ -1,0 +1,24 @@
+devices=4
+device=mtk-dsp_shim type=4 feature=1000008 support_rc=0 add_supported=1
+compile_rc=0 compile_ms=34.116
+rep=0 rc=0 verified=4096/4096 execution_ms=7.222
+rep=1 rc=0 verified=4096/4096 execution_ms=0.771
+rep=2 rc=0 verified=4096/4096 execution_ms=0.746
+rep=3 rc=0 verified=4096/4096 execution_ms=1.327
+rep=4 rc=0 verified=4096/4096 execution_ms=0.803
+device=mtk-mdla_shim type=4 feature=1000008 support_rc=0 add_supported=0
+device=mtk-neuron_shim type=4 feature=1000008 support_rc=0 add_supported=1
+compile_rc=0 compile_ms=62.970
+rep=0 rc=0 verified=4096/4096 execution_ms=3.631
+rep=1 rc=0 verified=4096/4096 execution_ms=1.169
+rep=2 rc=0 verified=4096/4096 execution_ms=1.099
+rep=3 rc=0 verified=4096/4096 execution_ms=1.031
+rep=4 rc=0 verified=4096/4096 execution_ms=1.369
+device=nnapi-reference type=2 feature=1000008 support_rc=0 add_supported=1
+compile_rc=0 compile_ms=0.093
+rep=0 rc=0 verified=4096/4096 execution_ms=4.510
+rep=1 rc=0 verified=4096/4096 execution_ms=0.012
+rep=2 rc=0 verified=4096/4096 execution_ms=0.008
+rep=3 rc=0 verified=4096/4096 execution_ms=0.008
+rep=4 rc=0 verified=4096/4096 execution_ms=0.008
+
