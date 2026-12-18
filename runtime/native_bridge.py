@@ -1,14 +1,10 @@
-"""Authenticated DroidPilot native file/API bridge, no public listener."""
+"""Authenticated POCO native file/API bridge, no public listener."""
 import base64, hashlib, json, os, pathlib, sys, tempfile, uuid
 import ui_agent as u
 CHUNK=32768
 def cap(op,**params):
     return u.invoke("capability",{"op":op,**params})
-def sha256(path):
-    h=hashlib.sha256()
-    with open(path,"rb") as f:
-        for block in iter(lambda:f.read(65536),b""):h.update(block)
-    return h.hexdigest()
+from reliability_runtime import hash_local_file as sha256, publish_verified
 def push(source,name=None,transfer_id=None):
     from universal_runtime import Session
     with Session() as session:
@@ -47,7 +43,7 @@ def _pull(call,name,destination):
     if target.exists():raise FileExistsError(target)
     i=cap("file_info",name=name)
     size=i["size"];offset=0;h=hashlib.sha256()
-    fd,temp=tempfile.mkstemp(prefix=".droidpilot-",dir=target.parent)
+    fd,temp=tempfile.mkstemp(prefix=".poco-",dir=target.parent)
     try:
         with os.fdopen(fd,"wb") as f:
             while offset<size:
@@ -57,12 +53,7 @@ def _pull(call,name,destination):
                 f.write(b);h.update(b);offset+=len(b)
             f.flush();os.fsync(f.fileno())
         if offset!=size or h.hexdigest()!=i["sha256"] or cap("file_info",name=name)!=i:raise RuntimeError("File integrity mismatch")
-        # Android Python does not expose link(), and shared storage may not
-        # support hardlinks. Publish verified bytes using exclusive creation.
-        import shutil
-        with open(temp,"rb") as src, target.open("xb") as dst:
-            shutil.copyfileobj(src,dst,65536);dst.flush();os.fsync(dst.fileno())
-        if target.stat().st_size!=size or sha256(target)!=i["sha256"]:raise RuntimeError("Local publication verification failed; inspect destination")
+        publish_verified(temp,target,i["sha256"],size)
         return {"status":"PASS","path":str(target),"file":i}
     finally:os.unlink(temp)
 def ocr(name,lang="eng+vie"):

@@ -10,33 +10,53 @@ import ui_agent as u,universal_runtime as rt,realtime_runtime as rr
 import agent_gateway as gw,autonomous_runtime as ar
 BASE=u.BASE
 VERSION="7.0.0"
-ADOPTION_REVISION=5
-META={"stream_status","observe_active_stream"}
-LOCAL_READ={"find_file","read_text_file","read_image_file","verify_file","match_image_files","match_image_variant"}
-OBSERVE={"locate_visual_template","locate_visual_variant","check_navigation_target","check_local_search","discover_navigation","interaction_status","runtime_status","perceive","sample_ui","inspect_app","discover_app",
-         "locate_label","locate_label_in_control","wait_control","extract_visible_text","read_foreground_text"}
-NAVIGATE={"explore_label","navigate_tab_auto","prepare_local_search","navigate","handoff","switch_tab","visual_switch_tab","open_text_file"}
-EDIT={"edit_focused_text"}
-ACTION={"dispatch_control"}
-ALL=META|LOCAL_READ|OBSERVE|NAVIGATE|EDIT|ACTION
-assert ALL==set(gw.SCHEMA),"Unclassified Gateway capability"
+ADOPTION_REVISION=7
 def category(op):
-    for name,ops in (("telemetry",META),("local_read",LOCAL_READ),("observe",OBSERVE),("navigate",NAVIGATE),("edit",EDIT),("dispatch",ACTION)):
-        if op in ops:return name
-    raise ValueError("Unknown capability")
+    try:return gw.CAPABILITIES[op][0]
+    except KeyError:raise ValueError("Unknown capability") from None
+
+def members(kind):
+    return {op for op,spec in gw.CAPABILITIES.items() if spec[0]==kind}
+
+ALL=set(gw.CAPABILITIES)
+META=members("telemetry")
+LOCAL_READ=members("local_read")
+OBSERVE=members("observe")
+NAVIGATE=members("navigate")
+EDIT=members("edit")
+ACTION=members("dispatch")
+# Inspection and discovery may open applications. Only probes that cannot
+# change the foreground, editor or files can be re-observed after a lost reply.
+READ_ONLY=META|LOCAL_READ|{"interaction_status","runtime_status","check_local_search",
+    "check_navigation_target","read_foreground_text","wait_control","locate_label",
+    "locate_label_in_control","locate_visual_template","locate_visual_variant"}
+
+def resumable_read(d,plan):
+    n=d["next"]
+    return (d["state"]=="IN_FLIGHT" and n<len(plan) and
+            d.get("active")==plan[n]["id"] and plan[n]["op"] in READ_ONLY)
+
+def interrupted(d,path,reason,*,dispatched=None):
+    retry=dispatched is False
+    d.update(state="PAUSED" if retry else "BLOCKED",reason=reason,action_dispatched=dispatched,
+             recovery="RESUME_FROM_CHECKPOINT" if retry else "RECONCILE_BEFORE_RESUME")
+    if retry:d.pop("active",None)
+    ar.atomic(path,d)
+
+
 def catalog():
     return {
         'version': VERSION,
         'adoption_revision': ADOPTION_REVISION,
         'skill': uhci_context(),
-        'capabilities': [{'op': op, 'category': category(op), 'args': gw.SCHEMA[op]} for op in sorted(ALL)],
+        'capabilities': [{'op': op, 'category': category(op), 'read_only': op in READ_ONLY, 'args': gw.SCHEMA[op], 'outputs': gw.OUTPUTS[op]} for op in sorted(ALL)],
         'stream_role': 'advisory_only',
         'planner': 'ChatGPT typed plan',
         'virtual_backend': {
             'entrypoint': '--virtual-session SERIAL PACKAGE',
             'selection': 'explicit',
             'discovery': '--discover',
-            'operations': ['status', 'frame', 'tap', 'key', 'swipe', 'set_text', 'observe', 'act', 'job-run', 'recover', 'close'],
+            'operations': ['status', 'frame', 'perceive', 'tap', 'key', 'swipe', 'set_text', 'observe', 'act', 'job-run', 'recover', 'close'],
             'sdk_entrypoint': '--virtual-sdk-session SERIAL PACKAGE',
             'sdk_operations': ['pinch', 'text_ascii'],
             'unicode': 'display_scoped_accessibility',
@@ -69,7 +89,7 @@ def catalog():
             'revision': 1,
             'entrypoint': '--native-cap JSON',
             'file_transfer': 'native_bridge.py push/pull',
-            'ocr': 'existing offline Termux OCR via native_bridge.py ocr',
+            'ocr': 'Debian Tesseract via native_bridge.py ocr',
             'requires_core_revision': 1,
         },
         'native_jobs': {
@@ -99,12 +119,19 @@ def catalog():
     }
 
 def discover():
-    import shutil
+    import shutil,acc_mobile
     info=catalog()
     info["aliases"]=sorted(u.COMMANDS)
     info["messenger_self_configured"]=bool(os.getenv("POCO_SELF_NAME") or os.getenv("NOVA_SELF_NAME") or (BASE/"messenger.local.json").is_file())
+    import native_vision as nv, local_vision as lv, poco_connect
+    packs,system=nv.language_sources()
     info["perception"]={"tesseract":bool(shutil.which("tesseract")),
-                        "languages":sorted(p.stem for p in (BASE/"native-tessdata").glob("*.traineddata"))}
+                        "languages":sorted(packs|system),"guest_models":sorted(packs),
+                        "native_pixel_matcher":lv._COARSE_NATIVE is not None}
+    info["artifacts"]={"identity":["name","size","sha256"],"inventory":"exact_name_size_multiset",
+                       "downloads_available":False,"transfer":"native_bridge.py"}
+    try:info["artifacts"]["downloads_available"]=gw.ex.downloads_root().is_dir()
+    except (OSError,RuntimeError):pass
     info["virtual_backend"].update(capture="android_surface", owner="installed_apk",
                                       external_adb=bool(shutil.which("adb")))
     native=info["native"]={"connected":False}
@@ -115,18 +142,26 @@ def discover():
             native["catalog"]=s.call("capability",{"op":"catalog"})
             native["readiness"]=rr.production_status(s.call,core=native["core"],ping=s.handshake)
             advertised=native["catalog"]
+            native["connectivity"]=poco_connect.snapshot(native["core"],advertised)
+            info["virtual_backend"]["embedded_shell"]=native["connectivity"]["embedded_shell"]
+            info["virtual_backend"]["adb_endpoint_synced"]=native["connectivity"]["adb_endpoint_synced"]
             if "job_list" not in advertised.get("operations",()):info["native_jobs"].pop("list",None)
             if advertised.get("jobs",{}).get("actions"):
                 info["native_jobs"]["operations"]=advertised["jobs"]["actions"]
     except (OSError,RuntimeError,ValueError) as error:
         native["error"]=str(error)[:180]
+    info["acc_mobile"]=acc_mobile.capabilities(native.get("core"))
+    info["knowledge"]={"path":"RUNTIME-LEARNED.md","available":(BASE/"RUNTIME-LEARNED.md").is_file(),
+                       "provenance":"verified transitions","skill_available":bool(info["skill"].get("available"))}
+    stream=bool(native.get("core",{}).get("production_projection_revision"))
+    for entry in info["capabilities"]:
+        if entry["op"]=="observe_active_stream":entry["supported_by_core"]=stream
     return info
 
 def validate(plan):
     gw.validate(plan)
     return plan
-def digest(plan):
-    return hashlib.sha256(json.dumps(plan,sort_keys=True,ensure_ascii=False,separators=(",",":")).encode()).hexdigest()
+digest=ar.digest
 def new(plan,source="direct"):
     validate(plan)
     return {"source":source,"version":VERSION,"id":uuid.uuid4().hex,"digest":digest(plan),"total":len(plan),
@@ -199,13 +234,13 @@ def result_verified(op,out):
     if op=="sample_ui":return out.get("frames",0)>=2 and out.get("stored_frames")==0
     if op in {"extract_visible_text","read_foreground_text","read_text_file"}:return isinstance(out.get("text"),str)
     if op=="find_file":return type(out.get("size")) is int and out["size"]>=0 and isinstance(out.get("name"),str)
-    if op=="read_image_file":return out.get("backend")=="termux" and isinstance(out.get("name"),str)
+    if op=="read_image_file":return out.get("backend")=="tesseract" and isinstance(out.get("name"),str)
     return False
 class InteractionUnavailable(RuntimeError):pass
 def guard(c,op):
     # Local file reads and stream telemetry do not touch the pending editor.
     if op in META|LOCAL_READ|{"runtime_status","interaction_status"}:return True
-    if (BASE/"visual-focus-pending.json").exists():raise RuntimeError("Pending input; review required")
+    if op not in READ_ONLY and (BASE/"visual-focus-pending.json").exists():raise InteractionUnavailable("PENDING_EDITOR_RECONCILIATION")
     # No input or app changes during the locally consented stream or Lab.
     status=rr.production_status(c)
     if status["live_projection"]:return False
@@ -224,13 +259,18 @@ def guard(c,op):
     return True
 def advance(c,plan,d,path,*,limit=None,budget=None,dispatch=gw.dispatch,gate=guard):
     check(d,plan)
-    if d["state"] in {"BLOCKED","IN_FLIGHT"}:raise RuntimeError("Review required; no replay")
+    if json.loads(Path(path).read_text())!=d:raise RuntimeError("Stale checkpoint; no replay")
+    if d["state"]=="BLOCKED" or (d["state"]=="IN_FLIGHT" and not resumable_read(d,plan)):
+        raise RuntimeError("Review required; no replay")
     if d["state"]=="DONE":return d,{}
     import math
     if limit is None:limit=gw.owner_count("MAX_PLAN_STEPS",len(plan))
     if budget is None:budget=gw.owner_time()
     if type(limit) is not int or limit<1 or isinstance(budget,bool) or not isinstance(budget,(int,float)) or not math.isfinite(budget) or budget<=0:raise ValueError("Plan budget")
     start=time.monotonic();outputs=restore(d,plan);count=0
+    if resumable_read(d,plan):
+        d.pop("active");d["state"]="READY"
+    for key in ("reason","recovery","action_dispatched"):d.pop(key,None)
     while d["next"]<len(plan) and count<limit:
         i=d["next"];step=plan[i];op=step["op"]
         # Budget checked between steps; each underlying operation has its own bound.
@@ -253,20 +293,27 @@ def advance(c,plan,d,path,*,limit=None,budget=None,dispatch=gw.dispatch,gate=gua
                 ar.atomic(path,d);return d,outputs
             args=gw.resolve(step,outputs)
         except InteractionUnavailable as err:
-            d["state"]="PAUSED"
-            d["reason"]=str(err)
-            ar.atomic(path,d);return d,outputs
+            interrupted(d,path,str(err),dispatched=False)
+            return d,outputs
         except Exception:
-            d["state"]="BLOCKED";d["reason"]="PRE_DISPATCH_CHECK_FAILED";ar.atomic(path,d)
+            interrupted(d,path,"PRE_DISPATCH_CHECK_FAILED",dispatched=False)
             return d,outputs
         d.pop("reason",None);d["state"]="IN_FLIGHT";d["active"]=step["id"];ar.atomic(path,d)
         t=time.monotonic()
         try:
             out=dispatch(c,op,args)
             if not result_verified(op,out):raise RuntimeError("Required result evidence absent")
-        except Exception:
-            # No raw exception text or user content in durable checkpoint.
-            d["state"]="BLOCKED";d["reason"]="OUTCOME_REVIEW_REQUIRED";ar.atomic(path,d)
+        except Exception as error:
+            # A rejection of a later command is not proof that an earlier
+            # command in the same step had no effect. Only the single native
+            # dispatch can use its own explicit no-dispatch receipt.
+            data=error.data if isinstance(error,rt.CommandError) else None
+            rejected=op=="dispatch_control" and isinstance(data,dict) and data.get("action_dispatched") is False
+            if op in READ_ONLY or rejected:
+                reason="DISPATCH_REJECTED" if rejected else "OBSERVATION_UNVERIFIED"
+                interrupted(d,path,reason,dispatched=False)
+            else:
+                interrupted(d,path,"OUTCOME_REVIEW_REQUIRED")
             return d,outputs
         outputs[step["id"]]=out
         row={"id":step["id"],"op":op,"category":category(op),
@@ -274,7 +321,7 @@ def advance(c,plan,d,path,*,limit=None,budget=None,dispatch=gw.dispatch,gate=gua
                       "OBSERVED" if op=="runtime_status" and not out["verified"] else "PASS",
              "ms":round((time.monotonic()-t)*1000)}
         # Adaptive branches consume only these booleans, including after process loss.
-        for key in ("verified","matched","supported","available","dispatch_verified","outcome_verified"):
+        for key in ("verified","matched","supported","available","dispatch_verified","outcome_verified","geometry_verified","submitted"):
             if type(out.get(key)) is bool:row[key]=out[key]
         d["results"].append(row);d["next"]+=1;count+=1;d.pop("active",None)
         d["state"]="READY"
@@ -284,16 +331,11 @@ def advance(c,plan,d,path,*,limit=None,budget=None,dispatch=gw.dispatch,gate=gua
     d["state"]="DONE" if d["next"]==len(plan) else "PAUSED";ar.atomic(path,d)
     return d,outputs
 def create_checkpoint(plan,source="direct"):
-    folder=BASE/"unified-runs";folder.mkdir(mode=0o700,exist_ok=True)
-    d=new(plan,source);p=folder/(d["id"]+".json")
-    with p.open("x") as f:json.dump(d,f);f.flush();os.fsync(f.fileno())
-    return d,p
+    return ar.create_checkpoint(BASE/"unified-runs",new(plan,source))
+
 def load_checkpoint(id):
-    if not isinstance(id,str) or len(id)!=32 or any(x not in "0123456789abcdef" for x in id):raise ValueError("Invalid checkpoint id")
-    p=BASE/"unified-runs"/(id+".json")
-    data=json.loads(p.read_text())
-    if data.get("id")!=id:raise RuntimeError("Checkpoint identity mismatch")
-    return data,p
+    return ar.load_checkpoint(BASE/"unified-runs",id)
+
 def selftest():
     import tempfile
     def step(i,op,**args):return {"id":i,"op":op,"args":args}
@@ -312,17 +354,18 @@ def selftest():
         try:check(d,plan[:2]);assert False
         except RuntimeError:pass
         for state in ("BLOCKED","IN_FLIGHT"):
-            bad=new(plan);bad["state"]=state
+            bad=new(plan);bad["state"]=state;ar.atomic(p,bad)
             try:advance(None,plan,bad,p,dispatch=fake,gate=allow);assert False
             except RuntimeError:assert len(calls)==3
-        d=new(plan);d,out=advance(None,plan,d,p,dispatch=fake,gate=lambda c,op:False);assert d["state"]=="PAUSED" and d["next"]==0
-        d=new(plan);d,out=advance(None,plan,d,p,dispatch=lambda *a:{"action_authorized":True},gate=allow);assert d["state"]=="BLOCKED" and d["next"]==0
-        d=new(plan);d,out=advance(None,plan,d,p,dispatch=lambda *a:(_ for _ in ()).throw(RuntimeError("private content")),gate=allow)
-        assert d["state"]=="BLOCKED" and "private content" not in p.read_text()
+        d=new(plan);ar.atomic(p,d);d,out=advance(None,plan,d,p,dispatch=fake,gate=lambda c,op:False);assert d["state"]=="PAUSED" and d["next"]==0
+        d=new(plan);ar.atomic(p,d);d,out=advance(None,plan,d,p,dispatch=lambda *a:{"action_authorized":True},gate=allow);assert d["state"]=="PAUSED" and d["next"]==0
+        d=new(plan);ar.atomic(p,d);d,out=advance(None,plan,d,p,dispatch=lambda *a:(_ for _ in ()).throw(RuntimeError("private content")),gate=allow)
+        assert d["state"]=="PAUSED" and "private content" not in p.read_text()
         refs=[step("find","find_file",name="a.txt"),step("read","read_text_file",name={"from":"find","field":"name"})]
         assert dependencies(refs,1)=={("find","name")}
         producer=lambda c,op,args:dict(name="a.txt",size=1)
-        pause,_=advance(None,refs,new(refs,"test"),p,limit=1,dispatch=producer,gate=allow)
+        d=new(refs,"test");ar.atomic(p,d)
+        pause,_=advance(None,refs,d,p,limit=1,dispatch=producer,gate=allow)
         assert pause["state"]=="PAUSED" and "a.txt" not in p.read_text()
         consumer=lambda c,op,args:dict(text=args["name"])
         done,out=advance(None,refs,json.loads(p.read_text()),p,dispatch=consumer,gate=allow)
@@ -376,7 +419,7 @@ def serve_virtual(serial,package,*,sdk_controls=False,auto=False,local=False,phy
         sess.__enter__()
         commands=["status","set_text","observe","act","job-run","close"]
         if not physical:
-            commands.extend(["frame","tap","key","swipe","recover"])
+            commands.extend(["frame","perceive","tap","key","swipe","recover"])
             if sess.sdk_controls:
                 commands.append("text_ascii")
                 if sess.owner.touch:commands.append("pinch")
@@ -390,7 +433,7 @@ def serve_virtual(serial,package,*,sdk_controls=False,auto=False,local=False,phy
                 recovery=None
                 if not physical and op!="recover":
                     sess,recovery=vb.preflight_recovery(sess)
-                    if recovery is not None and op not in ("status","frame","observe"):
+                    if recovery is not None and op not in ("status","frame","perceive","observe"):
                         print(json.dumps({"ok":False,"op":op,"state":"REOBSERVE_REQUIRED","recovery":recovery,"action_dispatched":False}),flush=True)
                         continue
                 if op=="recover":
@@ -401,6 +444,9 @@ def serve_virtual(serial,package,*,sdk_controls=False,auto=False,local=False,phy
                     seq,data=sess.capture();p=Path(sess.tmp.name)/"latest.png"
                     p.write_bytes(data);p.chmod(0o600)
                     out={"display":sess.did,"frame":seq,"path":str(p),"size":[sess.width,sess.height],"read_only":True,"capture_backend":sess.frame_backend}
+                elif op=="perceive":
+                    import multimodal_runtime as mm
+                    out=mm.perceive(sess,invoke,language=req.get("language","eng+vie"),region=req.get("region",(0,0,1,1)))
                 elif op=="tap":out=sess.tap(req["x"],req["y"],req.get("source","touchscreen"))
                 elif op=="key":out=sess.key(req["key"])
                 elif op=="swipe":out=sess.swipe(req["x1"],req["y1"],req["x2"],req["y2"],req.get("duration",300))
@@ -504,5 +550,5 @@ def main():
     elif len(sys.argv)==4 and sys.argv[1]=="--resume":id=sys.argv[2];plan=validate(json.loads(sys.argv[3]))
     else:raise ValueError("Use --capabilities, --validate PLAN, --execute PLAN, --resume ID PLAN")
     d,out=run_plan(plan,id)
-    print(json.dumps({"id":d["id"],"state":d["state"],"passed":sum(row["status"]=="PASS" for row in d["results"]),"dispatched":sum(row["status"]=="DISPATCHED" for row in d["results"]),"total":d["total"],"outputs":out,"reason":d.get("reason")},ensure_ascii=False))
+    print(json.dumps({"id":d["id"],"state":d["state"],"passed":sum(row["status"]=="PASS" for row in d["results"]),"dispatched":sum(row["status"]=="DISPATCHED" for row in d["results"]),"total":d["total"],"outputs":out,"reason":d.get("reason"),"recovery":d.get("recovery"),"action_dispatched":d.get("action_dispatched")},ensure_ascii=False))
 if __name__=="__main__":main()

@@ -31,20 +31,16 @@ def validate(task):
             gw.literal(g["package"],"package")
         else:raise ValueError("Unreviewed goal kind")
     return task
-def digest(task):return hashlib.sha256(json.dumps(task,sort_keys=True,ensure_ascii=False,separators=(",",":")).encode()).hexdigest()
+digest=ar.digest
 def create(task,folder=None):
     validate(task)
     folder=BASE/"agent-runs" if folder is None else Path(folder)
     folder.mkdir(mode=0o700,exist_ok=True)
     d={"id":uuid.uuid4().hex,"version":VERSION,"digest":digest(task),"state":"READY","next":0,"total":len(task["goals"]),"receipts":[]}
-    p=folder/(d["id"]+".json")
-    with p.open("x") as f:json.dump(d,f);f.flush();os.fsync(f.fileno())
-    return d,p
+    return ar.create_checkpoint(folder,d)
 def step(i,op,**args):return {"id":i,"op":op,"args":args}
 def ref(i,field):return {"from":i,"field":field}
-def load(id):
-    if not isinstance(id,str) or len(id)!=32 or any(x not in "0123456789abcdef" for x in id):raise ValueError("Invalid task ID")
-    p=BASE/"agent-runs"/(id+".json");return json.loads(p.read_text()),p
+def load(id):return ar.load_checkpoint(BASE/"agent-runs",id)
 def check(d,task):
     validate(task)
     n=d.get("next");rows=d.get("receipts")
@@ -53,7 +49,13 @@ def check(d,task):
     if any(row.get("index")!=i or row.get("verified") is not True or row.get("kind")!=task["goals"][i]["kind"] for i,row in enumerate(rows)):raise RuntimeError("Invalid milestone receipt")
     if d.get("state") not in {"READY","PAUSED","DONE","BLOCKED","IN_FLIGHT"}:raise RuntimeError("Invalid task state")
     if d["state"]=="DONE" and n!=d["total"]:raise RuntimeError("Incomplete DONE")
-    if d["state"] in {"READY","PAUSED","DONE"} and "active" in d:raise RuntimeError("Unexpected active milestone")
+    if d["state"] in {"READY","DONE"} and "active" in d:raise RuntimeError("Unexpected active milestone")
+    if "active" in d or d["state"]=="IN_FLIGHT":
+        a=d.get("active")
+        if not isinstance(a,dict) or a.get("index")!=n or n>=len(task["goals"]):raise RuntimeError("Active milestone mismatch")
+        children=a.get("children")
+        if not isinstance(children,list) or len(set(children))!=len(children) or len(children)>(2 if task["goals"][n]["kind"]=="tab" else 1):
+            raise RuntimeError("Invalid child references")
 def plan_for(g,observation):
     kind=g["kind"]
     if kind=="find_label":
@@ -63,15 +65,14 @@ def plan_for(g,observation):
         if observation.get("matched") is True:
             return "already_satisfied",[step("goal","check_navigation_target",package=g["package"],target=g["target"])]
         return "navigate",[step("go","navigate_tab_auto",package=g["package"],target=g["target"]),step("goal","check_navigation_target",package=g["package"],target=g["target"])]
-    pkg,vid=gw.LOCAL_SEARCH_APPS[g["app"]];data=ref("read","text")
+    pkg,vid=gw.local_search_identity(g["app"]);data=ref("read","text")
     def edit(i,expected,text):return step(i,"edit_focused_text",package=pkg,view_id=vid,expected=expected,text=text,span="all")
     # Read/hash first; prepare only after integrity check. Ephemeral source never saved.
     return "verified_transfer",[step("find","find_file",name=g["name"]),step("read","read_text_file",name=ref("find","name")),step("hash","verify_file",name=ref("find","name"),sha256=g["sha256"]),step("prepare","prepare_local_search",app=g["app"]),edit("fill","",data),step("filled","check_local_search",app=g["app"],expected=data),edit("clear",data,""),step("goal","check_local_search",app=g["app"],expected="")]
 def advance(c,task,d,path,*,limit=None,budget=None,dispatch=None,gate=None,child_factory=ur.create_checkpoint):
     check(d,task)
     if json.loads(Path(path).read_text())!=d:raise RuntimeError("Stale checkpoint; no replay")
-    # Always reload durable checkpoint in public CLI; in-flight is never replayed.
-    if d["state"] in {"BLOCKED","IN_FLIGHT"}:raise RuntimeError("Review required; no replay")
+    if d["state"]=="BLOCKED":raise RuntimeError("Review required; no replay")
     if d["state"]=="DONE":return d
     import math
     if limit is None:limit=gw.owner_count("MAX_GOALS",len(task["goals"]))
@@ -80,12 +81,19 @@ def advance(c,task,d,path,*,limit=None,budget=None,dispatch=None,gate=None,child
     start=time.monotonic();done=0
     def stop(reason,state="BLOCKED"):
         d["state"]=state;d["reason"]=reason;ar.atomic(path,d);return d
-    def child(plan):
-        p,cp=child_factory(plan)
-        p.update(source="goal",parent=d["id"]);ar.atomic(cp,p)
-        d["active"]["children"].append(p["id"]);ar.atomic(path,d)
+    def child(plan,slot=0):
+        children=d["active"]["children"]
+        if slot<len(children):
+            p,cp=ur.load_checkpoint(children[slot])
+            ur.check(p,plan)
+            if p.get("source")!="goal" or p.get("parent")!=d["id"]:
+                raise RuntimeError("Child identity mismatch")
+        else:
+            p,cp=child_factory(plan)
+            p.update(source="goal",parent=d["id"]);ar.atomic(cp,p)
+            children.append(p["id"]);ar.atomic(path,d)
         remaining=budget-(time.monotonic()-start)
-        if remaining<=0:return None,{}
+        if p["state"]=="DONE" or remaining<=0:return p
         kw={"budget":remaining}
         def bound_dispatch(conn,op,args):
             out=(dispatch or gw.dispatch)(conn,op,args)
@@ -97,31 +105,39 @@ def advance(c,task,d,path,*,limit=None,budget=None,dispatch=None,gate=None,child
             return out
         kw["dispatch"]=bound_dispatch
         if gate is not None:kw["gate"]=gate
-        return ur.advance(c,plan,p,cp,**kw)
+        return ur.advance(c,plan,p,cp,**kw)[0]
+    def unfinished(cp,reason):
+        if cp["state"] in {"READY","PAUSED"}:return stop(cp.get("reason",reason),"PAUSED")
+        return stop(reason)
     while d["next"]<d["total"] and done<limit:
         if time.monotonic()-start>=budget:return stop("BOUNDARY_BUDGET","PAUSED")
         i=d["next"];g=task["goals"][i];kind=g["kind"]
-        # Readiness probe before durable in-flight state. No action taken on pause.
-        try:
-            if not (gate or ur.guard)(c,"interaction_status"):return stop("CAPTURE_ACTIVE","PAUSED")
-            status=(dispatch or gw.dispatch)(c,"interaction_status",{})
-            if not ur.result_verified("interaction_status",status):return stop("READINESS_UNVERIFIED")
-            if not status["available"]:return stop("INTERACTION_UNAVAILABLE","PAUSED")
-        except Exception:return stop("READINESS_UNVERIFIED")
-        d.pop("reason",None);d["state"]="IN_FLIGHT";d["active"]={"index":i,"children":[]};ar.atomic(path,d)
+        if "active" not in d:
+            # Changing UI availability is a reason to refresh before dispatch.
+            try:
+                if not (gate or ur.guard)(c,"interaction_status"):return stop("CAPTURE_ACTIVE","PAUSED")
+                status=(dispatch or gw.dispatch)(c,"interaction_status",{})
+                if not ur.result_verified("interaction_status",status):return stop("READINESS_UNVERIFIED","PAUSED")
+                if not status["available"]:return stop("INTERACTION_UNAVAILABLE","PAUSED")
+            except Exception:return stop("READINESS_UNVERIFIED","PAUSED")
+            d["active"]={"index":i,"children":[]}
+        d.pop("reason",None);d["state"]="IN_FLIGHT";ar.atomic(path,d)
         try:
             observation={}
             if kind=="tab":
                 probe=[step("probe","check_navigation_target",package=g["package"],target=g["target"])]
-                cp,out=child(probe)
-                if cp is None or cp["state"]!="DONE":return stop("PROBE_UNVERIFIED")
-                observation=out["probe"]
+                cp=child(probe)
+                if cp["state"]!="DONE":return unfinished(cp,"PROBE_UNVERIFIED")
+                observation=cp["results"][0]
+                if type(observation.get("matched")) is not bool:return stop("PROBE_UNVERIFIED")
             strategy,plan=plan_for(g,observation);ur.validate(plan)
-            cp,out=child(plan)
-            if cp is None or cp["state"]!="DONE":return stop("MILESTONE_UNVERIFIED")
+            cp=child(plan,int(kind=="tab"))
+            if cp["state"]!="DONE":return unfinished(cp,"MILESTONE_UNVERIFIED")
+            # Durable evidence includes earlier steps across process boundaries.
+            out={row["id"]:row for row in cp["results"]}
             verified=(out.get("inspect",{}).get("geometry_verified") is True if kind=="inspect" else out.get("goal",{}).get("matched") is True)
             if kind=="local_search_trial":
-                verified=verified and out.get("filled",{}).get("matched") is True and out.get("hash",{}).get("matched") is True and all(not v.get("submitted") for v in out.values())
+                verified=verified and out.get("filled",{}).get("matched") is True and out.get("hash",{}).get("matched") is True and all(out[step].get("submitted") is False for step in ("prepare","fill","clear"))
             if not verified:return stop("GOAL_NOT_MET")
         except Exception:return stop("OUTCOME_REVIEW_REQUIRED")
         row={"index":i,"kind":kind,"strategy":strategy,"verified":True,"children":d["active"]["children"],"steps":cp["next"]+(1 if kind=="tab" else 0)}

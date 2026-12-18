@@ -20,7 +20,7 @@ def capture(pkg,call=u.invoke,sleep=time.sleep):
             if attempt or str(err) not in RETRY_CAPTURE:raise
             sleep(.35 if str(err)=="Window screenshot unavailable (code 3)" else .8);continue
         image=base64.b64decode(d["image"],validate=True)
-        if not image.startswith(b"\xff\xd8") or not 0<len(image)<=1400000:raise RuntimeError("Invalid JPEG")
+        if not image.startswith(b"\xff\xd8"):raise RuntimeError("Invalid JPEG")
         return f,d,image
     raise RuntimeError("Capture recovery exhausted")
 def save_capture(pkg):

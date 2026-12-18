@@ -9,28 +9,27 @@ CLOCK_ID=CLOCK+":id/miuix_navigation_bar_item_label_view"
 PROFILES={p:(g,t) for g,(p,t) in gr.TABS.items()}
 SUPPORTED={CLOCK,*PROFILES}
 def target_admitted(pkg,target):
-    import semantic_tabs as peer
-    allowed=CLOCK_LABELS if pkg==CLOCK else tuple(PROFILES[pkg][1].values()) if pkg in PROFILES else ()
-    return target in allowed if allowed else peer.admitted(target)
+    # Syntax is validated up front. Actual tab membership comes from the current app.
+    return isinstance(target,str) and bool(target.strip())
 def clock_group(f):
     if f.get("package")!=CLOCK or not rt.geometry_valid(f):return None
     nodes=[n for n in f["nodes"] if n.get("view_id")==CLOCK_ID and n.get("class")=="android.widget.TextView" and not n.get("editable") and not n.get("checkable") and n.get("enabled")]
-    if len(nodes)!=len(CLOCK_LABELS) or {n.get("text") for n in nodes}!=set(CLOCK_LABELS):return None
+    labels=[n.get("text") for n in nodes]
+    if len(labels)<2 or not all(labels) or len(set(labels))!=len(labels):return None
     selected=[n["text"] for n in nodes if n.get("selected")]
     if len(selected)!=1:return None
     # Check each peer has a unique grounded semantic target.
     try:
-        for target in CLOCK_LABELS:
+        for target in labels:
             if target!=selected[0]:rr.tab_target(f,selected[0],target)
     except RuntimeError:return None
-    return {"family":"semantic_peer","selected":selected[0],"targets":list(CLOCK_LABELS)}
+    return {"family":"semantic_peer","selected":selected[0],"targets":labels}
 def classify(f,pkg):
     if f.get("package")!=pkg or not rt.geometry_valid(f):return None
-    if pkg==CLOCK:return clock_group(f)
+    if pkg==CLOCK and (nav:=clock_group(f)):return nav
     if pkg in PROFILES:
         group,tabs=PROFILES[pkg];state=gr.state_of(group,f)
-        if state is None:return None
-        return {"family":"reviewed_tab","selected":tabs[state],"targets":list(tabs.values())}
+        if state is not None:return {"family":"reviewed_tab","selected":tabs[state],"targets":list(tabs.values())}
     import semantic_tabs as peer
     return peer.state(f,pkg)
 def ready(c):
@@ -51,8 +50,7 @@ def discover(c,pkg):
     a,nav=observe(c,pkg)
     return {"package":pkg,"verified":True,"supported":nav is not None,"navigation":nav,"read_only":True}
 def navigate(c,pkg,target):
-    # Explicitly admitted reversible target. Refuse unsupported apps before launch.
-    if not target_admitted(pkg,target):raise ValueError("Unreviewed navigation target")
+    if not target_admitted(pkg,target):raise ValueError("Empty navigation target")
     a,nav=observe(c,pkg)
     if nav is None or target not in nav["targets"]:raise RuntimeError("Navigation state unsupported")
     source=nav["selected"]
@@ -63,9 +61,9 @@ def navigate(c,pkg,target):
     if c("ui-current").get("package")!=pkg:raise RuntimeError("Foreground changed")
     z=a.observe(True)
     if classify(z,pkg)!=nav:raise RuntimeError("Navigation state changed before dispatch")
-    if pkg==CLOCK:
+    if nav["family"]=="semantic_peer":
         r=rr.switch_tab(c,pkg,source,target)
-    elif pkg in PROFILES:
+    elif nav["family"]=="reviewed_tab":
         group,tabs=PROFILES[pkg]
         goal=next(k for k,v in tabs.items() if v==target)
         # Existing reviewed move; route has already been verified by v7 baseline.

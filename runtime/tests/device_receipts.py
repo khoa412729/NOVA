@@ -55,7 +55,7 @@ def run():
     print("per-process ms",round((time.monotonic()-t)*1000))
     name="poco-"+uuid.uuid4().hex+".txt"
     text="Kiểm thử POCO\n"
-    path=Path("/sdcard/Download")/name
+    path=ur.gw.ex.downloads_root()/name
     with path.open("x") as file:file.write(text)
     try:
         plan=[{"id":"locate","op":"find_file","args":{"name":name}},

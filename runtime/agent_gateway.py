@@ -3,23 +3,50 @@ import json,sys,time,uuid,fcntl,re,hashlib,os
 from pathlib import Path
 import ui_agent as u,universal_runtime as rt,execution_engine as ex,autonomous_runtime as ar,goal_runtime as gr,exploration_runtime as er,adaptive_runtime as ad
 BASE=u.BASE
-NAV=set(ar.GOALS)-{"messenger.draft_qa","files.find_fixture"}-{"input."+k for k in ex.SEARCH}
+from autonomous_runtime import owner_count,owner_duration,count_ok
+# op -> category, typed arguments, referenceable output fields
+CAPABILITIES={
+    'dispatch_control': ('dispatch', {'package': 'package', 'view_id': 'view_id', 'label': 'ui_label', 'effect': 'ui_effect', 'confirmed': 'authorization'}, {'package': 'package', 'dispatch_verified': 'boolean', 'outcome_verified': 'boolean'}),
+    'edit_focused_text': ('edit', {'package': 'package', 'view_id': 'view_id', 'expected': 'editor_text', 'text': 'editor_text', 'span': 'editor_span'}, {'package': 'package', 'verified': 'boolean'}),
+    'find_file': ('local_read', {'name': 'filename'}, {'name': 'filename', 'size': 'integer'}),
+    'match_image_files': ('local_read', {'name': 'filename', 'template': 'filename', 'min_score': 'match_score'}, {'matched': 'boolean'}),
+    'match_image_variant': ('local_read', {'name': 'filename', 'template': 'filename', 'min_score': 'match_score', 'transform': 'template_transform'}, {'matched': 'boolean'}),
+    'read_image_file': ('local_read', {'name': 'filename', 'language': 'language'}, {'name': 'filename'}),
+    'read_text_file': ('local_read', {'name': 'filename'}, {'name': 'filename', 'text': 'text'}),
+    'verify_file': ('local_read', {'name': 'filename', 'sha256': 'sha256'}, {'name': 'filename', 'matched': 'boolean'}),
+    'explore_label': ('navigate', {'package': 'package', 'label': 'ui_label', 'direction': 'scroll_direction'}, {'package': 'package', 'matched': 'boolean'}),
+    'handoff': ('navigate', {'package': 'package', 'view_id': 'view_id', 'label': 'ui_label', 'destination': 'package', 'marker_id': 'view_id', 'marker': 'ui_label'}, {'package': 'package'}),
+    'navigate': ('navigate', {'goal': 'goal'}, {'goal': 'goal'}),
+    'navigate_tab_auto': ('navigate', {'package': 'package', 'target': 'ui_label'}, {'package': 'package'}),
+    'open_text_file': ('navigate', {'name': 'filename'}, {'name': 'filename'}),
+    'prepare_local_search': ('navigate', {'app': 'local_search_app'}, {'package': 'package', 'view_id': 'view_id'}),
+    'switch_tab': ('navigate', {'package': 'package', 'source': 'ui_label', 'target': 'ui_label'}, {'package': 'package'}),
+    'visual_switch_tab': ('navigate', {'package': 'package', 'source': 'ui_label', 'target': 'ui_label'}, {'package': 'package', 'verified': 'boolean'}),
+    'check_local_search': ('observe', {'app': 'local_search_app', 'expected': 'editor_text'}, {'package': 'package', 'matched': 'boolean'}),
+    'check_navigation_target': ('observe', {'package': 'package', 'target': 'ui_label'}, {'package': 'package', 'matched': 'boolean'}),
+    'discover_app': ('observe', {'package': 'package'}, {'package': 'package'}),
+    'discover_navigation': ('observe', {'package': 'package'}, {'package': 'package'}),
+    'extract_visible_text': ('observe', {'package': 'package', 'view_id': 'view_id'}, {'package': 'package', 'text': 'text'}),
+    'inspect_app': ('observe', {'package': 'package'}, {'package': 'package', 'node_count': 'integer'}),
+    'interaction_status': ('observe', {}, {}),
+    'locate_label': ('observe', {'package': 'package', 'label': 'ui_label', 'mode': 'label_mode', 'language': 'language'}, {'package': 'package'}),
+    'locate_label_in_control': ('observe', {'package': 'package', 'label': 'ui_label', 'view_id': 'view_id', 'language': 'language'}, {'package': 'package'}),
+    'locate_visual_template': ('observe', {'package': 'package', 'template': 'filename', 'min_score': 'match_score'}, {'matched': 'boolean'}),
+    'locate_visual_variant': ('observe', {'package': 'package', 'template': 'filename', 'min_score': 'match_score', 'transform': 'template_transform'}, {'matched': 'boolean'}),
+    'perceive': ('observe', {'package': 'package', 'mode': 'sample_mode'}, {'package': 'package'}),
+    'read_foreground_text': ('observe', {'package': 'package', 'view_id': 'view_id'}, {'package': 'package', 'text': 'text'}),
+    'runtime_status': ('observe', {}, {}),
+    'sample_ui': ('observe', {'package': 'package', 'mode': 'sample_mode'}, {'package': 'package'}),
+    'wait_control': ('observe', {'package': 'package', 'view_id': 'view_id', 'state': 'control_state'}, {'package': 'package', 'view_id': 'view_id'}),
+    'observe_active_stream': ('telemetry', {}, {}),
+    'stream_status': ('telemetry', {}, {}),
+}
+SCHEMA={name:spec[1] for name,spec in CAPABILITIES.items()}
+OUTPUTS={name:spec[2] for name,spec in CAPABILITIES.items()}
+
+NAV=set(gr.GOALS)
 NAV |= {"gallery.photos","gallery.collections","calculator.standard","calculator.conversion","files.downloads"} | {"converter."+x for x in (*er.SAFE,"menu")}
-SCHEMA={"handoff":{"package":"package","view_id":"view_id","label":"ui_label","destination":"package","marker_id":"view_id","marker":"ui_label"},"read_foreground_text":{"package":"package","view_id":"view_id"},"locate_label":{"package":"package","label":"ui_label","mode":"label_mode","language":"language"},"switch_tab":{"package":"package","source":"ui_label","target":"ui_label"},"runtime_status":{},"sample_ui":{"package":"package","mode":"sample_mode"},"wait_control":{"package":"package","view_id":"view_id","state":"control_state"},"open_text_file":{"name":"filename"},"inspect_app":{"package":"package"},"navigate":{"goal":"goal"},"find_file":{"name":"filename"},"verify_file":{"name":"filename","sha256":"sha256"},"read_text_file":{"name":"filename"},"read_image_file":{"name":"filename","language":"language"},"discover_app":{"package":"package"},"extract_visible_text":{"package":"package","view_id":"view_id"}}
-OUTPUTS={"handoff":{"package":"package"},"read_foreground_text":{"package":"package","text":"text"},"locate_label":{"package":"package"},"switch_tab":{"package":"package"},"runtime_status":{},"sample_ui":{"package":"package"},"wait_control":{"package":"package","view_id":"view_id"},"open_text_file":{"name":"filename"},"inspect_app":{"package":"package","node_count":"integer"},"navigate":{"goal":"goal"},"find_file":{"name":"filename","size":"integer"},"verify_file":{"name":"filename","matched":"boolean"},"read_text_file":{"name":"filename","text":"text"},"read_image_file":{"name":"filename"},"discover_app":{"package":"package"},"extract_visible_text":{"package":"package","text":"text"}}
-SCHEMA["perceive"]={"package":"package","mode":"sample_mode"}
-OUTPUTS["perceive"]={"package":"package"}
-SCHEMA["stream_status"]={}
-OUTPUTS["stream_status"]={}
-SCHEMA["observe_active_stream"]={}
-OUTPUTS["observe_active_stream"]={}
-SCHEMA["visual_switch_tab"]={"package":"package","source":"ui_label","target":"ui_label"}
-OUTPUTS["visual_switch_tab"]={"package":"package","verified":"boolean"}
-SCHEMA["locate_label_in_control"]={"package":"package","label":"ui_label","view_id":"view_id","language":"language"}
-OUTPUTS["locate_label_in_control"]={"package":"package"}
-SCHEMA["edit_focused_text"]={"package":"package","view_id":"view_id","expected":"editor_text","text":"editor_text","span":"editor_span"}
-OUTPUTS["edit_focused_text"]={"package":"package","verified":"boolean"}
-# Adoption revision 1: only reviewed local search editors accept file-text references.
+# Named app routes can prepare a search. Explicit package|view_id uses an already focused editor.
 LOCAL_SEARCH_APPS={name:ex.SEARCH[name] for name in ("filemanager_plus","google_files")}
 def local_search_identity(app):
     if app in LOCAL_SEARCH_APPS:return LOCAL_SEARCH_APPS[app]
@@ -27,26 +54,6 @@ def local_search_identity(app):
     if not sep or not re.fullmatch(r"[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+",package) or not re.fullmatch(r"(?:"+re.escape(package)+r"|android):id/[A-Za-z0-9_]+",view_id):
         raise ValueError("Expected named route or package|view_id")
     return package,view_id
-SCHEMA["prepare_local_search"]={"app":"local_search_app"}
-OUTPUTS["prepare_local_search"]={"package":"package","view_id":"view_id"}
-SCHEMA["interaction_status"]={}
-OUTPUTS["interaction_status"]={}
-SCHEMA["discover_navigation"]={"package":"package"}
-OUTPUTS["discover_navigation"]={"package":"package"}
-SCHEMA["navigate_tab_auto"]={"package":"package","target":"ui_label"}
-OUTPUTS["navigate_tab_auto"]={"package":"package"}
-SCHEMA["check_navigation_target"]={"package":"package","target":"ui_label"}
-OUTPUTS["check_navigation_target"]={"package":"package","matched":"boolean"}
-SCHEMA["check_local_search"]={"app":"local_search_app","expected":"editor_text"}
-OUTPUTS["check_local_search"]={"package":"package","matched":"boolean"}
-SCHEMA["match_image_files"]={"name":"filename","template":"filename","min_score":"match_score"}
-OUTPUTS["match_image_files"]={"matched":"boolean"}
-SCHEMA["locate_visual_template"]={"package":"package","template":"filename","min_score":"match_score"}
-OUTPUTS["locate_visual_template"]={"matched":"boolean"}
-SCHEMA["match_image_variant"]={**SCHEMA["match_image_files"],"transform":"template_transform"}
-OUTPUTS["match_image_variant"]={"matched":"boolean"}
-SCHEMA["locate_visual_variant"]={**SCHEMA["locate_visual_template"],"transform":"template_transform"}
-OUTPUTS["locate_visual_variant"]={"matched":"boolean"}
 def check_navigation_target(c,pkg,target):
     import adaptive_navigation as nav
     if not nav.target_admitted(pkg,target):raise ValueError("Unreviewed target")
@@ -68,8 +75,6 @@ def check_local_search(c,app,expected):
     if value(second)!=v or e.layout!=layout:raise RuntimeError("Search readback changed")
     return {"package":pkg,"verified":True,"matched":v==expected,"read_only":True}
 # Adopt the existing authenticated semantic node API; no unbound coordinates.
-SCHEMA["dispatch_control"]={"package":"package","view_id":"view_id","label":"ui_label","effect":"ui_effect","confirmed":"authorization"}
-OUTPUTS["dispatch_control"]={"package":"package","dispatch_verified":"boolean","outcome_verified":"boolean"}
 def dispatch_control(c,package,view_id,label,effect,confirmed):
     if effect in {"send","delete","purchase"} and confirmed is not True:
         raise ValueError("Explicit user authorization required")
@@ -82,15 +87,16 @@ def dispatch_control(c,package,view_id,label,effect,confirmed):
     result=a.act("click",hits[0]["id"],effect=effect,confirmed=confirmed)
     if result.get("performed")!="click":raise RuntimeError("Dispatch outcome uncertain; no replay")
     return {"package":package,"dispatch_verified":True,"outcome_verified":False}
-SCHEMA["explore_label"]={"package":"package","label":"ui_label","direction":"scroll_direction"}
-OUTPUTS["explore_label"]={"package":"package","matched":"boolean"}
 def file_editor_reference(step,key,source_op,source_field):
+    if (source_op,source_field)!=("read_text_file","text"):return False
     args=step["args"]
-    if step["op"]=="check_local_search":
-        return key=="expected" and source_op=="read_text_file" and source_field=="text" and isinstance(args.get("app"),str) and args["app"] in LOCAL_SEARCH_APPS
-    return (step["op"]=="edit_focused_text" and key in {"text","expected"}
-            and source_op=="read_text_file" and source_field=="text"
-            and (args.get("package"),args.get("view_id")) in tuple(LOCAL_SEARCH_APPS.values()))
+    if step["op"]=="check_local_search" and key=="expected":
+        return isinstance(args.get("app"),str) and bool(local_search_identity(args["app"]))
+    if step["op"]=="edit_focused_text" and key in {"text","expected"}:
+        # Require an explicit editor instead of letting file contents select a destination.
+        return all(isinstance(args.get(field),str) for field in ("package","view_id"))
+    return False
+
 def interaction_status(c):
     import realtime_runtime as real
     ready=real.production_status(c)
@@ -150,32 +156,18 @@ def literal(v,t):
     if t=="goal" and v not in NAV:raise ValueError("Unsupported navigation goal")
     if t=="filename" and (not v or not count_ok(len(v),"MAX_FILENAME_CHARS") or v in {".",".."} or "/" in v or "\\" in v or any(ord(x)<32 for x in v)):raise ValueError("Invalid exact filename")
     if t=="sha256" and not re.fullmatch(r"[a-f0-9]{64}",v):raise ValueError("Invalid hash")
-    if t=="language" and v not in {"eng","vie","eng+vie"}:raise ValueError("Invalid OCR language")
-    if t=="view_id" and not re.fullmatch(r"[A-Za-z0-9_.]+:id/[A-Za-z0-9_]{1,120}",v):raise ValueError("Invalid exact view ID")
+    if t=="language" and not re.fullmatch(r"[\w-]+(?:\+[\w-]+)*",v):raise ValueError("Invalid OCR language")
+    if t=="view_id" and not re.fullmatch(r"[A-Za-z0-9_.]+:id/[A-Za-z0-9_]+",v):raise ValueError("Invalid exact view ID")
     return v
-def owner_count(name, default=None):
-    raw=os.environ.get("POCO_"+name)
-    if raw is None:return default
-    n=int(raw)
-    if n<1:raise ValueError("Owner count must be positive")
-    return n
-def owner_duration(name,default):
-    import math
-    t=float(os.environ.get("POCO_"+name,default))
-    if not math.isfinite(t) or t<=0:raise ValueError("Owner time must be positive and finite")
-    return t
 def owner_time(default=90):
     return owner_duration("BUDGET_SECONDS",default)
-def count_ok(n,name):
-    cap=owner_count(name)
-    return n>=1 and (cap is None or n<=cap)
 def validate(plan):
     if not isinstance(plan,list) or not count_ok(len(plan),"MAX_PLAN_STEPS"):raise ValueError("Invalid plan size or owner limit")
     seen={}
     for step in plan:
         if not isinstance(step,dict) or set(step)!={"id","op","args"}:raise ValueError("Invalid step fields")
         sid,op,args=step["id"],step["op"],step["args"]
-        if not isinstance(sid,str) or not re.fullmatch(r"[a-z][a-z0-9_]{0,23}",sid) or sid in seen:raise ValueError("Invalid or duplicate step ID")
+        if not isinstance(sid,str) or not re.fullmatch(r"[a-z][a-z0-9_]*",sid) or sid in seen:raise ValueError("Invalid or duplicate step ID")
         if not isinstance(op,str) or op not in SCHEMA or not isinstance(args,dict) or set(args)!=set(SCHEMA[op]):raise ValueError("Unsupported operation or arguments")
         if op=="dispatch_control" and args["effect"] in ("send","delete","purchase") and args["confirmed"] is not True:
             raise ValueError("Explicit user authorization required")
@@ -276,7 +268,7 @@ def text_view_verified(f,expected,name):
     if len(titles)!=1 or len(saves)!=1 or any(n.get("view_id")==prefix+"filename" for n in nodes):return False
     editors=[n for n in nodes if n.get("editable")]
     if not editors:return False
-    if any(n.get("view_id")!=prefix+"edit_line" or n.get("class")!="android.widget.EditText" or not n.get("enabled") or n.get("focused") or n.get("showing_hint") or not inside(n.get("bounds",[])) or not isinstance(n.get("text"),str) or ir.utf16_length(n["text"])>ir.EDIT_LIMIT for n in editors):return False
+    if any(n.get("view_id")!=prefix+"edit_line" or n.get("class")!="android.widget.EditText" or not n.get("enabled") or n.get("focused") or n.get("showing_hint") or not inside(n.get("bounds",[])) or not isinstance(n.get("text"),str) or n.get("text_complete",ir.utf16_length(n["text"])<=ir.LEGACY_READBACK_LIMIT) is not True for n in editors):return False
     # The viewer renders a vertical stack; adjacent blocks represent LF
     # boundaries. Reject gaps, overlaps, unknown widgets and hidden content.
     editors.sort(key=lambda n:n["bounds"][1])
@@ -346,17 +338,13 @@ def navigate(c,goal):
     elif goal.startswith("converter."):
         target=goal.split(".",1)[1];a=rt.open_app(er.PKG,c);source=er.state(ad.stable(a))
         if source not in set(er.SAFE)|{"menu"}:a=er.open_menu(c);source="menu"
-        db=json.loads(er.DB.read_text())
-        if db.get("package")!=er.PKG:raise RuntimeError("Route package mismatch")
-        edges=[] if source==target else ([source+"->menu"] if source!="menu" else [])+ (["menu->"+target] if target!="menu" else [])
-        if any(db["edges"].get(edge,{}).get("verified_count",0)<1 for edge in edges):raise RuntimeError("Unverified route")
         d=er.transition(a,target)
     elif goal.startswith(("calculator.","gallery.")):
         if goal.startswith("calculator."):
             a=rt.open_app(er.PKG,c)
             if er.state(ad.stable(a)) in er.SAFE:er.transition(a,"menu")
         d=gr.tab_goal(c,goal)
-    else:d=ar.run_goal(c,goal)
+    else:d=ex.invoke(c,goal)
     if d.get("status") not in {"PASS","ALREADY_DONE"}:raise RuntimeError("Navigation unverified")
     return {"goal":goal,"verified":True}
 def matching_marker(f,pkg,view_id,label):
@@ -408,11 +396,11 @@ def dispatch(c,op,args):
     if op=="dispatch_control":return dispatch_control(c,**args)
     if op in {"match_image_files","locate_visual_template","match_image_variant","locate_visual_variant"}:
         import local_vision as vision
-        template=ex.find_local_file("/sdcard/Download",args["template"])
+        template=ex.find_local_file(ex.downloads_root(),args["template"])
         transform=args.get("transform","1@0")
         if op in {"locate_visual_template","locate_visual_variant"}:
             return vision.locate_visual_template(c,args["package"],template,float(args["min_score"]),transform)
-        source=ex.find_local_file("/sdcard/Download",args["name"])
+        source=ex.find_local_file(ex.downloads_root(),args["name"])
         return {"verified":True,"read_only":True,**vision.match_jpeg_files(source,template,float(args["min_score"]),transform)}
     if op=="explore_label":
         import semantic_explore
@@ -445,8 +433,9 @@ def dispatch(c,op,args):
         if op=="runtime_status":
             result=real.production_status(c)
             return result
-        pkg=args["package"];f=stable_screen(c,pkg)
+        pkg=args["package"]
         if op=="sample_ui":
+            f=stable_screen(c,pkg)
             mode=real.select_observation(f) if args["mode"]=="auto" else args["mode"]
             return {"package":pkg,"backend":"accessibility" if mode=="semantic" else "window_screenshot",**real.observe_rate(c,pkg,owner_duration("SAMPLE_SECONDS",3),mode=="visual")}
         if op=="locate_label":return real.locate_label(c,pkg,args["label"],args["mode"],args["language"])
@@ -461,14 +450,13 @@ def dispatch(c,op,args):
         import reliability_runtime as rel
         f=stable_screen(c,args["package"],True)
         return {"package":args["package"],"text":rel.visible_text(f,lambda n:n.get("view_id")==args["view_id"]),"clipboard_changed":False}
-    p=ex.find_local_file("/sdcard/Download",args["name"])
+    p=ex.find_local_file(ex.downloads_root(),args["name"])
     if op=="find_file":return {"name":p.name,"size":p.stat().st_size}
     if op=="open_text_file":return open_text_file(c,p)
     if op in {"read_text_file","read_image_file"}:
         import reliability_runtime as rel
         if op=="read_text_file":return {"name":p.name,"text":rel.text_read(p),"clipboard_changed":False}
-        if p.suffix.lower() not in {".jpg",".jpeg",".png"}:raise RuntimeError("Unsupported image format")
-        return {"name":p.name,**rel.image_read(p,args["language"]),"backend":"termux"}
+        return {"name":p.name,**rel.image_read(p,args["language"])}
     # Explicit content verification; bounded to one named file in Downloads.
     actual=ex.hash_local_file(p,owner_count("MAX_VERIFY_BYTES"))
     if actual!=args["sha256"]:raise RuntimeError("Content hash mismatch")
@@ -477,10 +465,7 @@ def run(c,plan,path,source="gateway"):
     """Preserve the gateway suite API while sharing execution and receipts."""
     import unified_runtime as ur
     d=ur.new(plan,source)
-    d["plan_digest"]=ar.digest(plan)
-    with path.open("x") as f:
-        json.dump(d,f)
-        f.flush();os.fsync(f.fileno())
+    ar.atomic(path,d,create=True)
     return ur.advance(c,plan,d,path,dispatch=dispatch)
 
 def selftest():
@@ -504,7 +489,7 @@ def selftest():
     try:discover_controls({"nodes":[],"sensitive_fields_omitted":True});assert False
     except RuntimeError:pass
     for op,args in (
-        ("read_image_file",{"name":"a.jpg","language":"bad"}),
+        ("read_image_file",{"name":"a.jpg","language":"../bad"}),
         ("read_text_file",{"name":"../a.txt"}),
         ("extract_visible_text",{"package":"test.app","view_id":"*"}),
     ):
@@ -583,7 +568,7 @@ def selftest():
     assert validate([{"id":"perceive","op":"perceive","args":{"package":"test.app","mode":"auto"}}])
     print(json.dumps({"status":"PASS","checks":68,"mock":True}))
 def suite():
-    marker="POCO-QA-"+uuid.uuid4().hex+".txt";p=Path("/sdcard/Download")/marker
+    marker="POCO-QA-"+uuid.uuid4().hex+".txt";p=ex.downloads_root()/marker
     content=("gateway acceptance "+uuid.uuid4().hex).encode()
     with p.open("xb") as f:f.write(content)
     folder=BASE/"gateway-runs";folder.mkdir(exist_ok=True,mode=0o700)
@@ -611,7 +596,7 @@ def suite():
     print(json.dumps({"passed":len(d["results"]),"expected":len(plan),"state":d["state"],"fixture_cleanup":not p.exists(),"bound_file_verified":out.get("hash",{}).get("matched",False)}),flush=True)
 def practical_suite():
     marker="POCO-QA-"+uuid.uuid4().hex+".txt"
-    p=Path("/sdcard/Download")/marker
+    p=ex.downloads_root()/marker
     content="POCO VIEW "+uuid.uuid4().hex
     folder=BASE/"gateway-runs";folder.mkdir(exist_ok=True,mode=0o700)
     path=folder/(uuid.uuid4().hex+".json")
@@ -672,7 +657,7 @@ def input_suite():
     print(json.dumps({"status":"PASS" if len(rows)==3 and all(r["status"]=="PASS" for r in rows) else "REVIEW_REQUIRED","passed":sum(r["passed"] for r in rows),"expected":12,"apps":sum(r["status"]=="PASS" for r in rows),"pending":pending.exists(),"submitted":False}),flush=True)
 def integration_suite():
     marker="POCO-QA-"+uuid.uuid4().hex+".txt"
-    p=Path("/sdcard/Download")/marker
+    p=ex.downloads_root()/marker
     content="POCO-V61 "+uuid.uuid4().hex
     folder=BASE/"gateway-runs";folder.mkdir(exist_ok=True,mode=0o700)
     path=folder/("v61-"+uuid.uuid4().hex+".json")
@@ -710,7 +695,7 @@ def integration_suite():
         "no_redundant_action":out.get("idempotent",{}).get("actions")==0,
         "semantic_auto":out.get("calc",{}).get("backend")=="accessibility" and out.get("calc",{}).get("fps",0)>=12,
         "label_semantic":out.get("semantic",{}).get("backend")=="accessibility",
-        "label_visual":out.get("visual",{}).get("backend")=="termux_ocr" and out.get("visual",{}).get("verified")==True,
+        "label_visual":out.get("visual",{}).get("backend")=="tesseract" and out.get("visual",{}).get("verified")==True,
         "file_verified":out.get("read",{}).get("text")==content and out.get("hash",{}).get("matched")==True,
         "fixture_cleanup":not p.exists(),"pending_input":not (BASE/"visual-focus-pending.json").exists()}
     result={"state":"DONE" if d["state"]=="DONE" and all(checks.values()) else "REVIEW_REQUIRED",

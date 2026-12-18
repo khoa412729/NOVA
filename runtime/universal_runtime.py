@@ -165,9 +165,11 @@ def navigate(a,labels,goal):
 def receipt(records):
     # No screen contents, file names, screenshots or message text in receipts.
     p=BASE/"universal-receipts.jsonl"
+    run=uuid.uuid4().hex
     with p.open("a") as fp:
-        fp.write(json.dumps({"run":uuid.uuid4().hex,"timestamp":int(time.time()),"results":records},ensure_ascii=False)+"\n")
+        fp.write(json.dumps({"run":run,"timestamp":int(time.time()),"results":records},ensure_ascii=False)+"\n")
         fp.flush();os.fsync(fp.fileno())
+    return run
 def suite(c):
     results=[]
     def run(name,fn):

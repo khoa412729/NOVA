@@ -17,7 +17,7 @@ def target_node(f,label):
     if len(candidates)!=1:raise RuntimeError("Container absent or ambiguous")
     return candidates[0]["id"]
 def run(r,a,sleep=time.sleep):
-    if r["package"]!=a.pkg or r["effect"]!="navigate" or r["max_actions"]!=1:raise ValueError("Unsupported recipe")
+    if r["package"]!=a.pkg or r["effect"]!="navigate" or r.get("max_actions",1)<1:raise ValueError("Unsupported recipe")
     a.open()
     f=a.observe(True)
     if has(f,r["goal_markers"]):return {"status":"ALREADY_DONE","actions":0}

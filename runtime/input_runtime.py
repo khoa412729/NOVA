@@ -20,11 +20,9 @@ def geometry_ready(f,n):
     if not (0<=b[0]<b[2]<=w and 0<=b[1]<b[3]<=h):return False
     if not (b[0]<=r[0]<r[2]<=b[2] and b[1]<=r[1]<r[3]<=b[3]):return False
     return b[0]<=q[0]<q[2]<=b[2] and b[1]<=q[1]<q[3]<=b[3]
-# Native snapshots expose only the first 600 UTF-16 units. A value at
-# the boundary is ambiguous, so never use it to authorize an overwrite.
-EDIT_LIMIT=599
-EXTENDED_EDIT_LIMIT=2000
-def edit_payload(expected,text,span,*,limit=EDIT_LIMIT):
+# Old protocol 1 did not mark truncation at 600 UTF-16 units.
+LEGACY_READBACK_LIMIT=599
+def edit_payload(expected,text,span,*,limit=None):
     for s in (expected,text):
         if not isinstance(s,str) or (limit is not None and utf16_length(s)>limit) or any(ord(c)<32 and c not in "\n\t" for c in s):
             raise ValueError("Unsupported or oversized editor text")
@@ -53,13 +51,13 @@ class ExactFocusedEditor:
         if len(focused)!=1 or len(matches)!=1 or focused[0]!=matches[0]:raise RuntimeError("Focused editor identity not unique")
         n=matches[0]
         size=utf16_length(n.get("text",""))
-        self.capacity=EDIT_LIMIT
+        self.capacity=LEGACY_READBACK_LIMIT
         if "edit_readback_capacity" in n:
             cap=n.get("edit_readback_capacity")
             if type(cap) is not int or cap<1 or n.get("text_complete") is not True or type(n.get("text_length_utf16")) is not int or n["text_length_utf16"]!=size or size>cap:
                 raise RuntimeError("Editor text may be truncated")
             self.capacity=cap
-        elif size>EDIT_LIMIT:raise RuntimeError("Editor text may be truncated")
+        elif size>LEGACY_READBACK_LIMIT:raise RuntimeError("Editor text may be truncated")
         key=(n.get("class"),n.get("view_id"))
         if self.binding is not None and key!=self.binding:raise RuntimeError("Editor identity changed")
         self.binding=key
@@ -91,7 +89,7 @@ def focused_edit(c,package,view_id,expected,text,span,*,pending=None):
     if c("ui-current").get("package")!=package:raise RuntimeError("Expected foreground app absent")
     capacity=max(utf16_length(target),utf16_length(expected),utf16_length(text))
     budget=u.observation_budget()
-    if capacity>2000 and "editor_units" not in budget:budget["editor_units"]=min(capacity,65536)
+    if capacity>2000 and "editor_units" not in budget:budget["editor_units"]=capacity
     e=ExactFocusedEditor(u.Agent(package,c,budget=budget),view_id)
     n=e.await_ready(expected)
     if max(utf16_length(target),utf16_length(expected),utf16_length(text))>e.capacity:raise RuntimeError("Backend exact readback capacity insufficient; no dispatch")
@@ -480,7 +478,10 @@ def selftest():
     assert edit_payload("A😀B","Việt","1:3")==("AViệtB",5)
     assert edit_payload("abc","x","all")==("x",1)
     assert edit_payload("abc","","1:2")==("ac",1)
-    for args in (("A😀B","x","1:2"),("a"*600,"","all"),("","x"*600,"all"),("abc","x","4:4"),("abc","\x00","all")):
+    assert edit_payload("a"*600,"b"*600,"all")==("b"*600,600)
+    try:edit_payload("","x"*600,"all",limit=LEGACY_READBACK_LIMIT);assert False
+    except ValueError:pass
+    for args in (("A😀B","x","1:2"),("abc","x","4:4"),("abc","\x00","all")):
         try:edit_payload(*args);assert False
         except ValueError:pass
     import tempfile,pathlib

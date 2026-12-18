@@ -50,27 +50,20 @@ def validate(graph):
         if any(not isinstance(t,str) or t not in ids[i+1:] for t in targets):raise ValueError("Forward edges only")
         reachable.update(targets)
     return graph
-def digest(graph):return hashlib.sha256(json.dumps(graph,ensure_ascii=False,sort_keys=True,separators=(",",":")).encode()).hexdigest()
+digest=ar.digest
 def create(graph,folder=None,*,source="direct"):
     validate(graph)
     folder=BASE/"adaptive-runs" if folder is None else Path(folder)
     folder.mkdir(mode=0o700,exist_ok=True)
     d={"source":source,"id":uuid.uuid4().hex,"graph_digest":digest(graph),"revision":REVISION,"state":"READY","stages":[]}
-    p=folder/(d["id"]+".json")
-    with p.open("x") as f:json.dump(d,f);f.flush();os.fsync(f.fileno())
-    return d,p
+    return ar.create_checkpoint(folder,d)
 def choose(edge,out):
     if "finish" in edge:return "finish",edge["finish"]
     if "goto" in edge:return "goto",edge["goto"]
     pred=edge["if"];value=out[pred["step"]][pred["field"]]
     if type(value) is not bool:raise RuntimeError("Predicate evidence absent")
     return "true" if value else "false",edge["true" if value else "false"]
-def load(identifier):
-    if not re.fullmatch("[0-9a-f]{32}",identifier):raise ValueError("Invalid graph id")
-    path=BASE/"adaptive-runs"/(identifier+".json")
-    d=json.loads(path.read_text())
-    if d.get("id")!=identifier:raise RuntimeError("Graph identity mismatch")
-    return d,path
+def load(identifier):return ar.load_checkpoint(BASE/"adaptive-runs",identifier)
 
 def execute(c,graph,d,path,*,budget=None,dispatch=None,gate=None,child_factory=ur.create_checkpoint):
     validate(graph)
@@ -103,7 +96,7 @@ def execute(c,graph,d,path,*,budget=None,dispatch=None,gate=None,child_factory=u
             child,cp=ur.load_checkpoint(active["checkpoint"])
             ur.check(child,stage["plan"])
             if child.get("parent")!=d["id"]:raise RuntimeError("Child identity mismatch")
-            if child["state"] in {"IN_FLIGHT","BLOCKED"}:return stop("CHILD_OUTCOME_REVIEW_REQUIRED")
+            if child["state"] in {"IN_FLIGHT","BLOCKED"} and not ur.resumable_read(child,stage["plan"]):return stop("CHILD_OUTCOME_REVIEW_REQUIRED")
         else:
             child,cp=child_factory(stage["plan"])
             child.update(source="adaptive",parent=d["id"])

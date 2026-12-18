@@ -1,12 +1,11 @@
 """Structural peer navigation; no arbitrary click API or application-specific routes."""
 import re,time
 import ui_agent as u,universal_runtime as rt,realtime_runtime as rr
-# Conservative public navigation vocabulary. Unknown semantics remain observation-only.
-LABELS={"Tất cả","Ghi âm","Cuộc gọi","Ứng dụng","Năm","Tháng","Tuần","Ngày","All","Recordings","Calls","Apps","Year","Month","Week","Day","Home","Trang chủ","Browse","Duyệt","Library","Thư viện","Ảnh","Bộ sưu tập","Photos","Collections"}
+# Identify tab peers from their current structure and selection, independent of locale.
 LAYOUTS={"android.widget.FrameLayout","android.widget.LinearLayout","android.widget.RelativeLayout"}
-def admitted(label):return isinstance(label,str) and label in LABELS
+def admitted(label):return isinstance(label,str) and bool(label.strip())
 def groups(f,pkg):
-    if f.get("package")!=pkg or not rt.geometry_valid(f) or any(n.get("editable") for n in f["nodes"]):return []
+    if f.get("package")!=pkg or not rt.geometry_valid(f):return []
     nodes=f["nodes"];window=f["geometry"]["window_bounds"]
     by={}
     for n in nodes:
@@ -31,9 +30,7 @@ def groups(f,pkg):
         from agent_gateway import count_ok
         if len(rows)<2 or not count_ok(len(rows),"MAX_PEER_TABS") or len(set(labels))!=len(labels) or sum(x[2] for x in rows)!=1:continue
         if family=="resource_tab" and len({x[0]["view_id"] for x in rows})!=len(rows):continue
-        widths=[x[0]["bounds"][2]-x[0]["bounds"][0] for x in rows]
-        if max(widths)>1.6*min(widths) or any(rows[i-1][0]["bounds"][2]>rows[i][0]["bounds"][0] for i in range(1,len(rows))):continue
-        if sum(widths)<.55*(window[2]-window[0]) or b-t>.24*(window[3]-window[1]):continue
+        if any(rows[i-1][0]["bounds"][2]>rows[i][0]["bounds"][0] for i in range(1,len(rows))):continue
         # Reject partial groups: every same-row peer with the structural marker must be included.
         for n in nodes:
             if n.get("class")!=cls or len(n.get("bounds",[]))!=4 or n["bounds"][1]!=t or n["bounds"][3]!=b:continue

@@ -11,15 +11,10 @@ ALIASES={
  "mở máy tính":"calculator.standard","mở chuyển đổi đơn vị":"calculator.conversion",
  "mở giới thiệu điện thoại":"settings.about","mở wifi":"settings.wifi",
  "mở bluetooth":"settings.bluetooth","mở cài đặt":"settings.home",
- "kiểm thử bản nháp messenger":"messenger.draft_qa","kiểm thử tìm tệp":"files.find_fixture",
- "kiểm thử nhập chrome":"input.chrome","kiểm thử nhập google files":"input.google_files",
- "kiểm thử nhập xiaomi files":"input.xiaomi_files","kiểm thử nhập file manager+":"input.filemanager_plus",
 }
-GOALS={**ar.GOALS,**{f"{group}.{state}":None for group,(_,tabs) in TABS.items() for state in tabs}}
+GOALS=set(ALIASES.values())
 def norm(s):return " ".join(unicodedata.normalize("NFC",s).casefold().split())
-def within_owner_count(n,name):
-    raw=os.environ.get("POCO_"+name)
-    return n>=1 and (raw is None or (int(raw)>0 and n<=int(raw)))
+within_owner_count=ar.count_ok
 def plan(text):
     if not isinstance(text,str) or not within_owner_count(len(text),"MAX_GOAL_CHARS"):raise ValueError("Invalid request")
     parts=re.split(r"\s*(?:;|\brồi\b|\bsau đó\b)\s*",norm(text))
@@ -75,30 +70,18 @@ def learn_roundtrip(c,group):
     return {"status":"PASS","group":group,"verified_edges":2,"restored":True}
 def tab_goal(c,goal):
     group,state=goal.split(".",1);pkg,_=TABS[group]
-    db=json.loads((BASE/"learned-tab-routes.json").read_text())
-    record=db["groups"].get(group,{})
-    if record.get("package")!=pkg:raise RuntimeError("Route not learned")
     a=rt.open_app(pkg,c);current=state_of(group,ad.stable(a))
     if current is None:raise RuntimeError("Unknown screen")
-    if current!=state and record.get("edges",{}).get(current+"->"+state,{}).get("verified_count",0)<1:raise RuntimeError("Unverified route")
     return move(a,group,state)
 def execute(c,goals):
-    if not within_owner_count(len(goals),"MAX_GOALS") or any(g not in GOALS for g in goals):raise ValueError("Invalid plan")
-    p=BASE/"goal-plan-checkpoint.json"
-    if p.exists() and json.loads(p.read_text())["state"]!="DONE":raise RuntimeError("Prior goal plan unresolved")
-    d={"id":uuid.uuid4().hex,"plan":goals,"results":[],"state":"READY"}
-    ar.atomic(p,d)
-    for g in goals:
-        if (BASE/"visual-focus-pending.json").exists():raise RuntimeError("Pending input")
-        d["state"]="IN_FLIGHT";d["active"]=g;ar.atomic(p,d)
-        try:
-            row=tab_goal(c,g) if g.split(".")[0] in TABS else ar.run_goal(c,g)
-            result={"goal":g,"status":row["status"]}
-        except Exception as e:result={"goal":g,"status":"UNVERIFIED","reason":str(e)[:140]}
-        if result["status"] not in {"PASS","ALREADY_DONE"}:
-            d["state"]="BLOCKED";d["failure"]=result;ar.atomic(p,d);return d
-        d["results"].append(result);d.pop("active",None);d["state"]="READY";ar.atomic(p,d)
-    d["state"]="DONE";ar.atomic(p,d);return d
+    """Translate the existing Vietnamese aliases to the ordinary typed plan."""
+    import unified_runtime as ur
+    if not within_owner_count(len(goals),"MAX_GOALS") or any(g not in GOALS for g in goals):
+        raise ValueError("Invalid plan")
+    steps=[{"id":f"goal_{i}","op":"navigate","args":{"goal":goal}} for i,goal in enumerate(goals)]
+    checkpoint,path=ur.create_checkpoint(steps,"goal_alias")
+    receipt,_=ur.advance(c,steps,checkpoint,path)
+    return {**receipt,"results":[{**row,"goal":goals[i]} for i,row in enumerate(receipt["results"])]}
 def selftest():
     assert plan("Mở ảnh; rồi mở bộ sưu tập".replace("; rồi"," rồi"))==["gallery.photos","gallery.collections"]
     assert plan("Mở máy tính sau đó mở chuyển đổi đơn vị")==["calculator.standard","calculator.conversion"]

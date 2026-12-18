@@ -1,4 +1,5 @@
 {
+  "agent": "POCO",
   "protocol": 2,
   "supported_protocols": [
     1,
@@ -43,8 +44,12 @@
   "local_semantic_recognition": "ML Kit Latin and Tesseract via --discover",
   "timed_wait": "bounded read-only",
   "unattended_rewards": false,
-  "release": "5.1.57-nova",
-  "active_release": "5.1.57-nova",
   "endpoint": "ws://127.0.0.1:8765",
-  "authentication": "local bearer token"
+  "authentication": "local bearer token",
+  "version_code_source": "core_info.version_code",
+  "capability_discovery": "unified_runtime.py --discover",
+  "local_vision_capability": "JPEG decoding, regional pixel-change detection, bounded read-only stable wait",
+  "vision_ai": "ChatGPT on explicit request",
+  "endpoint_source": "POCO_ANDROID_SOCKET when forwarded, otherwise endpoint",
+  "registration_scope": "local adapter only; no cloud job admission"
 }

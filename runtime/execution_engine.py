@@ -1,5 +1,7 @@
 """Single finite, guarded entry point for verified POCO workflows. No ACC dependency."""
 import json,sys,time,fcntl,uuid,os
+from pathlib import Path
+from reliability_runtime import downloads_root,find_local_file,hash_local_file,publish_verified
 import universal_runtime as rt,ui_agent as u,adaptive_runtime as ad,visual_focus as vf
 import input_runtime as ir,graph_runner as gr,workflow as w
 BASE=u.BASE
@@ -174,64 +176,6 @@ def messenger(c):
     verified_replace(e,"",marker)
     p.unlink()
     return {"status":"PASS","draft_verified":True,"cleanup_verified":True,"sent":False,"method":"verified_editable_without_focus"}
-def gui_search_fixture(c):
-    # Search a uniquely named text fixture in the filesystem-backed File Manager+.
-    from pathlib import Path
-    marker="POCO-QA-"+uuid.uuid4().hex[:12]+".txt"
-    p=Path("/sdcard/Download")/marker
-    with p.open("x") as fp:fp.write("POCO execution test\n")
-    try:
-        e,actions=search_editor(c,"filemanager_plus")
-        pending=BASE/"visual-focus-pending.json"
-        with pending.open("x") as fp:
-            json.dump({"package":e.a.pkg,"view_id":e.view_id,"marker":marker},fp);fp.flush();os.fsync(fp.fileno())
-        verified_replace(e,marker,"")
-        found=False
-        try:
-            for _ in range(12):
-                f=e.a.observe(True)
-                hits=[n for n in f["nodes"] if not n.get("editable") and n.get("text")==marker and n.get("view_id","").endswith(":id/name")]
-                if len(hits)==1:found=True;break
-                time.sleep(.3)
-            if not found:
-                # Only observe the dialog's public search control labels and roles.
-                print(json.dumps({"diagnostic":"file_search","controls":[{k:n.get(k) for k in ("id","view_id","class","description","text")} for n in f["nodes"] if n.get("clickable") and (n.get("text","").casefold() in {"search","tìm kiếm","ok","cancel","hủy"} or n.get("description","").casefold() in {"search","tìm kiếm"})]}),flush=True)
-        finally:
-            verified_replace(e,"",marker);pending.unlink()
-        return {"status":"PASS" if found else "UNVERIFIED","search_result_verified":found,"input_cleanup_verified":True,"navigation_actions":actions,"synthetic_file_only":True,"app":"filemanager_plus"}
-    finally:p.unlink(missing_ok=True)
-def find_local_file(directory,name,limit=None):
-    """Exact name, one permitted directory, no symlink traversal or broad scan."""
-    from pathlib import Path
-    root=Path(directory).resolve()
-    allowed=Path("/sdcard/Download").resolve()
-    if root!=allowed or not name or Path(name).name!=name or name in {".",".."}:raise ValueError("Search outside approved directory")
-    # Exact lookup avoids scanning unrelated files or a fixed entry count.
-    import stat
-    p=root/name
-    try:st=p.lstat()
-    except FileNotFoundError:raise RuntimeError("File absent or ambiguous") from None
-    if not stat.S_ISREG(st.st_mode):raise RuntimeError("File absent or ambiguous")
-    return p
-def hash_local_file(p,limit=None):
-    # Stream one regular file; reject symlink substitution and changed metadata.
-    import hashlib,stat
-    from pathlib import Path
-    p=Path(p)
-    fd=os.open(p,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK)
-    with os.fdopen(fd,"rb") as f:
-        before=os.fstat(f.fileno())
-        if not stat.S_ISREG(before.st_mode):raise RuntimeError("Unsupported file type")
-        if limit is not None and before.st_size>limit:raise RuntimeError("Owner file verification budget exceeded")
-        h=hashlib.sha256();n=0
-        for chunk in iter(lambda:f.read(1024*1024),b""):
-            n+=len(chunk)
-            if limit is not None and n>limit:raise RuntimeError("Owner file verification budget exceeded")
-            h.update(chunk)
-        after=os.fstat(f.fileno());path_stat=p.lstat()
-        key=lambda s:(s.st_dev,s.st_ino,s.st_size,s.st_mtime_ns,s.st_ctime_ns)
-        if n!=before.st_size or key(before)!=key(after) or key(after)!=key(path_stat):raise RuntimeError("File changed during verification")
-        return h.hexdigest()
 def reconcile_inventory(expected,actual):
     """Exact filename/byte-length multiset comparison; report missing and extra entries."""
     from collections import Counter
@@ -240,19 +184,30 @@ def reconcile_inventory(expected,actual):
     return {"match":want==got,"missing":list((want-got).elements()),"extra":list((got-want).elements())}
 
 def stage_verified_files(source,destination,files):
-    """Copy explicitly listed immutable artifacts, then verify the staged bytes."""
-    import shutil
-    from pathlib import Path
+    """Reuse identical files. A changed source or existing destination is never overwritten."""
     source,destination=Path(source),Path(destination)
+    files=list(files)
+    selected={}
+    for row in files:
+        name=row["name"]
+        if name in selected:raise ValueError("Duplicate destination name")
+        src=find_local_file(source,name)
+        if src.stat().st_size!=row["size"] or hash_local_file(src)!=row["sha256"]:
+            raise RuntimeError("Source inventory changed: "+name)
+        selected[name]=src
     destination.mkdir(parents=True,exist_ok=True)
+    if destination.is_symlink():raise RuntimeError("Unexpected staging link")
+    existing={p.name:p for p in destination.iterdir()}
+    if existing.keys()-selected.keys():raise RuntimeError("Extra staging entries")
+    for f in files:
+        path=existing.get(f["name"])
+        if path is not None and (path.is_symlink() or not path.is_file() or hash_local_file(path)!=f["sha256"]):
+            raise RuntimeError("Staging copy mismatch: "+f["name"])
     for f in files:
         name=f["name"]
-        if Path(name).name!=name:raise ValueError("Invalid file name")
-        src=source/name;target=destination/name
-        if hash_local_file(src)!=f["sha256"]:raise RuntimeError("Source hash mismatch: "+name)
-        if not target.exists():shutil.copyfile(src,target)
-        if hash_local_file(target)!=f["sha256"]:raise RuntimeError("Staging copy mismatch: "+name)
-    actual=[{"name":p.name,"size":p.stat().st_size} for p in destination.iterdir() if p.is_file()]
+        if name not in existing:
+            publish_verified(selected[name],destination/name,f["sha256"],f["size"])
+    actual=[{"name":p.name,"size":p.lstat().st_size} for p in destination.iterdir()]
     result=reconcile_inventory(files,actual)
     if not result["match"]:raise RuntimeError("Staging inventory mismatch")
     return result
@@ -260,7 +215,7 @@ def stage_verified_files(source,destination,files):
 def fixture_file(c):
     import hashlib
     from pathlib import Path
-    root=Path("/sdcard/Download")
+    root=downloads_root()
     marker="POCO-QA-"+uuid.uuid4().hex[:16]+".txt"
     p=root/marker
     payload=("POCO verification "+uuid.uuid4().hex+"\n").encode()
@@ -271,8 +226,11 @@ def fixture_file(c):
         if found.resolve()!=p.resolve() or hashlib.sha256(found.read_bytes()).hexdigest()!=expected:raise RuntimeError("File verification failed")
     finally:p.unlink(missing_ok=True)
     if p.exists():raise RuntimeError("Fixture cleanup failed")
-    return {"status":"PASS","method":"termux_exact_filename","file_content_verified":True,"cleanup_verified":True,"gui_search_verified":False}
+    return {"status":"PASS","method":"downloads_exact_filename","file_content_verified":True,"cleanup_verified":True,"gui_search_verified":False}
 GOALS={
+ "settings.home":lambda c:settings(c,"home"),
+ "settings.wifi":lambda c:settings(c,"wifi"),
+ "settings.bluetooth":lambda c:settings(c,"bluetooth"),
  "settings.about":lambda c:settings(c,"about"),
  "gallery.collections":ad.gallery,
  "messenger.draft_qa":messenger,
@@ -290,13 +248,18 @@ def invoke(c,goal):
         row={"goal":goal,"status":status,"details":d}
     except Exception as e:row={"goal":goal,"status":"UNVERIFIED","reason":str(e)[:160]}
     row["ms"]=round((time.monotonic()-start)*1000)
-    rt.receipt([row]);return row
+    run=rt.receipt([row])
+    if goal.startswith("settings.") and row["status"]=="PASS":
+        from graph_learning import record_transitions
+        graph=json.loads((BASE/"recipes/settings-graph.json").read_text())
+        record_transitions(BASE/"route-evidence.json",graph,run,row["details"])
+    return row
 def selftest():
     assert selector("google_files",{"editable":True,"showing_hint":True,"view_id":SEARCH["google_files"][0]+":id/search_bar"})
     assert not selector("chrome",{"editable":True,"view_id":SEARCH["chrome"][1]})
     assert not selector("filemanager_plus",{"clickable":True,"view_id":"wrong"})
     assert "send" not in GOALS and "delete" not in GOALS
-    assert len(GOALS)==8
+    assert {"settings.home","settings.wifi","settings.bluetooth"}<=GOALS.keys()
     pkg=SEARCH["xiaomi_files"][0]
     frame={"package":pkg,"geometry":{"window_bounds_verified":True,"display_id":0,"window_bounds":[0,0,100,200],"display_size":[100,200]},"nodes":[{"view_id":pkg+":id/columbus_privacy_ad_os","text":"QC"},{"view_id":"__mimg","class":"android.widget.ImageButton"}]}
     assert xiaomi_ad_overlay(frame)

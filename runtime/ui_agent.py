@@ -6,8 +6,9 @@ WINDOW_UNAVAILABLE={"No accessible app window","Requested window unavailable or 
                     "Accessibility temporarily unavailable","Accessibility service is not running. Enable it in Settings.",
                     "Window geometry unavailable"}
 COMMANDS=json.loads((BASE/"commands.json").read_text())
+ACC_CONTRACT=json.loads((BASE/"ACC-mobile-contract.json").read_text())
 def supported_protocol(core):
-    return type(core.get("protocol")) is int and core["protocol"] in (1,2)
+    return type(core.get("protocol")) is int and core["protocol"] in ACC_CONTRACT["supported_protocols"]
 
 def compatible(core):
     version=core.get("version")
@@ -53,12 +54,12 @@ def observation_budget(explicit=None):
                 explicit[k]=int(v)
     if type(explicit) is not dict or set(explicit)-set(keys):raise ValueError("Unknown observation budget")
     for k,v in explicit.items():
-        if type(v) is not int or not 1<=v<=(15000 if k=="max_millis" else 65536 if k=="editor_units" else 2147483647):raise ValueError("Invalid observation budget")
+        if type(v) is not int or not 1<=v<=(9223372036854775807 if k=="max_millis" else 2147483647):raise ValueError("Invalid observation budget")
     return dict(explicit)
 
 class Agent:
     def __init__(self,pkg,call=invoke,sleep=time.sleep,*,budget=None,display_id=None):
-        if not isinstance(pkg,str) or not re.fullmatch(r"[A-Za-z0-9_.]{3,160}",pkg):raise ValueError("Invalid package")
+        if not isinstance(pkg,str) or not re.fullmatch(r"[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)*",pkg):raise ValueError("Invalid package")
         self.display_id=display_id;self.pkg=pkg;self.call=call;self.sleep=sleep;self.frame=None;self.observation_budget=observation_budget(budget)
     def observe(self,include_text=False):
         self.frame=None
@@ -67,6 +68,7 @@ class Agent:
         if self.observation_budget:params["observation_budget"]=self.observation_budget
         d=self.call("observe",params)
         if d.get("package")!=self.pkg or not d.get("snapshot"):raise RuntimeError("Wrong window")
+        if self.display_id is not None and d.get("geometry",{}).get("display_id")!=self.display_id:raise RuntimeError("Display changed")
         if self.observation_budget:
             stats=d.get("observation_stats",{})
             actual=stats.get("budget",{})

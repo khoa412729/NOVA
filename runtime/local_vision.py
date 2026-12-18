@@ -125,7 +125,7 @@ def compare(a,b,region=(0,0,1,1)):
 def wait_stable(pkg,seconds=8,region=(0,0,1,1)):
     import math
     from agent_gateway import owner_duration,owner_count
-    if not isinstance(seconds,(int,float)) or isinstance(seconds,bool) or not math.isfinite(seconds) or not 0<seconds<=owner_duration("MAX_STABLE_WAIT_SECONDS",20):raise ValueError("Wait budget")
+    if not isinstance(seconds,(int,float)) or isinstance(seconds,bool) or not math.isfinite(seconds) or not 0<seconds<=owner_duration("MAX_STABLE_WAIT_SECONDS",seconds):raise ValueError("Wait budget")
     cap=owner_count("MAX_STABLE_WAIT_CHECKS")
     end=time.monotonic()+seconds;prev=None;checks=0;consecutive=0
     while time.monotonic()<end and (cap is None or checks<cap):
@@ -257,12 +257,17 @@ def match_variant(frame,template,min_score=.94,transform="1@0"):
     result=match_template(frame,t,min_score) if t is not None else {"status":"UNSUPPORTED_GEOMETRY","matched":False,"bounds":None,"frame_size":list(frame[:2]),"scale":8}
     return {**result,"template_scale":factor,"template_rotation":angle}
 
+def _read_image(path):
+    from reliability_runtime import bounded_bytes
+    from autonomous_runtime import owner_count
+    return bounded_bytes(path,owner_count("MAX_LOCAL_IMAGE_BYTES"))
+
 def match_jpeg_files(source,template,min_score=.94,transform="1@0"):
-    return match_variant(decode(source.read_bytes(),8),decode(template.read_bytes(),8),min_score,transform)
+    return match_variant(decode(_read_image(source),8),decode(_read_image(template),8),min_score,transform)
 
 def locate_visual_template(c,pkg,template,min_score=.94,transform="1@0"):
     f,d,raw=v.capture(pkg,call=c)
-    result=match_variant(decode(raw,8),decode(template.read_bytes(),8),min_score,transform)
+    result=match_variant(decode(raw,8),decode(_read_image(template),8),min_score,transform)
     return {"package":pkg,"snapshot":f["snapshot"],"capture_size":[d["width"],d["height"]],"read_only":True,"verified":True,**result}
 
 def selftest():

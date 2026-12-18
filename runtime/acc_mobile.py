@@ -3,9 +3,19 @@
 import json,sys,re,sqlite3,time,pathlib,hashlib,statistics,tempfile
 import workflow,ui_agent
 BASE=pathlib.Path(__file__).resolve().parent
-ACTIONS={"focus-self","health","probe-self","prepare-self","draft-test"}
+CONTRACT=ui_agent.ACC_CONTRACT
+ACTIONS=frozenset(CONTRACT["actions"])
+
+def capabilities(core=None):
+    data={k:CONTRACT[k] for k in ("agent","actions","mode","acc_registered","generic_ui_registered",
+                                 "health_scope","live_send","retry_side_effects","supported_protocols")}
+    data["release"]=core.get("version") if core else None
+    data["version_code"]=core.get("version_code") if core else None
+    data["protocol"]=core.get("protocol") if core else None
+    return data
+
 def dispatch(req,db,invoke=workflow.call):
-    if not isinstance(req,dict) or set(req)!={"id","action"}:
+    if not isinstance(req,dict) or set(req)!=set(CONTRACT["request_fields"]):
         raise ValueError("Expected id and action only")
     rid,action=req["id"],req["action"]
     if not isinstance(rid,str) or not re.fullmatch(r"[A-Za-z0-9_-]{8,80}",rid) or not isinstance(action,str) or action not in ACTIONS:
@@ -33,7 +43,7 @@ def dispatch(req,db,invoke=workflow.call):
                 core=invoke("core");ping=invoke("ping")
             if not ui_agent.compatible(core) or ping.get("pong") is not True:
                 raise RuntimeError("Health verification failed")
-            data={"core":core,"pong":True,"scope":"authenticated_transport","protocol":core["protocol"]}
+            data={"core":core,"pong":True,"scope":CONTRACT["health_scope"],**capabilities(core)}
         else:
             data=workflow.messenger_action(action,invoke) if invoke is workflow.call and action in {"focus-self","draft-test","prepare-self"} else invoke(action)
         out={"id":rid,"status":"PASS","data":data}
@@ -85,6 +95,6 @@ if __name__=="__main__":
         req=json.load(sys.stdin)
         with open(BASE/"workflow.lock","a") as lock:
             fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
-            with sqlite3.connect(BASE/"acc-receipts.sqlite3",timeout=3) as db:
+            with sqlite3.connect(BASE/CONTRACT["receipt_storage"],timeout=3) as db:
                 print(json.dumps(dispatch(req,db),ensure_ascii=False))
     else:sys.exit("Use --selftest, --benchmark or --request")

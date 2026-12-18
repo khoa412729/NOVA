@@ -36,11 +36,13 @@ def settled(g,a,sleep,expected=None):
     raise RuntimeError("Navigation geometry or state not stable")
 def run(g,a,goal,sleep=time.sleep):
     if a.pkg!=g["package"] or goal not in g["states"]:raise ValueError("Invalid goal")
-    a.open();f=settled(g,a,sleep);s=state_of(g,f)
+    if not getattr(a,"frame",None):a.open()
+    f=settled(g,a,sleep);s=state_of(g,f)
     actions=[];refreshes=0;viewport_actions=0
     def result(status):
         return {"status":status,"state":s,"goal":goal,"actions":len(actions)+viewport_actions,"transitions":actions,"refreshes":refreshes}
-    for _ in range(3):
+    visited=set()
+    while True:
         if s=="home" and g.get("package")=="com.android.settings" and not r.has(f,g["states"]["home"]):
             from semantic_explore import restore_settings_top
             n,f=restore_settings_top(a);viewport_actions+=n
@@ -49,6 +51,8 @@ def run(g,a,goal,sleep=time.sleep):
         if s is None:return result("UNKNOWN_STATE")
         f=settled(g,a,sleep,s)
         if state_of(g,f)!=s:return result("STATE_CHANGED")
+        if s in visited:return result("ROUTE_CYCLE")
+        visited.add(s)
         e=route(g,s,goal)[0]
         for attempt in range(2):
             try:
@@ -70,7 +74,6 @@ def run(g,a,goal,sleep=time.sleep):
             if observed is not None and observed!=s:
                 s=observed;return result("UNEXPECTED_TRANSITION")
         if not reached:s=state_of(g,f);return result("UNVERIFIED")
-    return result("PASS" if s==goal else "LIMIT")
 def selftest():
     g={"package":"test.app","states":{"a":["A"],"b":["B"],"c":["C"]},"edges":[{"from":"a","to":"b","action":"click","target":"A"},{"from":"b","to":"c","action":"back"}]}
     class Fake:

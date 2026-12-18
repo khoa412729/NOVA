@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Learn explicitly reviewed navigation edges, not arbitrary actions."""
 import ui_agent as u,graph_runner as gr,recipe_runner as rr
-import json,time,sys,fcntl,os,copy
+import json,time,sys,fcntl,copy
+from autonomous_runtime import atomic,digest
 BASE=u.BASE
 GRAPH=BASE/"recipes/settings-graph.json"
 def extend(g,name,markers,source,target):
@@ -36,11 +37,30 @@ def verify(q,a,name,source,target):
     a.act("back");await_state(q,a,source)
     return {"verified_edges":[source+"->"+name,name+"->"+source],"status":"PASS"}
 def commit(path,g,q,receipt):
-    if receipt.get("status")!="PASS" or len(receipt.get("verified_edges",[]))!=2:raise ValueError("Unverified candidate")
+    added=q["edges"][len(g["edges"]):]
+    evidence=[edge["from"]+"->"+edge["to"] for edge in added]
+    if (receipt.get("status")!="PASS" or len(added)!=2 or receipt.get("verified_edges")!=evidence or
+        q["edges"][:len(g["edges"])]!=g["edges"] or q.get("package")!=g.get("package")):
+        raise ValueError("Unverified candidate")
     if json.loads(path.read_text())!=g:raise RuntimeError("Graph changed")
-    tmp=path.with_suffix(".tmp")
-    tmp.write_text(json.dumps(q,ensure_ascii=False,indent=2)+"\n")
-    tmp.chmod(0o600);os.replace(tmp,path)
+    atomic(path,q)
+
+def record_transitions(path,graph,run,result):
+    """Merge only observed graph edges, retaining the previous route evidence format."""
+    if result.get("status")!="PASS" or not result.get("transitions"):return
+    known={e["from"]+"->"+e["to"] for e in graph["edges"]}
+    if not set(result["transitions"])<=known:raise RuntimeError("Unknown transition")
+    db=json.loads(path.read_text()) if path.exists() else {"version":1,"runs":[],"edges":{}}
+    if run in db["runs"]:return
+    now=int(time.time())
+    for edge in result["transitions"]:
+        row=db["edges"].setdefault(edge,{"verified_count":0})
+        row.update(verified_count=row["verified_count"]+1,last_verified=now)
+    db["runs"].append(run)
+    db["package"]=graph["package"]
+    db["graph_digest"]=digest(graph)
+    atomic(path,db)
+
 def selftest():
     g={"states":{"home":["H"]},"edges":[]}
     q=extend(g,"new",["A","B"],"home","Open")

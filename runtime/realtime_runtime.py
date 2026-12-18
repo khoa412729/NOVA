@@ -10,7 +10,6 @@ FIXTURE=ir.FIXTURE
 PERIOD=1/15
 VISUAL_PERIOD=.65
 FAST_VISUAL_PERIOD=.35 # opt-in; short static test verified, dynamic not reliable
-MAX_SECONDS=12
 PREACTION={"Screen changed; observe again","Node changed; observe again","Window geometry changed; observe again","Observation expired; observe again"}
 def now():return time.monotonic()
 def ms(t):return round(t*1000,2)
@@ -43,8 +42,7 @@ def ready_fixture(c):
     f=rt.settled_window(a,True,lambda f:label(f,"POCO TEST LAB"))
     return a,valid(f,FIXTURE)
 def observe_rate(c,pkg,seconds=3,visual=False,*,fast=False):
-    from agent_gateway import owner_duration
-    if not isinstance(seconds,(int,float)) or isinstance(seconds,bool) or not math.isfinite(seconds) or not 0<seconds<=owner_duration("MAX_OBSERVE_SECONDS",MAX_SECONDS):raise ValueError("Observation budget")
+    if not isinstance(seconds,(int,float)) or isinstance(seconds,bool) or not math.isfinite(seconds) or not 0<seconds<=ar.owner_duration("MAX_OBSERVE_SECONDS",seconds):raise ValueError("Observation budget")
     a=u.Agent(pkg,c);f=valid(a.observe(False),pkg);window=f["window"];g=f["geometry"]
     if not rt.geometry_valid(f):raise RuntimeError("Observation geometry unverified")
     if type(fast) is not bool or (fast and not visual):raise ValueError("Fast mode requires visual sampling")
@@ -89,8 +87,7 @@ def observe_rate(c,pkg,seconds=3,visual=False,*,fast=False):
     elapsed=now()-start
     return {"mode":"visual" if visual else "semantic","frames":len(durations),"elapsed_ms":ms(elapsed),"fps":round(len(durations)/elapsed,2),"sample_latency":stats(durations),"frame_interval":stats(intervals),"stored_frames":0,**({"semantic_changed_pairs":semantic_changes,"semantic_stable_pairs":semantic_stable,"content_changed_pairs":content_changes,"content_stable_pairs":content_stable} if not visual else {}),**({"changed_pairs":transitions,"stable_pairs":stable_pairs,"scope":"bounded_window_sampling_not_streaming","requested_interval_ms":int(period*1000),"fast":fast,"read_only":True} if visual else {})}
 def wait_control(c,pkg,view_id,state,seconds=None):
-    from agent_gateway import owner_duration
-    if seconds is None:seconds=owner_duration("CONTROL_WAIT_SECONDS",3)
+    if seconds is None:seconds=ar.owner_duration("CONTROL_WAIT_SECONDS",3)
     if not isinstance(seconds,(int,float)) or isinstance(seconds,bool) or not math.isfinite(seconds) or seconds<=0 or state not in {"present","enabled","checked","unchecked"}:raise ValueError("Control wait budget or state")
     a=u.Agent(pkg,c);f=valid(a.observe(False),pkg);window=f["window"];g=f["geometry"]
     started=now()
@@ -184,7 +181,7 @@ def locate_label(c,pkg,label_text,mode="auto",language="eng+vie",*,anchor_view_i
     after=valid(a.observe(anchor is not None),pkg,window)
     if after["geometry"]!=g:raise RuntimeError("Geometry changed")
     if anchor is not None and scoped_label_anchor(after,anchor_view_id,label_text)!=anchor:raise RuntimeError("Visual anchor changed")
-    return {"package":pkg,"backend":"termux_ocr","verified":True,"matches":1,"confidence":hit["confidence"],"image_bounds":hit["bounds"],"screen_bounds":[screen[0]+x,screen[1]+y,screen[0]+r,screen[1]+b],"elapsed_ms":ms(now()-start),"read_only":True,"stored_frames":0,"visual_stability_verified":True,"frames_checked":2,"total_visual_matches":total_visual_matches,"scope":"verified_control" if anchor is not None else "whole_window"}
+    return {"package":pkg,"backend":"tesseract","verified":True,"matches":1,"confidence":hit["confidence"],"image_bounds":hit["bounds"],"screen_bounds":[screen[0]+x,screen[1]+y,screen[0]+r,screen[1]+b],"elapsed_ms":ms(now()-start),"read_only":True,"stored_frames":0,"visual_stability_verified":True,"frames_checked":2,"total_visual_matches":total_visual_matches,"scope":"verified_control" if anchor is not None else "whole_window"}
 def selected_label(f,text):
     key=normalize_label(text)
     return [n for n in f["nodes"] if n.get("selected") and not n.get("editable") and normalize_label(n.get("text"))==key]
@@ -278,7 +275,7 @@ def selftest():
     assert not phrase_matches([w1,dict(w2,confidence=69),w3],"Mạng di động",200,100)
     assert len(phrase_matches(ws+[dict(w,line=[1,1,1,2]) for w in ws],"Mạng di động",200,100))==2
     assert not phrase_matches([w1,dict(w2,bounds=[150,10,166,30])],"Mạng di",200,100)
-    for seconds in (0,13,float("nan"),True):
+    for seconds in (0,-1,float("inf"),float("nan"),True):
         try:observe_rate(None,FIXTURE,seconds,True);assert False
         except ValueError:pass
     geo={"window_bounds_verified":True,"display_id":0,"display_size":[100,100],"window_bounds":[0,0,100,100],"root_bounds":[0,0,100,100]}
@@ -308,7 +305,7 @@ def selftest():
         return dict(pc,production_projection=dict(m,frames=10+count,changedPairs=8+count,elapsedMs=900+int(ticks[0]*1000)))
     with um.patch(__name__+".now",tick),um.patch("time.sleep",pause):
         result=observe_active_stream(advance,1);assert result["new_frames"]>=9 and not result["action_authorized"]
-    try:visual_switch_tab(None,"other.app","A","B");assert False
+    try:visual_switch_tab(None,"other.app","A","A");assert False
     except ValueError:pass
     pf={"geometry":geo,"nodes":[{"class":"android.view.SurfaceView"}]}
     assert perception_route(pf,"auto")=="visual"
@@ -344,8 +341,7 @@ def stream_signal(core):
 def observe_active_stream(c,seconds=3):
     # Request-scoped only; does not start, renew or stop sharing.
     # Require live counter progression; never replay historical metrics.
-    from agent_gateway import owner_duration
-    if isinstance(seconds,bool) or not isinstance(seconds,(int,float)) or not math.isfinite(seconds) or not 0<seconds<=owner_duration("MAX_STREAM_OBSERVE_SECONDS",4):raise ValueError("Stream observation budget")
+    if isinstance(seconds,bool) or not isinstance(seconds,(int,float)) or not math.isfinite(seconds) or not 0<seconds<=ar.owner_duration("MAX_STREAM_OBSERVE_SECONDS",seconds):raise ValueError("Stream observation budget")
     first=stream_signal(c("core"))
     if not first["active"]:raise RuntimeError("No active locally consented stream")
     last=first;deadline=now()+seconds;samples=1
@@ -363,11 +359,9 @@ def observe_active_stream(c,seconds=3):
         "changed_pairs":last["metrics"]["changedPairs"]-first["metrics"]["changedPairs"],
         "state":last["state"],"decision":last["decision"],"action_authorized":False,"live_progress_verified":True}
 def visual_switch_tab(c,pkg,source,target):
-    # Reviewed peer-tab navigation. The stream signal is advisory; all
-    # actionable evidence is freshly grounded in a verified app window.
-    reviewed={"com.miui.calculator":{"Máy tính","Chuyển đổi"},
-              "com.android.deskclock":{"Bấm giờ","Hẹn giờ"}}
-    if pkg not in reviewed or {source,target}!=reviewed[pkg]:raise ValueError("Unreviewed visual tab transition")
+    # Peer identity is grounded in the current selection and layout.
+    if not all(isinstance(x,str) and normalize_label(x) for x in (source,target)) or normalize_label(source)==normalize_label(target):
+        raise ValueError("Distinct source and target required")
     ready=production_status(c)
     if not ready["verified"]:raise RuntimeError("Runtime not ready; no action")
     a=u.Agent(pkg,c);f=valid(a.observe(True),pkg)
@@ -436,7 +430,6 @@ def hybrid_perceive(c,pkg,mode):
         "stream_role":"advisory_only","stream_action_authorized":False,"metrics":metrics,"stored_frames":0}
 def production_status(c, *, core=None, ping=None):
     """Current transport/capability readiness, not historical lab performance.
-    Lab evidence remains available independently via reactive_status.
     """
     if core is None:core=c("core")
     if ping is None:ping=c("ping")
@@ -466,43 +459,9 @@ def production_status(c, *, core=None, ping=None):
         "verified":all(checks.values()),"available":available,"checks":checks,"live_projection":active,
         "lab_state":state,"production_projection_state":projection_state,"production_streaming_verified":False,
         "vision_backend":"request_scoped_window_screenshot"}
-def projection_status(c):
-    core=c("core")
-    if core.get("projection_pilots_retired") is True:return {"state":"RETIRED","verified":False}
-    if not core.get("projection_benchmark_available"):return {"state":"INSTALL_REQUIRED","verified":False}
-    m=core.get("projection_benchmark",{})
-    complete=m.get("state")=="DONE" and 11000<=m.get("elapsedMs",0)<=14000 and m.get("savedFrames")==0
-    quality=complete and m.get("fps",0)>=15 and m.get("changedFrames",0)>=90 and m.get("frames",0)>=m.get("changedFrames",0)
-    return {"state":m.get("state","UNKNOWN"),"verified":bool(quality),"session_completed":bool(complete),"metrics":m,"scope":"consented_private_projection_lab"}
-def reactive_status(c):
-    core=c("core")
-    if core.get("projection_pilots_retired") is True:return {"state":"RETIRED","verified":False}
-    if core.get("projection_reactive_revision")!=1:return {"state":"INSTALL_REQUIRED","verified":False}
-    m=core.get("projection_benchmark",{})
-    done=m.get("state")=="DONE" and 11000<=m.get("elapsedMs",0)<=14000
-    checks={"session":done,"fps_at_least_15":m.get("fps",0)>=15,"six_visual_decisions":m.get("visionDecisions")==6,
-        "six_dispatched":m.get("dispatched")==6,"six_gestures_completed":m.get("gestureCompleted")==6,
-        "six_touch_receipts":m.get("touchVerified")==6,"six_visual_readbacks":m.get("visualVerified")==6,
-        "two_dual_touch_receipts":m.get("dualVerified")==2,"no_wrong_touch":m.get("wrongTouches")==0,
-        "no_gesture_failure":m.get("gestureFailures")==0,"no_saved_frames":m.get("savedFrames")==0,
-        "end_to_end_measured":m.get("endToEndP95Ms",0)>0}
-    return {"state":m.get("state","UNKNOWN"),"verified":all(checks.values()),"checks":checks,"metrics":m,"scope":"private_reactive_projection_lab"}
 def main():
     if sys.argv[1:]==["--selftest"]:selftest();return
-    if sys.argv[1:]==["--reactive-status"]:
-        with rt.Session() as sess:result=reactive_status(sess.call)
-        if result.get("state")=="DONE":
-            path=BASE/"acceptance-runs"/("v6-reactive-"+uuid.uuid4().hex+".json")
-            ar.atomic(path,result);result["report"]=str(path)
-        print(json.dumps(result),flush=True);return
-    if sys.argv[1:]==["--projection-status"]:
-        with rt.Session() as sess:
-            result=projection_status(sess.call)
-        if result.get("session_completed"):
-            path=BASE/"acceptance-runs"/("v6-projection-"+uuid.uuid4().hex+".json")
-            ar.atomic(path,result);result["report"]=str(path)
-        print(json.dumps(result),flush=True);return
-    if sys.argv[1:]!=["--suite"]:sys.exit("Use --suite, --selftest, --projection-status or --reactive-status")
+    if sys.argv[1:]!=["--suite"]:sys.exit("Use --suite or --selftest")
     with open(BASE/"workflow.lock","a") as lock:
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
         if (BASE/"visual-focus-pending.json").exists():raise RuntimeError("Pending input; stopped")
