@@ -14,7 +14,7 @@ internal object ReleaseHttp {
         return (url.openConnection() as HttpURLConnection).apply {
             connectTimeout = RequestDeadline.timeout(CONNECT_MS)
             readTimeout = RequestDeadline.timeout(READ_MS)
-            setRequestProperty("User-Agent", "DroidPilot-ApplicationLifecycle")
+            setRequestProperty("User-Agent", "POCO-ApplicationLifecycle")
             instanceFollowRedirects = true
         }
     }

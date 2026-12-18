@@ -2,7 +2,7 @@ import subprocess,time,pathlib,json,sys
 root=pathlib.Path.home()/'AI-Workspace/Runtime/POCO-Agent'
 start=time.monotonic()
 def run(op):
- p=subprocess.run(['node','droidpilot.cjs','capability',json.dumps({'op':op})],cwd=root,capture_output=True,timeout=22)
+ p=subprocess.run(['node','poco-android.cjs','capability',json.dumps({'op':op})],cwd=root,capture_output=True,timeout=22)
  if p.returncode:raise RuntimeError((op,p.returncode,p.stderr[:160]))
  data=json.loads(p.stdout)['data']
  if op=='adb_probe':assert data.get('outcome_verified'),data.get('probe_error')

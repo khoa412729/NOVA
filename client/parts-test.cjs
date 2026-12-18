@@ -1,5 +1,5 @@
 const root=process.env.HOME+'/AI-Workspace/Runtime/POCO-Agent';
-const {call}=require(root+'/droidpilot.cjs'),crypto=require('crypto'),assert=require('node:assert/strict');
+const {call}=require(root+'/poco-android.cjs'),crypto=require('crypto'),assert=require('node:assert/strict');
 const token=require('fs').readFileSync(root+'/droidpilot.token','utf8').trim();
 const cap=async(op,p={})=>(await call('capability',token,8765,{op,...p})).data;
 const prefix='verify-'+crypto.randomBytes(12).toString('hex');

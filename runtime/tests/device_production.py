@@ -68,7 +68,7 @@ def shots(session, display, frame):
     # Use the unpaced native transport to exercise Android's capture interval.
     # Return only metadata, with no screen pixels or user content in the log.
     script = """
-    const {connect,identity}=require('./droidpilot.cjs');
+    const {connect,identity}=require('./poco-android.cjs');
     (async()=>{
       const client=await connect(identity());
       try{

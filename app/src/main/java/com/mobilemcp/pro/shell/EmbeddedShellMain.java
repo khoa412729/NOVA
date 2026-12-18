@@ -14,7 +14,7 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * In-APK shell worker, launched by DroidPilot's already authorized ADB client.
+ * In-APK shell worker, launched by POCO's already authorized ADB client.
  * Binder delivery pattern inspired by RikkaApps/Shizuku (Apache-2.0).
  * No dependency on Shizuku Manager, its permission database or its server.
  */
@@ -28,7 +28,7 @@ public final class EmbeddedShellMain extends Binder {
     @Override protected boolean onTransact(int code, Parcel data, Parcel reply, int flags) throws RemoteException {
         if (code < FIRST_CALL_TRANSACTION || code > FIRST_CALL_TRANSACTION + 4)
             return super.onTransact(code, data, reply, flags);
-        if (Binder.getCallingUid() != ownerUid) throw new SecurityException("DroidPilot owner UID required");
+        if (Binder.getCallingUid() != ownerUid) throw new SecurityException("POCO owner UID required");
         data.enforceInterface(DESCRIPTOR);
         try {
             Bundle result = new Bundle();
@@ -139,7 +139,7 @@ public final class EmbeddedShellMain extends Binder {
             for (String abi : android.os.Build.SUPPORTED_ABIS) {
                 java.util.zip.ZipEntry entry = apk.getEntry("assets/terminal/pty-host-" + abi);
                 if (entry == null) continue;
-                java.io.File f = java.io.File.createTempFile("droidpilot-pty-", ".bin", new java.io.File("/data/local/tmp"));
+                java.io.File f = java.io.File.createTempFile("poco-pty-", ".bin", new java.io.File("/data/local/tmp"));
                 try {
                     try (java.io.InputStream in = apk.getInputStream(entry);
                          java.io.OutputStream out = new java.io.FileOutputStream(f)) { copy(in, out); }
@@ -165,7 +165,7 @@ public final class EmbeddedShellMain extends Binder {
         @Override protected boolean onTransact(int code, Parcel data, Parcel reply, int flags) throws RemoteException {
             if (code < FIRST_CALL_TRANSACTION || code > FIRST_CALL_TRANSACTION + 2)
                 return super.onTransact(code, data, reply, flags);
-            if (Binder.getCallingUid() != owner) throw new SecurityException("DroidPilot owner UID required");
+            if (Binder.getCallingUid() != owner) throw new SecurityException("POCO owner UID required");
             data.enforceInterface(CHILD_DESCRIPTOR);
             try {
                 Bundle result = new Bundle();

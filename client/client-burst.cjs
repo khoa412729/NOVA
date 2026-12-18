@@ -1,5 +1,5 @@
 const fs=require('fs'),root=process.env.HOME+'/AI-Workspace/Runtime/POCO-Agent';
-const {call,sequence}=require(root+'/droidpilot.cjs');
+const {call,sequence}=require(root+'/poco-android.cjs');
 const token=fs.readFileSync(root+'/droidpilot.token','utf8').trim();
 const start=Date.now();
 Promise.all(Array.from({length:32},(_,i)=>i%2?

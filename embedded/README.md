@@ -93,7 +93,7 @@ See the [POCO results and limitations](../docs/acceptance/2026-12-16-Embedded-RD
 
 ### Guest-to-Android transport
 
-Use `node "$NOVA" exec-android '...'` with the first-party runtime client. It receives `NOVA_ANDROID_SOCKET` (a private per-invocation Unix-domain socket) and does not open a guest TCP listening port. The current guest uses direct AVF SSH on port 22; the legacy 18765 bridge is disabled. Existing external clients that explicitly require TCP 8765 can use `exec-android-tcp`. No Android permission is granted by this transport. Update the migrated first-party runtime client from `runtime/droidpilot.cjs`; its TCP default remains compatible when the socket environment variable is absent.
+Use `node "$NOVA" exec-android '...'` with the first-party runtime client. It receives `NOVA_ANDROID_SOCKET` (a private per-invocation Unix-domain socket) and does not open a guest TCP listening port. The current guest uses direct AVF SSH on port 22; the legacy 18765 bridge is disabled. Existing external clients that explicitly require TCP 8765 can use `exec-android-tcp`. No Android permission is granted by this transport. Update the migrated first-party runtime client from `runtime/poco-android.cjs`; its TCP default remains compatible when the socket environment variable is absent.
 
 ### Cached self-hosted build without daemon-port prompts
 

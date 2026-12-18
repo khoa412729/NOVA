@@ -52,7 +52,7 @@ In the configured Debian guest, start in `~/AI-Workspace/Runtime/POCO-Agent`. In
 ```sh
 python unified_runtime.py --capabilities
 python unified_runtime.py --discover
-node droidpilot.cjs core
+node poco-android.cjs core
 python unified_runtime.py --native-cap '{"op":"catalog"}'
 python unified_runtime.py --native-cap '{"op":"job_list","offset":0}'
 python unified_runtime.py --execute '[{"id":"ready","op":"interaction_status","args":{}}]'

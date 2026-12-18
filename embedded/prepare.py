@@ -164,7 +164,7 @@ def archive(root, assets, aliases):
                     write((rel / name).as_posix(), f.read_bytes())
             for f in sorted(HERE.glob("*.cjs")):
                 write(("compute/" if f.name == "compute.cjs" else "") + f.name, f.read_bytes())
-            for name in ("droidpilot.cjs", "droidpilot-terminal.cjs", "commands.json", "legacy.cjs"):
+            for name in ("poco-android.cjs", "poco-terminal.cjs", "commands.json", "legacy.cjs"):
                 write(name, (runtime / name).read_bytes())
         digest = sha(path)
         path.replace(assets / path.name)

@@ -23,7 +23,7 @@ def verify(previous_boot, embedded):
         if not embedded:
             assert status["native_adb"] and capability("adb_probe")["outcome_verified"]
         assert status["embedded_shell"] and capability("embedded_shell_probe")["outcome_verified"]
-        uid = subprocess.check_output(["node", str(poco.BASE / "droidpilot-terminal.cjs"),
+        uid = subprocess.check_output(["node", str(poco.BASE / "poco-terminal.cjs"),
                                        "-c", "id -u"], stdin=subprocess.DEVNULL, timeout=20, text=True)
         assert uid.strip() == "2000"
         assert capability("computing")["runtime_ready"]

@@ -1,5 +1,5 @@
 const fs=require('fs'),crypto=require('crypto'),assert=require('assert/strict'),{execFileSync}=require('child_process');
-const root=process.env.HOME+'/AI-Workspace/Runtime/POCO-Agent',token=fs.readFileSync(root+'/droidpilot.token','utf8').trim(),{call}=require(root+'/droidpilot.cjs');
+const root=process.env.HOME+'/AI-Workspace/Runtime/POCO-Agent',token=fs.readFileSync(root+'/droidpilot.token','utf8').trim(),{call}=require(root+'/poco-android.cjs');
 const adb=(...args)=>execFileSync('adb',['shell',...args],{encoding:'utf8'}).trim();
 const key='enabled_accessibility_services',svc='com.mobilemcp.pro/com.mobilemcp.pro.service.MobileAccessibilityService';
 const setting=()=>adb('settings','get','secure',key);

@@ -22,13 +22,13 @@ async function main(){
     return state;
   }
   if(p.action==='android'){
-    const dc=require('./droidpilot.cjs');
+    const dc=require('./poco-android.cjs');
     return (await dc.call(args[0],dc.identity(),8765,args[1]?JSON.parse(args[1]):{})).data;
   }
   if(!p.action)return {actions:['node','android <operation> [json]','probe','exec <command>','exec-android <command>','exec-android-tcp <command>','pty <command>','put <local> <remote>','get <local> <remote>','exercise']};
   const stream=!api&&['exec','exec-android','exec-android-tcp','pty'].includes(p.action);
   const wake=async()=>{
-    const dc=require('./droidpilot.cjs');
+    const dc=require('./poco-android.cjs');
     const call=async action=>(await dc.call('capability',dc.identity(),8765,{op:'computing',action})).data;
     if(!(await call('status')).terminal.resume)return false;
     const state=await call('vm_start');

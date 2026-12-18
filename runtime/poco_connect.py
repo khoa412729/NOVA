@@ -129,7 +129,7 @@ def android_client(target, runtime=BASE, timeout=20):
             raise RuntimeError("Paired ADB socket forwarding failed")
         try:
             def call(command, **params):
-                cmd = ["node", str(runtime / "droidpilot.cjs"), command, json.dumps(params)]
+                cmd = ["node", str(runtime / "poco-android.cjs"), command, json.dumps(params)]
                 try:
                     p = subprocess.run(cmd, env=dict(os.environ, POCO_ANDROID_SOCKET=socket),
                                        stdin=subprocess.DEVNULL, capture_output=True,

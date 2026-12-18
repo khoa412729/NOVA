@@ -13,7 +13,7 @@ import time
 from local_vision import image_dimensions, png_to_jpeg
 
 BASE = Path(__file__).resolve().parent
-TERMINAL = ("node", str(BASE / "droidpilot-terminal.cjs"), "-c")
+TERMINAL = ("node", str(BASE / "poco-terminal.cjs"), "-c")
 ACTIVITY_QUERY = "dumpsys activity activities | grep -E '^Display #|topResumedActivity='"
 
 

@@ -1,5 +1,5 @@
 const root=process.env.HOME+'/AI-Workspace/Runtime/POCO-Agent';
-const {call,sequence}=require(root+'/droidpilot.cjs');
+const {call,sequence}=require(root+'/poco-android.cjs');
 const token=require('fs').readFileSync(root+'/droidpilot.token','utf8').trim();
 const assert=require('node:assert/strict'),crypto=require('crypto');
 const transfer_id=crypto.randomBytes(16).toString('hex'),name='receipt-'+transfer_id+'.bin';

@@ -71,7 +71,7 @@ internal object EmbeddedShell {
                 val apk=c.applicationInfo.sourceDir
                 val authority=c.packageName+".embedded_shell"
                 WirelessAdb.withConnection(c){m->
-                    val command="CLASSPATH='$apk' nohup /system/bin/app_process /system/bin --nice-name=droidpilot_embedded_shell com.mobilemcp.pro.shell.EmbeddedShellMain ${Process.myUid()} '$token' '$authority' '$apk' >/dev/null 2>&1 </dev/null &"
+                    val command="CLASSPATH='$apk' nohup /system/bin/app_process /system/bin --nice-name=poco_embedded_shell com.mobilemcp.pro.shell.EmbeddedShellMain ${Process.myUid()} '$token' '$authority' '$apk' >/dev/null 2>&1 </dev/null &"
                     AdbPackageInstaller.runShell(m,command)
                 }
                 check(latch.await(RequestDeadline.remaining(15000),TimeUnit.MILLISECONDS)){"Binder rendezvous not received"}
@@ -118,7 +118,7 @@ internal object EmbeddedShell {
                 Bundle().apply{putInt("exit_code",process.waitFor());putString("stdout",output)}
             }
             val echo=spawn(c,listOf("/system/bin/cat")).use { process ->
-                val expected="DroidPilot Binder stdin UTF-8 kiểm thử"
+                val expected="POCO Binder stdin UTF-8 kiểm thử"
                 ParcelFileDescriptor.AutoCloseOutputStream(process.stdin).use{it.write(expected.toByteArray(Charsets.UTF_8))}
                 val observed=ParcelFileDescriptor.AutoCloseInputStream(process.stdout).bufferedReader().use{it.readText()}
                 process.waitFor()==0 && observed==expected

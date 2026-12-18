@@ -122,7 +122,7 @@ class ConnectionForegroundService : Service() {
                 androidx.core.content.ContextCompat.startForegroundService(context,
                     Intent(context, ConnectionForegroundService::class.java).putExtra(SOURCE, source))
             } catch (e: Exception) {
-                android.util.Log.w("DroidPilotServer", "Lifecycle resume unavailable: " + e.javaClass.simpleName)
+                android.util.Log.w("POCOServer", "Lifecycle resume unavailable: " + e.javaClass.simpleName)
             }
         }
         const val CHANNEL_ID = "mcp_server_channel"
@@ -308,14 +308,14 @@ class ConnectionForegroundService : Service() {
         try {
             server = WebSocketCommandServer(
                 port = port, authToken = token, context = this,
-                onLog = { android.util.Log.d("DroidPilotServer",it) },
+                onLog = { android.util.Log.d("POCOServer",it) },
                 onConnectionChange = { count -> main.post { if (id == generation && !retryPending) connections = count } },
                 onStarted = { main.post { if(id == generation && !retryPending) { state = "RUNNING"; delayMs = 1000L } } },
                 onFatal = { main.post { recover() } }
             )
             server?.start()
         } catch (e: Exception) {
-            android.util.Log.e("DroidPilotServer","Listener startup failed",e)
+            android.util.Log.e("POCOServer","Listener startup failed",e)
             recover()
         }
     }

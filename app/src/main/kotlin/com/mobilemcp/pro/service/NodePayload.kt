@@ -87,11 +87,11 @@ internal class NodePayload private constructor(val home: File, val tree: File, v
                 put("LD_LIBRARY_PATH",bin)
                 put("OPENSSL_CONF","/dev/null")
                 put("POCO",File(tree,"poco.cjs").path)
-                put("POCO_TERMINAL",File(tree,"droidpilot-terminal.cjs").path)
-                put("POCO_ANDROID",File(tree,"droidpilot.cjs").path)
+                put("POCO_TERMINAL",File(tree,"poco-terminal.cjs").path)
+                put("POCO_ANDROID",File(tree,"poco-android.cjs").path)
                 put("NOVA",File(tree,"poco.cjs").path)
-                put("NOVA_TERMINAL",File(tree,"droidpilot-terminal.cjs").path)
-                put("NOVA_ANDROID",File(tree,"droidpilot.cjs").path)
+                put("NOVA_TERMINAL",File(tree,"poco-terminal.cjs").path)
+                put("NOVA_ANDROID",File(tree,"poco-android.cjs").path)
                 put("NODE_OPTIONS","--require="+File(tree,"host.cjs").path)
             }
         }

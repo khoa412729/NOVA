@@ -41,7 +41,7 @@ class AdbPairingNotificationService:Service(){
     private fun notification(message:String,canReply:Boolean):Notification{
         val settings=PendingIntent.getActivity(this,5118,Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val builder=Notification.Builder(this,CHANNEL).setSmallIcon(android.R.drawable.stat_sys_download)
-            .setContentTitle("DroidPilot Wireless ADB").setContentText(message).setStyle(Notification.BigTextStyle().bigText(message))
+            .setContentTitle("POCO Wireless ADB").setContentText(message).setStyle(Notification.BigTextStyle().bigText(message))
             .setContentIntent(settings).setOngoing(true)
             .addAction(Notification.Action.Builder(null,"Stop pairing",serviceIntent(STOP,5119)).build())
         if(canReply)builder.addAction(Notification.Action.Builder(null,"Enter pairing code",serviceIntent(REPLY,5120,true))
@@ -65,10 +65,10 @@ class AdbPairingNotificationService:Service(){
                             val connected=WirelessAdb.connect(applicationContext,null)
                             state=if(connected.get("connected")?.asBoolean==true)"CONNECTED" else "PAIRED"
                             android.os.Handler(mainLooper).post{
-                                val message=if(state=="CONNECTED")"Pairing successful. ADB connected." else "Pairing successful. Open DroidPilot to connect."
+                                val message=if(state=="CONNECTED")"Pairing successful. ADB connected." else "Pairing successful. Open POCO to connect."
                                 stopForeground(STOP_FOREGROUND_REMOVE)
                                 val open=PendingIntent.getActivity(this,5121,Intent(this,WirelessAdbActivity::class.java),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-                                getSystemService(NotificationManager::class.java).notify(ID+1,Notification.Builder(this,CHANNEL).setSmallIcon(android.R.drawable.stat_sys_download_done).setContentTitle("DroidPilot Wireless ADB").setContentText(message).setContentIntent(open).setAutoCancel(true).build())
+                                getSystemService(NotificationManager::class.java).notify(ID+1,Notification.Builder(this,CHANNEL).setSmallIcon(android.R.drawable.stat_sys_download_done).setContentTitle("POCO Wireless ADB").setContentText(message).setContentIntent(open).setAutoCancel(true).build())
                                 stopSelf()
                             }
                         }else{

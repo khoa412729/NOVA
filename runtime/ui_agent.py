@@ -31,7 +31,7 @@ def transport_timeout():
     return t
 def invoke(action,params=None):
     if action not in COMMANDS: raise ValueError("Unsupported command")
-    args=["node",str(BASE/"droidpilot.cjs"),action]
+    args=["node",str(BASE/"poco-android.cjs"),action]
     if params is not None:args.append(json.dumps(params,ensure_ascii=False))
     duration=request_timeout(action,params)+4
     r=subprocess.run(args,capture_output=True,text=True,timeout=duration)

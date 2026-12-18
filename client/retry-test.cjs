@@ -1,6 +1,6 @@
 const root=require('node:path').resolve(__dirname,'../runtime');
 const WS=require(root+'/node_modules/ws'), assert=require('node:assert/strict');
-const {call,sequence}=require(root+'/droidpilot.cjs');
+const {call,sequence}=require(root+'/poco-android.cjs');
 const server=new WS.Server({host:'127.0.0.1',port:0});
 let sent=[],mode;
 server.on('connection',ws=>ws.on('message',m=>{

@@ -127,12 +127,15 @@ internal object AdbPackageInstaller {
             session=Regex("\\[(\\d+)\\]").find(create.stdout)?.groupValues?.get(1)?.toInt()?:error(create.message)
             result.addProperty("session_id",session)
             for((i,f) in files.withIndex()){
-                val path="/data/local/tmp/droidpilot-"+UUID.randomUUID()+".apk"
+                val path="/data/local/tmp/poco-install-"+UUID.randomUUID()+".apk"
                 paths.add(path);push(m,f,path)
                 val name=if(i==0)"base.apk" else "split_${i}.apk"
                 RequestDeadline.checkTime()
                 val write=shell(m,"pm install-write -S ${f.length()} $session $name $path")
                 check(write.exit==0 && write.stdout.startsWith("Success")){write.message}
+                // PackageInstaller owns its copy now. Self-update may kill this
+                // process during commit, before the normal finally cleanup.
+                runCatching { if(shell(m,"rm -f $path").exit==0) paths.remove(path) }
             }
             RequestDeadline.checkTime()
             commitSent=true

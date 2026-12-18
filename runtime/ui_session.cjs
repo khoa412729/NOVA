@@ -1,6 +1,6 @@
 "use strict";
 const readline=require("node:readline");
-const {connect,identity}=require("./droidpilot.cjs");
+const {connect,identity}=require("./poco-android.cjs");
 
 function handshakeError(err) {
  const message=String(err?.message||"");

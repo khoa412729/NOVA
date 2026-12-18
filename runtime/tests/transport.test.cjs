@@ -2,7 +2,7 @@ const test=require("node:test");
 const assert=require("node:assert/strict");
 const fs=require("node:fs"),path=require("node:path");
 const WS=require("ws");
-const {call,connect,sequence}=require("../droidpilot.cjs");
+const {call,connect,sequence}=require("../poco-android.cjs");
 const aliases=require("../commands.json");
 const {legacy}=require("../legacy.cjs");
 const token="0".repeat(64);
@@ -136,7 +136,7 @@ test("terminal exit completes a short command even when EOF crosses the exit fra
  const {once}=require("node:events");
  const dir=fs.mkdtempSync(path.join(require("node:os").tmpdir(),"poco-terminal-"));
  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
- fs.copyFileSync(path.resolve(__dirname,"../droidpilot-terminal.cjs"),path.join(dir,"terminal.cjs"));
+ fs.copyFileSync(path.resolve(__dirname,"../poco-terminal.cjs"),path.join(dir,"terminal.cjs"));
  fs.writeFileSync(path.join(dir,"droidpilot.token"),token,{mode:0o600});
  const wss=new WS.Server({host:"127.0.0.1",port:0});
  await once(wss,"listening");
