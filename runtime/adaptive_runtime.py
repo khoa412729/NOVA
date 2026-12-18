@@ -17,12 +17,11 @@ class OrderedPageSearch:
             if self.target<page[0]:desired=-1
             elif self.target>page[-1]:desired=1
         if self.repeats>=2:desired=-self.direction;self.repeats=0
-        if desired!=self.direction:self.visited.clear()
         self.direction=desired
         key=(page,desired) if len(page)>=self.min_anchors else (frame_key,desired)
         if key in self.visited:inside=True
         self.visited.add(key)
-        return {"page":page,"direction":desired,"small_step":inside}
+        return {"page":page,"direction":desired,"small_step":inside,"target_visible":self.target in page}
 
 def wait_transition(observe,destination,*,timeout,source=None,retry=None,retry_after=8,recovery_time=12,sleep=time.sleep,clock=time.monotonic):
     """Observe before retrying a caller-designated repeatable navigation action.
@@ -82,23 +81,6 @@ def verified_click(a,source,target,destination,*,timeout=3,goal_timeout=5):
     except RuntimeError as err:raise RuntimeError("Action dispatched; destination unverified; no replay") from err
     if not r.geometry_valid(g) or not destination(g):raise RuntimeError("Destination unverified; no replay")
     return g
-def clear_expression(a,expected,source,destination,*,timeout=3,goal_timeout=5):
-    """Clear only the reviewed transient calculator expression, not data/history.
-    Native verification is mandatory; never fall back to coordinate taps.
-    """
-    if a.pkg!="com.miui.calculator" or not isinstance(expected,str) or not expected or len(expected)>120:
-        raise ValueError("Local expression scope")
-    if a.call("core").get("reviewed_local_expression_clear") is not True:raise RuntimeError("Reviewed action capability unavailable")
-    def matches(f):
-        editors=[n for n in f["nodes"] if n.get("editable")]
-        return source(f) and len(editors)==1 and editors[0].get("view_id")==a.pkg+":id/expression" and editors[0].get("text")==expected
-    def target(n):
-        return n.get("view_id")==a.pkg+":id/btn_c_s" and n.get("class")=="android.widget.ImageView" and n.get("description")=="xóa"
-    f,n=await_control(a,matches,target,timeout)
-    if destination(f):raise RuntimeError("Clear destination already present")
-    a.act("clear_local_expression",n["id"],effect="edit",expected_expression=expected)
-    try:return r.settled_window(a,True,lambda z:z.get("package")==a.pkg and destination(z),timeout=goal_timeout)
-    except RuntimeError as err:raise RuntimeError("Expression clear dispatched; outcome unverified; no replay") from err
 def norm(s):return str(s).strip().casefold()
 def contains(f,label):
     return any(norm(n.get(k,""))==norm(label) for n in f["nodes"] for k in ("text","description"))

@@ -23,6 +23,42 @@ class HarvestTests(unittest.TestCase):
                 self.assertEqual(params["op"],"file_info")
                 return info
             self.assertEqual(bridge._push(finished,src)["resumed_from"],4)
+    def test_shared_matcher_handles_shift_and_large_region(self):
+        import local_vision as lv, random
+        from unittest.mock import patch
+        import native_vision
+        w,h=360,224
+        src=random.Random(913).randbytes(w*h*3)
+        frame=w,h,src
+        shifted=w,h,b"".join(bytes(60)+src[y*w*3:(y+1)*w*3-60] for y in range(h))
+        with patch.object(lv,"decode",side_effect=[frame,shifted,frame,(w,h,bytes(len(src)))]):
+            roi=(0,0,320/w,1)
+            result=native_vision.match(b"reference",b"changed",roi,w,h)
+            self.assertEqual(result["bounds"],[20,0,340,h])
+            self.assertEqual(native_vision.match(b"reference",b"blank",roi,w,h)["match_status"],"NOT_FOUND")
+    def test_graph_receipts_are_bound_to_the_current_definition(self):
+        import graph_learning as learn, graph_runner as routes, unified_runtime as ur, json
+        graph=routes.settings_graph()
+        changed=dict(graph,version=graph["version"]+1)
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            dest=root/"route-evidence.json"
+            result={"status":"PASS","transitions":["home->about"]}
+            learn.record_transitions(dest,changed,"past",result)
+            self.assertEqual(ur.knowledge_metadata(root,False)["evidence"],"unbound_or_prior_graph")
+            for _ in range(2):learn.record_transitions(dest,graph,"actual",result)
+            meta=ur.knowledge_metadata(root,False)
+            self.assertEqual((meta["verified_runs"],meta["observed_edges"]),(1,1))
+            self.assertEqual(json.loads(dest.read_text())["previous"][0]["runs"],["past"])
+    def test_picker_preserves_file_id_and_checks_ambiguity(self):
+        from workflows import document_picker as pick
+        row=dict(text="a-b",bounds=[0,150,300,180],clickable=True)
+        frame=dict(geometry=dict(window_bounds_verified=True,display_size=[300,200]),
+                   snapshot="current",nodes=[row,dict(row,text="ab",bounds=[20,100,240,130])])
+        self.assertEqual(pick.locate_entry(None,"a-b",frame=frame),(.5,.825))
+        frame["nodes"].append(dict(row,bounds=[20,30,90,110]))
+        self.assertIsNone(pick.locate_entry(None,"a-b",frame=frame))
+        self.assertIsNone(pick.locate_entry(None,"a-b",frame=dict(frame,truncated=True)))
     def test_crop(self):
         self.assertEqual(crop_rgb((2,2,bytes(range(12))),(0,0,.5,1)),(1,2,bytes([0,1,2,6,7,8])))
     def test_names(self):

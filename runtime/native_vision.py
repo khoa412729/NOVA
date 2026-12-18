@@ -11,7 +11,6 @@ import time
 import unicodedata
 
 import local_vision as lv
-import learned_ui as lu
 import ui_agent as u
 
 BASE = u.BASE
@@ -154,14 +153,13 @@ def locate_cell_label(raw, name, cells, *, normalizer=label_key, **kwargs):
 def match(reference, raw, roi, width, height):
     start = time.monotonic()
     a, b = lv.decode(reference), lv.decode(raw)
-    template = lu.make_template(a, roi)
-    result = lu.locate(b, template)
-    if result["status"] != "MATCH":
+    if a[:2]!=b[:2]:
+        return {"match_status":"GEOMETRY_CHANGED","backend":"local_pixels"}
+    result = lv.match_template(b, lv.crop_rgb(a, roi), min_score=1-12/255)
+    if not result["matched"]:
         return {"match_status": result["status"], "backend": "local_pixels"}
-    x, y = result["center_normalized"]
-    tw, th = template["box"][2:]
     w, h = b[:2]
-    return {"match_status": "MATCH", "score": round(1-result["error"]/255, 4),
-            "bounds": [round((x-tw/(2*w))*width), round((y-th/(2*h))*height),
-                       round((x+tw/(2*w))*width), round((y+th/(2*h))*height)],
+    x0, y0, x1, y1 = result["bounds"]
+    return {"match_status": "MATCH", "score": result["score"],
+            "bounds": [round(x0*width/w),round(y0*height/h),round(x1*width/w),round(y1*height/h)],
             "backend": "local_pixels", "elapsed_ms": round((time.monotonic()-start)*1000)}

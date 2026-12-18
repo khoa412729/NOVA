@@ -24,7 +24,8 @@ def align(f, receipt, *, offset=(0, 0)):
     for node in f.get("nodes", ()):
         if node.get("editable") or not node.get("bounds"):
             continue
-        for label in {normalized(node.get(k) or "") for k in ("text", "description")} - {""}:
+        for label in {normalized(node.get(k) or "") for k in ("text", "description")
+                      if node.get(k+"_complete", True)} - {""}:
             nodes.setdefault(label, []).append(node)
     pairs = {}
     for label, box, confidence in candidates:
@@ -48,6 +49,7 @@ def perceive(display, call, *, language="eng+vie", region=(0, 0, 1, 1)):
         f = call("observe", params)
         g = f.get("geometry", {})
         if (f.get("package") != display.package or g.get("display_id") != display.did or
+                not f.get("snapshot") or f.get("window") is None or f.get("truncated") or
                 not g.get("window_bounds_verified") or f.get("sensitive_fields_omitted")):
             raise RuntimeError("Perception scope unavailable")
         return f

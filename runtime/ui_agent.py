@@ -176,7 +176,6 @@ def cli():
             if not p or not p.get("package") or not p.get("snapshot"):raise ValueError("Observe first")
             d=invoke(action,p)
             data=base64.b64decode(d.pop("image"),validate=True)
-            if len(data)>1400000:raise ValueError("Image too large")
             # Keep one user-requested capture in private storage, not shared Downloads.
             out=BASE/"last-ui-window.jpg"
             out.write_bytes(data);out.chmod(0o600);d["local_path"]=str(out)

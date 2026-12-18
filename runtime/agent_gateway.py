@@ -44,7 +44,7 @@ CAPABILITIES={
 SCHEMA={name:spec[1] for name,spec in CAPABILITIES.items()}
 OUTPUTS={name:spec[2] for name,spec in CAPABILITIES.items()}
 
-NAV=set(gr.GOALS)
+NAV=set(gr.GOALS)|{k for k in ex.GOALS if k.startswith("settings.")}
 NAV |= {"gallery.photos","gallery.collections","calculator.standard","calculator.conversion","files.downloads"} | {"converter."+x for x in (*er.SAFE,"menu")}
 # Named app routes can prepare a search. Explicit package|view_id uses an already focused editor.
 LOCAL_SEARCH_APPS={name:ex.SEARCH[name] for name in ("filemanager_plus","google_files")}
@@ -383,9 +383,6 @@ def handoff(c,package,view_id,label,destination,marker_id,marker):
         if current!=package:raise RuntimeError("Unexpected destination; no replay")
         time.sleep(.18)
     raise RuntimeError("Destination not verified; no replay")
-REVIEWED_HANDOFFS={
-    ("com.android.settings","com.android.settings:id/title","Bộ nhớ","com.miui.securitycenter","com.miui.securitycenter:id/action_bar_title_expand","Dung lượng lưu trữ"),
-}
 def read_foreground_text(c,pkg,view_id):
     import reliability_runtime as rel
     if c("ui-current").get("package")!=pkg:raise RuntimeError("Expected foreground app absent")
@@ -544,7 +541,7 @@ def selftest():
     assert empty_search_exit({**sf,"nodes":[editor,exit_node,dict(exit_node,id="other")]},pkg) is None
     assert empty_search_exit({**sf,"sensitive_fields_omitted":True},pkg) is None
     assert empty_search_exit({**sf,"package":"other.app"},pkg) is None
-    source,vid,label,dst,mid,marker=next(iter(REVIEWED_HANDOFFS))
+    source,vid,label,dst,mid,marker=("com.android.settings","com.android.settings:id/title","Bộ nhớ","com.miui.securitycenter","com.miui.securitycenter:id/action_bar_title_expand","Dung lượng lưu trữ")
     hf={"package":source,"geometry":{"window_bounds_verified":True,"display_id":0,"window_bounds":[0,0,100,200],"display_size":[100,200]},"nodes":[{"id":"label","view_id":vid,"text":label,"bounds":[10,10,40,20]},{"id":"row","clickable":True,"bounds":[0,0,80,50]}]}
     assert handoff_target(hf,source,vid,label)=="row"
     assert matching_marker({**hf,"package":dst,"nodes":[{"view_id":mid,"text":marker}]},dst,mid,marker)

@@ -47,8 +47,9 @@ def selftest():
 if __name__=="__main__":
     if sys.argv[1:]==["--selftest"]:selftest();sys.exit(0)
     if sys.argv[1:]!=["settings-about"]:sys.exit("Use settings-about or --selftest")
-    r=json.loads((BASE/"recipes/settings-about.json").read_text())
+    import graph_runner as gr
+    g=gr.settings_graph()
     with open(BASE/"workflow.lock","a") as lock:
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
-        a=u.Agent(r["package"]);t=time.monotonic();out=run(r,a)
+        a=u.Agent(g["package"]);t=time.monotonic();out=gr.run(g,a,"about")
         out["ms"]=round((time.monotonic()-t)*1000);print(json.dumps(out))

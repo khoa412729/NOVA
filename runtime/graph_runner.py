@@ -2,6 +2,9 @@
 """Bounded read-only navigation graph. No state mutation, no blind replay."""
 import ui_agent as u,recipe_runner as r,json,time,sys,fcntl
 from collections import deque
+GRAPH=u.BASE/"recipes/settings-graph.json"
+def settings_graph():
+    return json.loads(GRAPH.read_text())
 def state_of(g,f):
     hits=[k for k,v in g["states"].items() if r.has(f,v)]
     if len(hits)>1:return None
@@ -34,10 +37,10 @@ def settled(g,a,sleep,expected=None):
         prev=key if valid else None;sleep(.2)
     if expected is None and state is None and valid:return f
     raise RuntimeError("Navigation geometry or state not stable")
-def run(g,a,goal,sleep=time.sleep):
+def run(g,a,goal,sleep=time.sleep,*,source=None):
     if a.pkg!=g["package"] or goal not in g["states"]:raise ValueError("Invalid goal")
     if not getattr(a,"frame",None):a.open()
-    f=settled(g,a,sleep);s=state_of(g,f)
+    f=settled(g,a,sleep,source);s=state_of(g,f)
     actions=[];refreshes=0;viewport_actions=0
     def result(status):
         return {"status":status,"state":s,"goal":goal,"actions":len(actions)+viewport_actions,"transitions":actions,"refreshes":refreshes}
@@ -96,8 +99,8 @@ def selftest():
     print(json.dumps({"status":"PASS","checks":6,"mock":True}))
 if __name__=="__main__":
     if sys.argv[1:]==["--selftest"]:selftest();sys.exit()
-    if len(sys.argv)!=2 or sys.argv[1] not in {"home","about","wifi"}:sys.exit("Use home, about, wifi or --selftest")
-    g=json.loads((u.BASE/"recipes/settings-graph.json").read_text())
+    g=settings_graph()
+    if len(sys.argv)!=2 or sys.argv[1] not in g["states"]:sys.exit("Use --selftest or a state in "+", ".join(g["states"]))
     with open(u.BASE/"workflow.lock","a") as lock:
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
         t=time.monotonic();out=run(g,u.Agent(g["package"]),sys.argv[1]);out["ms"]=round((time.monotonic()-t)*1000);print(json.dumps(out))

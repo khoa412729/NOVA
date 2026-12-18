@@ -118,6 +118,28 @@ def catalog():
         },
     }
 
+def knowledge_metadata(root, skill_available):
+    from graph_runner import settings_graph
+    graph=settings_graph()
+    guide=root/"RUNTIME-LEARNED.md"
+    result={"path":guide.name,"available":guide.is_file(),"skill_available":skill_available,
+            "package":graph["package"],"states":sorted(graph["states"]),"edges":len(graph["edges"]),
+            "graph_digest":ar.digest(graph),"observed_edges":0,"verified_runs":0}
+    if result["available"]:result["sha256"]=hashlib.sha256(guide.read_bytes()).hexdigest()
+    path=root/"route-evidence.json"
+    if not path.exists():return result
+    try:
+        db=json.loads(path.read_text())
+        if db.get("package")!=graph["package"] or db.get("graph_digest")!=result["graph_digest"]:
+            result["evidence"]="unbound_or_prior_graph"
+            return result
+        known={edge["from"]+"->"+edge["to"] for edge in graph["edges"]}
+        result.update(evidence="recorded_transitions",verified_runs=len(set(db["runs"])),
+                      observed_edges=sum(db["edges"].get(edge,{}).get("verified_count",0)>0 for edge in known))
+    except (OSError,ValueError,AttributeError,KeyError,TypeError):
+        result["evidence"]="unreadable"
+    return result
+
 def discover():
     import shutil,acc_mobile
     info=catalog()
@@ -148,11 +170,11 @@ def discover():
             if "job_list" not in advertised.get("operations",()):info["native_jobs"].pop("list",None)
             if advertised.get("jobs",{}).get("actions"):
                 info["native_jobs"]["operations"]=advertised["jobs"]["actions"]
+                info["native_jobs"]["contract"]=advertised["jobs"]
     except (OSError,RuntimeError,ValueError) as error:
         native["error"]=str(error)[:180]
     info["acc_mobile"]=acc_mobile.capabilities(native.get("core"))
-    info["knowledge"]={"path":"RUNTIME-LEARNED.md","available":(BASE/"RUNTIME-LEARNED.md").is_file(),
-                       "provenance":"verified transitions","skill_available":bool(info["skill"].get("available"))}
+    info["knowledge"]=knowledge_metadata(BASE, bool(info["skill"].get("available")))
     stream=bool(native.get("core",{}).get("production_projection_revision"))
     for entry in info["capabilities"]:
         if entry["op"]=="observe_active_stream":entry["supported_by_core"]=stream

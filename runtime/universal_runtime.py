@@ -193,7 +193,7 @@ def suite(c):
         return {"count":len(times),"median_ms":round(statistics.median(times),2),"max_ms":round(max(times),2)}
     run("persistent_transport",ping)
     run("discover_apps",lambda:{"count":len(c("apps")["apps"])})
-    g=json.loads((BASE/"recipes/settings-graph.json").read_text())
+    g=gr.settings_graph()
     def settings():
         a=open_app(g["package"],c)
         out=gr.run(g,a,"about")

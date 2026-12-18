@@ -12,7 +12,7 @@ def request(obj,mode):
     if not isinstance(obj["request_id"],str) or not re.fullmatch(r"[a-zA-Z0-9_-]{12,80}",obj["request_id"]):raise ValueError("Invalid request ID")
     if obj["recipient"]!="self":raise ValueError("Only verified self chat supported")
     t=obj["text"]
-    if not isinstance(t,str) or not t.strip() or ir.utf16_length(t)>300 or any(ord(x)<32 for x in t):raise ValueError("Invalid single-line message")
+    if not isinstance(t,str) or not t.strip() or any(ord(x)<32 for x in t):raise ValueError("Invalid single-line message")
     if obj["confirmed"] is not (mode=="send"):raise ValueError("Explicit per-request send approval required")
     return obj
 
@@ -34,7 +34,10 @@ def message_count(f,t):
     prefix=w.self_name()+", "+t+SUFFIX
     return sum(not n.get("editable") and n.get("class")=="android.view.ViewGroup" and (n.get("text") or "").startswith(prefix) and (n.get("description") or "").startswith(prefix) for n in f["nodes"])
 
-def prepare(c):
+def prepare(c,text):
+    budget=ir.editor_budget(text,w.self_name()+", "+text+SUFFIX)
+    if "editor_units" in budget and budget["editor_units"]<ir.utf16_length(w.self_name()+", "+text+SUFFIX):
+        raise ValueError("Configured readback capacity does not cover the message")
     w.messenger_ready()
     d=w.call("prepare-self")
     if not d.get("row_clicked"):raise RuntimeError("Self row not verified")
@@ -42,7 +45,7 @@ def prepare(c):
     for _ in range(10):
         probe=w.call("probe-self")
         if probe.get("candidate_header") and not probe.get("unique_self_row") and probe.get("composer_candidates")==1:
-            if probe.get("empty_composer"):return ex.SelfEditor(u.Agent(PKG,c),"Nhắn tin")
+            if probe.get("empty_composer"):return ex.SelfEditor(u.Agent(PKG,c,budget=budget),"Nhắn tin")
         time.sleep(.2)
     raise RuntimeError("Empty self chat not verified")
 
@@ -58,12 +61,13 @@ def run(c,obj,mode):
         record["steps"].append({"step":name,"status":"PASS","elapsed_ms":round((time.monotonic()-started)*1000)});save()
     save()
     try:
-        e=prepare(c);n=e.observe();a=e.a
+        e=prepare(c,t);n=e.observe();a=e.a
         if ir.value(n)!="":raise RuntimeError("Existing draft; no overwrite")
         if message_count(a.frame,t):raise RuntimeError("Identical message already visible")
         step("verify_self_and_empty_composer")
-        with PENDING.open("x") as fp:
-            json.dump({"package":PKG,"view_id":n.get("view_id"),"window":e.window,"marker":t,"self_chat":True,"purpose":"messenger_task","request_id":rid},fp);fp.flush();os.fsync(fp.fileno())
+        ar.atomic(PENDING,{"package":PKG,"view_id":n.get("view_id"),"window":e.window,
+                           "content_sha256":record["content_sha256"],"self_chat":True,
+                           "purpose":"messenger_task","request_id":rid},create=True)
         ex.verified_replace(e,t,"");n=e.observe()
         if ir.value(n)!=t:raise RuntimeError("Draft not verified")
         step("draft_readback")
@@ -101,6 +105,7 @@ def selftest():
     os.environ["POCO_SELF_NAME"]="Test"
     obj={"request_id":"fixture-123456","recipient":"self","text":"Kiểm thử","confirmed":False}
     assert request(obj,"draft-test")==obj
+    assert request(dict(obj,text="😀"*1001),"draft-test")["text"]=="😀"*1001
     for bad in (dict(obj,recipient="other"),dict(obj,confirmed=True),dict(obj,text=""),dict(obj,request_id="../bad")):
         try:request(bad,"draft-test");assert False
         except ValueError:pass
@@ -113,7 +118,7 @@ def selftest():
     t="Kiểm thử"; label=w.self_name()+", "+t+SUFFIX
     assert message_count({"nodes":[{"class":"android.view.ViewGroup","text":label,"description":label}]},t)==1
     assert message_count({"nodes":[{"class":"android.view.ViewGroup","text":label,"description":label,"editable":True}]},t)==0
-    print(json.dumps({"status":"PASS","checks":10,"mock":True}))
+    print(json.dumps({"status":"PASS","checks":11,"mock":True}))
 
 if __name__=="__main__":
     if sys.argv[1:]==["--selftest"]:selftest();sys.exit(0)

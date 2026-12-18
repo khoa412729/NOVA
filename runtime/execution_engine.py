@@ -147,7 +147,7 @@ def test_input(c,name):
     p.unlink()
     return {"status":"PASS","navigation_actions":actions,"input_verified":True,"cleanup_verified":True,"submitted":False}
 def settings(c,goal):
-    g=json.loads((BASE/"recipes/settings-graph.json").read_text())
+    g=gr.settings_graph()
     return gr.run(g,rt.open_app(g["package"],c),goal)
 class SelfEditor(ir.Editor):
     def observe(self):
@@ -228,10 +228,7 @@ def fixture_file(c):
     if p.exists():raise RuntimeError("Fixture cleanup failed")
     return {"status":"PASS","method":"downloads_exact_filename","file_content_verified":True,"cleanup_verified":True,"gui_search_verified":False}
 GOALS={
- "settings.home":lambda c:settings(c,"home"),
- "settings.wifi":lambda c:settings(c,"wifi"),
- "settings.bluetooth":lambda c:settings(c,"bluetooth"),
- "settings.about":lambda c:settings(c,"about"),
+ **{"settings."+state:lambda c,state=state:settings(c,state) for state in gr.settings_graph()["states"]},
  "gallery.collections":ad.gallery,
  "messenger.draft_qa":messenger,
  "files.find_fixture":fixture_file,
@@ -251,7 +248,7 @@ def invoke(c,goal):
     run=rt.receipt([row])
     if goal.startswith("settings.") and row["status"]=="PASS":
         from graph_learning import record_transitions
-        graph=json.loads((BASE/"recipes/settings-graph.json").read_text())
+        graph=gr.settings_graph()
         record_transitions(BASE/"route-evidence.json",graph,run,row["details"])
     return row
 def selftest():
