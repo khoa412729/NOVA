@@ -7,8 +7,6 @@ import com.mobilemcp.pro.model.CommandRequest
 import com.mobilemcp.pro.model.CommandResponse
 import com.mobilemcp.pro.model.ExecutionStatus
 import java.io.File
-import java.security.MessageDigest
-import java.util.UUID
 
 /** In-memory notification clock for explicitly observed packages; no UI content retained. */
 internal class NativeEventClock {
@@ -78,6 +76,7 @@ internal class NativeJobEngine private constructor(
         catch(e: Exception) { f.failWrite(out); throw e }
     }
     private fun save(id: String,r: JsonObject) = synchronized(monitor) {
+        if(id in cancelled)r.addProperty("cancel_requested",true)
         r.addProperty("updated_ms",System.currentTimeMillis()); write(id,r)
     }
     private fun status(id: String): JsonObject = synchronized(monitor) {
@@ -93,13 +92,16 @@ internal class NativeJobEngine private constructor(
         r
     }
     fun cancelAll() = synchronized(monitor) {
-        cancelled.addAll(active)
+        for(id in active) cancel(id)
         events.wake()
     }
     fun activeCount() = synchronized(monitor) { active.size }
     private fun cancel(id: String): JsonObject = synchronized(monitor) {
         val r=status(id)
-        if(id in active) { cancelled.add(id); events.wake(); r.addProperty("cancel_requested",true) }
+        if(id in active && jobStr(r,"state")=="RUNNING" && cancelled.add(id)) {
+            events.wake()
+            save(id,r)
+        }
         r
     }
     private fun check(id: String,deadline: Long, waitingForUi: Boolean = false) {
@@ -119,17 +121,26 @@ internal class NativeJobEngine private constructor(
             events.awaitBinding(minOf(deadline-SystemClock.elapsedRealtime(),200L))
         }
     }
-    private fun waitFor(id: String, sel: JsonObject, actionable: String?, deadline: Long, stats: Stats): Found {
+    private fun waitFor(id: String, sel: JsonObject, actionable: String?, deadline: Long, stats: Stats, before: String? = null): Found {
         val pkg=jobPackageName(sel)
         events.watch(pkg)
         try {
+            fun observe(params:JsonObject, ui:AccessibilityRuntime):CommandResponse {
+                check(id,deadline,waitingForUi=true)
+                val left=(deadline-SystemClock.elapsedRealtime()).coerceAtLeast(0L)
+                return app.routeCommand(CommandRequest(null,"ui_observe",params,System.currentTimeMillis()+left),ui)
+            }
             while(true) {
                 check(id,deadline,waitingForUi=true)
                 val epoch=events.epoch(pkg)
                 val params=obj("package" to pkg,"include_text" to true)
+                val units=maxOf(before.orEmpty().length,jobStr(sel,"text_equals").orEmpty().length,jobStr(sel,"label").orEmpty().length)
+                if (units>ObservationBudget().editorUnits) {
+                    params.add("observation_budget",obj("editor_units" to units))
+                }
                 if(sel.has("display_id")) params.addProperty("display_id",jobDisplay(sel))
                 val ui=awaitUi(id,deadline)
-                val reply=app.routeCommand(CommandRequest(null,"ui_observe",params),ui)
+                val reply=observe(params,ui)
                 stats.observations++
                 val frame=reply.data
                 if(reply.success && frame!=null) {
@@ -140,7 +151,7 @@ internal class NativeJobEngine private constructor(
                         val next=params.deepCopy()
                         next.addProperty("page_snapshot",jobStr(frame,"snapshot"))
                         next.addProperty("page_offset",page.get("next_offset").asInt)
-                        val r=app.routeCommand(CommandRequest(null,"ui_observe",next),ui)
+                        val r=observe(next,ui)
                         if(!r.success || r.data==null)break
                         page=r.data
                         combined.getAsJsonArray("nodes").addAll(page.getAsJsonArray("nodes"))
@@ -156,20 +167,20 @@ internal class NativeJobEngine private constructor(
         } finally { events.release(pkg) }
     }
     private fun stepDeadline(deadline: Long, step: JsonObject): Long =
-        minOf(deadline,SystemClock.elapsedRealtime()+jobNumber(step,"timeout_ms",5000L))
+        minOf(deadline,SystemClock.elapsedRealtime()+jobNumber(step,"timeout_ms",STEP_TIMEOUT_MS))
 
     private fun run(p: JsonObject): JsonObject {
-        val id=jobId(p); val steps=jobValidate(p); val budget=jobNumber(p,"budget_ms",60000)
-        val digest=MessageDigest.getInstance("SHA-256").digest(gson.toJson(p).toByteArray(Charsets.UTF_8))
-            .joinToString(""){"%02x".format(it.toInt() and 255)}
+        val id=jobId(p); val steps=jobValidate(p); val budget=jobNumber(p,"budget_ms",JOB_BUDGET_MS)
+        val digest=jobDigest(p)
         val started=SystemClock.elapsedRealtime(); val deadline=started+RequestDeadline.remaining(budget)
         val r=synchronized(monitor) {
             val previous=read(id)
             if(previous!=null) {
-                require(jobStr(previous,"plan_sha256")==digest)
+                val previousDigest=if(previous.has("canonical_plan")) digest else jobDigest(p,legacy=true)
+                require(jobStr(previous,"plan_sha256")==previousDigest)
                 return status(id)
             }
-            val fresh=obj("job_id" to id,"plan_sha256" to digest,"state" to "RUNNING","phase" to "PREPARED",
+            val fresh=obj("job_id" to id,"plan_sha256" to digest,"canonical_plan" to true,"state" to "RUNNING","phase" to "PREPARED",
                 "total" to steps.size,"next_step" to 0,"created_ms" to System.currentTimeMillis())
             fresh.add("receipts",JsonArray())
             write(id,fresh); active.add(id); fresh
@@ -193,7 +204,7 @@ internal class NativeJobEngine private constructor(
                         if(s.has("display_id")) params.addProperty("display_id",jobDisplay(s))
                     } else {
                         val target=jobChild(s,"target")
-                        val found=waitFor(id,target,kind,until,stats)
+                        val found=waitFor(id,target,kind,until,stats,jobStr(s,"expected_before"))
                         if(kind=="set_text") {
                             if(jobActualText(found.node)!=jobStr(s,"expected_before") || jobBool(found.node,"text_complete")!=true)
                                 throw Stop("EDITOR_BEFORE_CHANGED")
@@ -210,8 +221,11 @@ internal class NativeJobEngine private constructor(
                     // Never start a mutation while its observer is unavailable.
                     val ui=awaitUi(id,until)
                     if(!deviceUnlocked()) throw Stop("ANDROID_LOCKED")
-                    check(id,until)
-                    r.addProperty("phase","DISPATCHING");save(id,r);dispatched=true
+                    // Cancellation and transition to DISPATCHING have a single ordering.
+                    synchronized(monitor) {
+                        check(id,until)
+                        r.addProperty("phase","DISPATCHING");save(id,r);dispatched=true
+                    }
                     val left=(until-SystemClock.elapsedRealtime()).coerceAtLeast(0L)
                     val result=app.routeCommand(CommandRequest(null,command,params,System.currentTimeMillis()+left),ui)
                     if(!result.success) {
@@ -241,26 +255,28 @@ internal class NativeJobEngine private constructor(
             r.addProperty("reason",reason)
         } finally {
             synchronized(monitor) {
-                active.remove(id);cancelled.remove(id)
                 r.addProperty("elapsed_ms",SystemClock.elapsedRealtime()-started)
-                save(id,r)
+                try { save(id,r) } finally { active.remove(id);cancelled.remove(id) }
             }
         }
         return r
+    }
+    private fun journalFiles() = folder.listFiles().orEmpty().filter {
+        it.isFile && it.extension=="json" && it.nameWithoutExtension.matches(jobIdPattern)
     }
     // List only receipt metadata. Read details individually via job_status.
     fun list(p: JsonObject): JsonObject {
         val offset = p.get("offset")?.asInt ?: 0
         val limit = p.get("limit")?.asInt ?: 50
         require(offset >= 0 && limit > 0)
-        val files = folder.listFiles().orEmpty().filter { it.isFile && it.name.matches(Regex("[a-f0-9]{32}[.]json")) }
+        val files = journalFiles()
             .map { it.nameWithoutExtension to it.lastModified() }
             .sortedWith(compareByDescending<Pair<String,Long>> { it.second }.thenBy { it.first })
         val rows = files.drop(offset).take(limit).map { (id, _) ->
             runCatching {
                 val receipt = status(id)
                 JsonObject().apply {
-                    for (key in listOf("job_id","state","phase","next_step","total","reason","updated_ms","elapsed_ms"))
+                    for (key in listOf("job_id","state","phase","next_step","total","reason","cancel_requested","updated_ms","elapsed_ms"))
                         receipt.get(key)?.let { add(key,it) }
                 }
             }.getOrElse { obj("job_id" to id, "state" to "UNREADABLE") }
@@ -269,15 +285,16 @@ internal class NativeJobEngine private constructor(
             "has_more" to (offset + rows.size < files.size))
     }
 
-    fun summary():JsonObject = synchronized(monitor) {
-        val entries=folder.listFiles().orEmpty().filter{it.isFile && it.name.matches(Regex("[a-f0-9]{32}\\.json"))}
+    fun summary():JsonObject {
+        // Don't hold the cancellation lock while reading the entire journal.
+        val entries=journalFiles()
         val counts=HashMap<String,Int>()
         for(f in entries)try{
             val r=status(f.name.removeSuffix(".json"))
             val actual=jobStr(r,"state")?:"UNKNOWN"
             counts[actual]=(counts[actual]?:0)+1
         }catch(_:Exception){counts["UNREADABLE"]=(counts["UNREADABLE"]?:0)+1}
-        obj("total" to entries.size,"active" to active.size,"states" to counts)
+        return obj("total" to entries.size,"active" to activeCount(),"states" to counts)
     }
     fun handle(request: CommandRequest): CommandResponse = try {
         val p=request.params ?: throw IllegalArgumentException("params")

@@ -15,7 +15,8 @@ internal fun jobMatching(frame: JsonObject, sel: JsonObject, actionable: String?
     val vid=jobStr(sel,"view_id"); val label=jobStr(sel,"label"); val text=jobStr(sel,"text_equals")
     return frame.getAsJsonArray("nodes").map { it.asJsonObject }.filter { n ->
         (vid==null || jobStr(n,"view_id")==vid) &&
-        (label==null || label==jobStr(n,"text") || label==jobStr(n,"description")) &&
+        (label==null || (label==jobStr(n,"text") && jobBool(n,"text_complete")!=false) ||
+            (label==jobStr(n,"description") && jobBool(n,"description_complete")!=false)) &&
         (text==null || (jobActualText(n)==text && jobBool(n,"text_complete")!=false &&
             (jobBool(n,"editable")==true || jobBool(n,"text_complete")==true))) &&
         (actionable==null || jobBool(n,"enabled")==true) &&

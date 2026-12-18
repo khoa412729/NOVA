@@ -108,6 +108,8 @@ internal object RuntimeHealth {
                 "backend" to shell.get("backend").asString, "connected" to bound, "adb_connected" to adb,
                 "activation" to if (bound) "connected" else if (adb) "on_demand" else "requires_adb"),
             "jobs" to mapOf("actions" to jobActions, "list" to "job_list", "detail" to "job_status",
-                "cancel" to "job_cancel", "run" to "job_run"))
+                "cancel" to "job_cancel", "run" to "job_run",
+                "budget_ms" to JOB_BUDGET_MS,"step_timeout_ms" to STEP_TIMEOUT_MS,
+                "idempotency" to "job_id + SHA-256 of plan with sorted keys", "replay_uncertain" to false))
     }
 }

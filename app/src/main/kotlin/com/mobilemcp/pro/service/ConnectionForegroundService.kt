@@ -264,11 +264,11 @@ class ConnectionForegroundService : Service() {
             fun step(name:String, f:()->Unit) {
                 try { f() } catch(e:Exception) { errors.add("$name:"+e.javaClass.simpleName) }
             }
+            // Close admission and interrupt queued commands before draining jobs once.
+            step("listener") { previous?.shutdown() }
             step("native_jobs") { NativeJobEngine.get(this).cancelAll() }
             step("adb_recovery") { WirelessAdb.stopRecovery() }
             step("network") { NativeNetworkClock.stop(this) }
-            step("listener") { previous?.shutdown() }
-            step("native_jobs_drain") { NativeJobEngine.get(this).cancelAll() }
             step("rdc_debian") {
                 val result = EmbeddedRdc.shutdown(this)
                 if (result !in setOf("poweroff_ssh_closed","not_configured")) errors.add("debian:$result")
