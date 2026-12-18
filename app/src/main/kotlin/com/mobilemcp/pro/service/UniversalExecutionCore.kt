@@ -44,7 +44,7 @@ private fun Context.executeCommand(r:CommandRequest, jobBinding:AccessibilityRun
     return try {
         when(r.command){
             "ping" -> done{addProperty("pong",true);addProperty("server_time_ms",System.currentTimeMillis())}
-            "core_info" -> CommandResponse.success(id,RuntimeHealth.core(this,binding()?.inputStarts?.get()))
+            "core_info" -> CommandResponse.success(id,RuntimeHealth.core(this,binding()))
             "open_fixture" -> {
                 if(getSystemService(KeyguardManager::class.java).isDeviceLocked)return fail("Device locked")
                 val input=p.flag("input_lab")
@@ -200,7 +200,11 @@ private fun AccessibilityRuntime.observeWindow(id: String?, p: JsonObject, pkg: 
 
 private fun AccessibilityRuntime.executeUi(r:CommandRequest,p:JsonObject):CommandResponse {
     val id=r.id
-    fun fail(s:String)=CommandResponse.error(id,s)
+    // Only paths that have not called Android may issue this receipt.
+    fun fail(s:String)=CommandResponse(id,false,JsonObject().apply{
+        addProperty("action_dispatched",false)
+        addProperty("code","UI_PRECONDITION_FAILED")
+    },s)
     val display=automationDisplay(p) ?: return fail("No isolated display session")
     val pkg=p.str("package")
     val observe=r.command in setOf("ui_observe","get_ui_tree")
@@ -256,6 +260,8 @@ private fun AccessibilityRuntime.executeUi(r:CommandRequest,p:JsonObject):Comman
             val label=(n.text?.toString().orEmpty()+" "+n.contentDescription?.toString().orEmpty()).lowercase()
             actionEffectError(action,effect,label)?.let { return fail(it) }
             var verified=false
+            var nativeReadback:Boolean?=null
+            var accessibilityReadback:Boolean?=null
             RequestDeadline.checkTime()
             if (!attached) return fail("Accessibility temporarily unavailable")
             val accepted=when(action){
@@ -275,57 +281,49 @@ private fun AccessibilityRuntime.executeUi(r:CommandRequest,p:JsonObject):Comman
                     if(a){
                         val start=SystemClock.elapsedRealtime()
                         do{
-                            if(!n.refresh()||sensitive(n))break
-                            verified=(if(n.isShowingHintText)"" else n.text?.toString().orEmpty())==text
+                            if(!n.refresh()||sensitive(n)||!n.isEditable||n.windowId!=frame.window||n.packageName?.toString()!=actual)break
+                            verified=n.editorValue()==text
                             if(verified||SystemClock.elapsedRealtime()-start>=500)break
                             val waitMs=RequestDeadline.remaining(50)
                             if(waitMs==0L)break
                             synchronized(uiChange){uiChange.wait(waitMs)}
                         }while(true)
-                    };a
+                    };accessibilityReadback=verified;a
                 }
                 "select_text"->{
                     if(!n.isEditable||!n.isFocused||effect!="edit")return fail("Focused editor required")
                     val start=p.get("start").asInt;val end=p.get("end").asInt
+                    val current=n.editorValue()
+                    if(start>end||!current.isEditorBoundary(start)||!current.isEditorBoundary(end))return fail("Invalid UTF-16 selection")
                     val a=n.performAction(Node.ACTION_SET_SELECTION,Bundle().apply{putInt(Node.ACTION_ARGUMENT_SELECTION_START_INT,start);putInt(Node.ACTION_ARGUMENT_SELECTION_END_INT,end)})
-                    verified=a&&n.refresh()&&n.textSelectionStart==start&&n.textSelectionEnd==end;a
+                    verified=a&&n.refresh()&&n.isFocused&&!sensitive(n)&&n.editorValue()==current&&n.textSelectionStart==start&&n.textSelectionEnd==end
+                    accessibilityReadback=verified;a
                 }
                 "commit_input","ime_search","input_key"->{
-                    if(Build.VERSION.SDK_INT<33||!n.isEditable||!n.isFocused||display!=0)return fail("Android input connection unavailable")
-                    val original=if(n.isShowingHintText)"" else n.text?.toString().orEmpty()
+                    if(Build.VERSION.SDK_INT<33||!n.isEditable||!n.isFocused)return fail("Android input connection unavailable")
+                    val original=n.editorValue()
                     val start=n.textSelectionStart;val end=n.textSelectionEnd
-                    if(start<0||end<start||end>original.length)return fail("Editor selection unavailable")
-                    fun valid():Boolean {
-                        val live=rootFor(actual,display)?:return false
-                        try{
-                            val focus=live.findFocus(Node.FOCUS_INPUT)?:return false
-                            try{return live.windowId==frame.window&&focus==n&&!sensitive(focus)&&
-                                focus.textSelectionStart==start&&focus.textSelectionEnd==end&&
-                                (if(focus.isShowingHintText)"" else focus.text?.toString().orEmpty())==original}
-                            finally{focus.recycle()}
-                        }finally{live.recycle()}
-                    }
+                    if(start>end||!original.isEditorBoundary(start)||!original.isEditorBoundary(end))return fail("Editor selection unavailable")
+                    fun valid()=focusedEditorMatches(n,frame,display,original,start,end)
                     val (binding,reason)=awaitVerifiedBinding(actual,original,start,end,::valid)
-                    if(binding==null||!valid()||inputGeneration.get()!=binding.generation)return fail(reason)
+                    if(binding==null)return fail(reason)
+                    if(!valid()||inputGeneration.get()!=binding.generation)return fail("Input binding changed; no dispatch")
                     RequestDeadline.checkTime()
                     if (!attached) return fail("Accessibility temporarily unavailable")
                     val conn=binding.connection
                     when(action){
                         "ime_search"->{
-                            if(effect!="navigate"||p.str("expected_query")!=original||
-                                (binding.imeOptions and android.view.inputmethod.EditorInfo.IME_MASK_ACTION)!=android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH)return fail("Editor does not advertise Search")
+                            if(effect!="navigate"||original.isBlank()||p.str("expected_query")!=original||!binding.standardSearch())return fail("Editor does not advertise Search")
                             conn.performEditorAction(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH)
                         }
                         "commit_input"->{
                             if(effect!="edit")return fail("Edit intent required")
                             val text=p.str("text");val wanted=original.substring(0,start)+text+original.substring(end);val pos=start+text.length
                             nativeDispatches.incrementAndGet();conn.commitText(text,1,null)
-                            for(i in 0..2){
-                                if(inputGeneration.get()!=binding.generation)break
-                                val after=conn.getSurroundingText(maxOf(2048,pos),maxOf(2048,wanted.length-pos),0)
-                                if(after!=null&&nativeStateMatches(after,wanted,pos,pos)){verified=true;break}
-                                if(i<2)awaitInputSignal(binding.generation,120)
+                            val (ime,editor)=verifyCommittedText(binding,wanted,pos) {
+                                focusedEditorMatches(n,frame,display,wanted,pos,pos)
                             }
+                            nativeReadback=ime;accessibilityReadback=editor;verified=ime&&editor
                         }
                         else->{
                             if(effect!="edit")return fail("Edit intent required")
@@ -344,14 +342,17 @@ private fun AccessibilityRuntime.executeUi(r:CommandRequest,p:JsonObject):Comman
                 "copy_text"->{
                     if(effect!="copy")return fail("Copy intent required")
                     val text=n.text?.toString()?:n.contentDescription?.toString()?:return fail("No text")
-                    getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText("DroidPilot",text));true
+                    getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText("POCO",text));true
                 }
                 else->return fail("Unknown action: $action")
             }
             observations.remove(display)
             return if(accepted)result(id,if(verified)ExecutionStatus.COMPLETED else ExecutionStatus.DISPATCHED){
                 addProperty("performed",action);addProperty("outcome_verified",verified);addProperty("display_id",display)
-            }else fail("Android rejected action")
+                addProperty("action_dispatched",true)
+                nativeReadback?.let{addProperty("native_readback_verified",it)}
+                accessibilityReadback?.let{addProperty("accessibility_readback_verified",it)}
+            }else CommandResponse.error(id,"Android rejected action")
         }finally{n.recycle()}
     }finally{root.recycle()}
 }

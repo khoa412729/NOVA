@@ -16,12 +16,22 @@ internal data class UiTarget(val path: List<Int>,val signature: String)
 // Caller-selected observation budgets. Defaults retain the existing latency
 // profile. They are not application admission or authorization decisions.
 internal data class ObservationBudget(val maxDepth:Int=96,val maxVisited:Int=6000,
-    val maxTargets:Int=500,val maxMillis:Long=3000L,val editorUnits:Int=2000)
+    val maxTargets:Int=500,val maxMillis:Long=3000L,val editorUnits:Int=2000) {
+    fun fields() = mapOf("max_depth" to maxDepth, "max_visited" to maxVisited, "max_targets" to maxTargets,
+        "max_millis" to maxMillis, "editor_units" to editorUnits)
+}
+
+internal fun String.observationPrefix(units:Int):String {
+    if(length<=units)return this
+    val end=if(units>0 && this[units-1].isHighSurrogate() && this[units].isLowSurrogate()) units-1 else units
+    return substring(0,end)
+}
 internal fun AccessibilityRuntime.observationBudget(p:JsonObject):ObservationBudget {
-    val raw=p.get("observation_budget") ?: return ObservationBudget()
+    val defaults=ObservationBudget()
+    val raw=p.get("observation_budget") ?: return defaults
     require(raw.isJsonObject){"Invalid observation budget"}
     val b=raw.asJsonObject
-    require(b.keySet().all{it in setOf("max_depth","max_visited","max_targets","max_millis","editor_units")}){"Unknown observation budget field"}
+    require(b.keySet().all{it in defaults.fields()}){"Unknown observation budget field"}
     fun number(k:String,default:Long):Long {
         val v=b.get(k) ?: return default
         require(v.isJsonPrimitive && v.asJsonPrimitive.isNumber && v.asString.matches(Regex("[1-9][0-9]*"))){"Invalid observation budget"}
@@ -32,14 +42,9 @@ internal fun AccessibilityRuntime.observationBudget(p:JsonObject):ObservationBud
         require(v<=Int.MAX_VALUE){"Observation count exceeds integer range"}
         return v.toInt()
     }
-    val ms=number("max_millis",3000L)
-    // Session client has an 18-second response deadline. Leave time for
-    // serialization and identity verification instead of hanging the channel.
-
-    val units=count("editor_units",2000)
-    // Conservative per-edit IPC budget, not a claim that every app accepts this length.
-
-    return ObservationBudget(count("max_depth",96),count("max_visited",6000),count("max_targets",500),ms,units)
+    return ObservationBudget(count("max_depth",defaults.maxDepth),count("max_visited",defaults.maxVisited),
+        count("max_targets",defaults.maxTargets),number("max_millis",defaults.maxMillis),
+        count("editor_units",defaults.editorUnits))
 }
 internal data class UiFrame(val token: String,val pkg: String,val window: Int,val created: Long,
     val targets: Map<String,UiTarget>,val fingerprint: String,val geometry: String,val complete:Boolean,val sensitive:Boolean,val budget:ObservationBudget)
@@ -142,7 +147,8 @@ internal fun AccessibilityRuntime.sensitive(n:AccessibilityNodeInfo):Boolean {
 internal fun AccessibilityRuntime.signature(n:AccessibilityNodeInfo):String {
     val b=android.graphics.Rect();n.getBoundsInScreen(b)
     return hashUi(listOf(n.className,n.viewIdResourceName,n.text,n.contentDescription,n.hintText,
-        b.flattenToString(),n.isEnabled,n.isVisibleToUser,n.isChecked,n.isSelected).joinToString("|"))
+        b.flattenToString(),n.isEnabled,n.isVisibleToUser,n.isChecked,n.isSelected,n.isFocused,
+        n.textSelectionStart,n.textSelectionEnd,n.isShowingHintText).joinToString("|"))
 }
 internal fun AccessibilityRuntime.snapshot(
     window: UiWindow, includeText: Boolean, budget: ObservationBudget,
@@ -181,11 +187,10 @@ internal fun AccessibilityRuntime.snapshot(
                     if(includeText) {
                         val exactEditor=n.isEditable && n.isFocused
                         val textCap=budget.editorUnits
-                        addProperty("text",text.take(textCap));addProperty("description",desc.take(textCap));addProperty("hint",hint.take(textCap));addProperty("text_complete",text.length<=textCap);addProperty("description_complete",desc.length<=textCap);addProperty("hint_complete",hint.length<=textCap)
+                        addProperty("text",text.observationPrefix(textCap));addProperty("description",desc.observationPrefix(textCap));addProperty("hint",hint.observationPrefix(textCap));addProperty("text_complete",text.length<=textCap);addProperty("description_complete",desc.length<=textCap);addProperty("hint_complete",hint.length<=textCap)
                         if(exactEditor) {
                             addProperty("edit_readback_capacity",textCap)
                             addProperty("text_length_utf16",text.length)
-                            addProperty("text_complete",text.length<=textCap)
                         }
                     }
                     addProperty("clickable",n.isClickable);addProperty("long_clickable",n.isLongClickable)
@@ -241,7 +246,7 @@ internal fun AccessibilityRuntime.snapshot(
         addProperty("package",pkg);addProperty("window",root.windowId);addProperty("snapshot",token)
         addProperty("truncated",truncated);addProperty("sensitive_fields_omitted",secret)
         add("observation_stats",JsonObject().apply{
-            addProperty("revision",3);add("budget",gson.toJsonTree(mapOf("max_depth" to maxDepth,"max_visited" to maxVisited,"max_targets" to maxTargets,"max_millis" to maxMillis,"editor_units" to budget.editorUnits)));addProperty("visited",visited);addProperty("visible_targets",targets.size)
+            addProperty("revision",3);add("budget",gson.toJsonTree(budget.fields()));addProperty("visited",visited);addProperty("visible_targets",targets.size)
             addProperty("max_depth_seen",deepest);addProperty("truncation_reason",truncationReason)
             addProperty("elapsed_ms",android.os.SystemClock.elapsedRealtime()-started)
         })

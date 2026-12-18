@@ -26,7 +26,6 @@ internal class AccessibilityRuntime(val service: MobileAccessibilityService) : C
     internal val inputSelections=java.util.concurrent.atomic.AtomicLong(0)
     internal val nativeNullReads=java.util.concurrent.atomic.AtomicLong(0)
     internal val nativeMismatchReads=java.util.concurrent.atomic.AtomicLong(0)
-    internal val nativeRebindRequests=java.util.concurrent.atomic.AtomicLong(0)
     internal val nativeRecovered=java.util.concurrent.atomic.AtomicLong(0)
     internal val nativePreflightFailures=java.util.concurrent.atomic.AtomicLong(0)
     internal val nativeDispatches=java.util.concurrent.atomic.AtomicLong(0)

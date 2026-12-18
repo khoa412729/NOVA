@@ -6,7 +6,6 @@ import android.widget.*
 import android.view.ViewGroup
 
 open class TestActivity : Activity() {
-    protected lateinit var labEditor: EditText
     private fun showGestureLab() {
         val outer=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL; setPadding(20,20,20,20) }
         outer.addView(TextView(this).apply { text="POCO TEST LAB"; textSize=24f })
@@ -35,7 +34,6 @@ open class TestActivity : Activity() {
             hint="POCO_TEST_INPUT"; isSingleLine=!inputLab
             if(inputLab){ inputType=android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE;minLines=3;maxLines=5 }
         }
-        labEditor=input
         outer.addView(input)
         val result=TextView(this).apply { text="POCO_READY"; textSize=18f }
         outer.addView(result)
@@ -64,32 +62,8 @@ open class TestActivity : Activity() {
 
 // The dedicated native lab uses a different process from the service.
 // This isolates editor IPC from the service lifecycle; ordinary fixture stays unchanged.
-class NativeInputTestActivity : TestActivity() {
-    private var registered=false
-    private val restartReceiver=object:android.content.BroadcastReceiver(){
-        override fun onReceive(context:android.content.Context?,intent:android.content.Intent?){
-            if(intent?.action!="com.mobilemcp.pro.REBIND_NATIVE_FIXTURE" ||
-                !hasWindowFocus() || !labEditor.hasFocus() || isFinishing ||
-                !this@NativeInputTestActivity.intent.getBooleanExtra("input_lab",false))return
-            val manager=getSystemService(android.view.inputmethod.InputMethodManager::class.java)
-            manager?.restartInput(labEditor)
-        }
-    }
-    override fun onStart(){
-        super.onStart()
-        if(android.os.Build.VERSION.SDK_INT>=33){
-            registerReceiver(restartReceiver,android.content.IntentFilter("com.mobilemcp.pro.REBIND_NATIVE_FIXTURE"),android.content.Context.RECEIVER_NOT_EXPORTED)
-            registered=true
-        }
-    }
-    override fun onStop(){
-        if(registered){unregisterReceiver(restartReceiver);registered=false}
-        super.onStop()
-    }
-}
+class NativeInputTestActivity : TestActivity()
 
-
-// Test-only observable drag and zoom surface. Default fixture is unchanged.
 private class GestureFixtureSurface(
     context: android.content.Context,
     private val dragLabel: TextView,

@@ -50,7 +50,7 @@ internal object RuntimeHealth {
         return CommandResponse(id,false,data,message)
     }
 
-    fun core(c: Context, starts: Long? = null) = JsonObject().apply {
+    fun core(c: Context, runtime: AccessibilityRuntime? = MobileAccessibilityService.runtime) = JsonObject().apply {
         addProperty("agent", "POCO")
         addProperty("version", BuildConfig.VERSION_NAME)
         addProperty("version_code", BuildConfig.VERSION_CODE)
@@ -63,7 +63,19 @@ internal object RuntimeHealth {
         for (field in listOf("observation_paging", "general_ui", "native_jobs", "native_package_install",
                 "application_lifecycle", "device_management", "window_geometry", "verified_edit",
                 "projection_pilots_retired")) addProperty(field, true)
-        starts?.let { addProperty("input_starts", it) }
+        addProperty("ime_search", Build.VERSION.SDK_INT >= 33)
+        add("observation_budget",com.google.gson.Gson().toJsonTree(ObservationBudget().fields()))
+        runtime?.let {
+            addProperty("input_starts",it.inputStarts.get())
+            addProperty("input_finishes",it.inputFinishes.get())
+            addProperty("input_selection_events",it.inputSelections.get())
+            addProperty("native_null_reads",it.nativeNullReads.get())
+            addProperty("native_mismatch_reads",it.nativeMismatchReads.get())
+            addProperty("native_preflight_failures",it.nativePreflightFailures.get())
+            addProperty("native_recovered",it.nativeRecovered.get())
+            addProperty("native_dispatches",it.nativeDispatches.get())
+            addProperty("native_postread_failures",it.nativePostReadFailures.get())
+        }
         add("accessibility", accessibility(c))
         val policy = ConnectionForegroundService.policy(c)
         add("listener", NativeCapabilities.objectOf(

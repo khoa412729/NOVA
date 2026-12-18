@@ -1,94 +1,135 @@
 package com.mobilemcp.pro.service
 
-import android.accessibilityservice.AccessibilityService
-import android.accessibilityservice.GestureDescription
-import android.content.Intent
-import android.graphics.Bitmap
-import android.graphics.Path
-import android.os.Build
-import android.util.Base64
-import android.util.Log
-import android.view.accessibility.AccessibilityEvent
+import android.os.SystemClock
+import android.text.InputType
 import android.view.accessibility.AccessibilityNodeInfo
-import com.google.gson.Gson
-import com.google.gson.JsonObject
-import com.mobilemcp.pro.model.CommandRequest
-import com.mobilemcp.pro.model.CommandResponse
-import com.mobilemcp.pro.model.UINode
-import com.mobilemcp.pro.server.WebSocketCommandServer
-import kotlinx.coroutines.*
-import java.io.ByteArrayOutputStream
-import java.util.concurrent.CountDownLatch
+import android.view.inputmethod.EditorInfo
+import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
-
-import android.accessibilityservice.AccessibilityService.*
-import android.content.ContextWrapper
 
 @android.annotation.TargetApi(33)
 internal data class InputBinding(
-    val generation:Long,
-    val connection:android.accessibilityservice.InputMethod.AccessibilityInputConnection,
-    val imeOptions:Int,
-    val actionId:Int
-)
-@android.annotation.TargetApi(33)
-internal fun AccessibilityRuntime.inputBinding(expected:String):InputBinding? {
-    // Lifecycle callbacks are delivered on the service main looper. Read
-    // the binding there; do potentially blocking IPC only on the worker.
-    val task=java.util.concurrent.FutureTask<InputBinding?> {
-        if (!attached) return@FutureTask null
-        val im=service.inputMethod ?: return@FutureTask null
-        val info=im.currentInputEditorInfo ?: return@FutureTask null
-        if(!im.currentInputStarted || info.packageName!=expected)return@FutureTask null
-        val kind=info.inputType and android.text.InputType.TYPE_MASK_CLASS
-        val variation=info.inputType and android.text.InputType.TYPE_MASK_VARIATION
-        if(kind!=android.text.InputType.TYPE_CLASS_TEXT ||
-            variation in setOf(android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD,
-                android.text.InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
-                android.text.InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD))return@FutureTask null
-        val ic=im.currentInputConnection ?: return@FutureTask null
-        InputBinding(inputGeneration.get(),ic,info.imeOptions,info.actionId)
-    }
-    if(android.os.Looper.myLooper()==mainLooper)task.run() else mainExecutor.execute(task)
-    return try{task.get(1200,TimeUnit.MILLISECONDS)}catch(e:Exception){task.cancel(false);null}
+    val generation: Long,
+    val connection: android.accessibilityservice.InputMethod.AccessibilityInputConnection,
+    val imeOptions: Int,
+    val actionId: Int
+) {
+    fun standardSearch() = actionId == 0 &&
+        (imeOptions and EditorInfo.IME_MASK_ACTION) == EditorInfo.IME_ACTION_SEARCH
 }
 
 @android.annotation.TargetApi(33)
-internal fun AccessibilityRuntime.nativeStateMatches(s:android.view.inputmethod.SurroundingText,original:String,start:Int,end:Int):Boolean =
-    s.offset==0 && s.text.toString()==original && s.selectionStart==start && s.selectionEnd==end
+private fun AccessibilityRuntime.inputBinding(expected: String, remaining: Long): InputBinding? {
+    // The service looper owns the binding. Surrounding-text IPC stays on the worker.
+    val task = FutureTask<InputBinding?> {
+        if (!attached) return@FutureTask null
+        val im = service.inputMethod ?: return@FutureTask null
+        val info = im.currentInputEditorInfo ?: return@FutureTask null
+        if (!im.currentInputStarted || info.packageName != expected) return@FutureTask null
+        val kind = info.inputType and InputType.TYPE_MASK_CLASS
+        val variation = info.inputType and InputType.TYPE_MASK_VARIATION
+        if (kind != InputType.TYPE_CLASS_TEXT ||
+            variation in setOf(InputType.TYPE_TEXT_VARIATION_PASSWORD,
+                InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
+                InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD)) return@FutureTask null
+        val ic = im.currentInputConnection ?: return@FutureTask null
+        InputBinding(inputGeneration.get(), ic, info.imeOptions, info.actionId)
+    }
+    if (android.os.Looper.myLooper() == mainLooper) task.run() else mainExecutor.execute(task)
+    return try {
+        task.get(remaining, TimeUnit.MILLISECONDS)
+    } catch (e: InterruptedException) {
+        task.cancel(false)
+        throw e
+    } catch (_: Exception) {
+        task.cancel(false)
+        null
+    }
+}
+
+internal fun AccessibilityNodeInfo.editorValue() =
+    if (isShowingHintText) "" else text?.toString().orEmpty()
+
+internal fun String.isEditorBoundary(index: Int): Boolean =
+    index in 0..length && (index == 0 || index == length ||
+        !this[index - 1].isHighSurrogate() || !this[index].isLowSurrogate())
+
+// A focused node on one display need not own Android's input connection.
+// Require the OS input focus, the requested display and the original node to agree.
+internal fun AccessibilityRuntime.focusedEditorMatches(
+    node: AccessibilityNodeInfo, frame: UiFrame, display: Int, text: String, start: Int, end: Int
+): Boolean {
+    val root = rootFor(frame.pkg, display) ?: return false
+    try {
+        if (root.windowId != frame.window) return false
+        val focus = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return false
+        try {
+            if (focus != node || !focus.isFocused || !focus.isEditable || !focus.isEnabled ||
+                sensitive(focus) || focus.editorValue() != text ||
+                focus.textSelectionStart != start || focus.textSelectionEnd != end) return false
+            val global = service.findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return false
+            return try { global == focus && global.windowId == frame.window } finally { global.recycle() }
+        } finally { focus.recycle() }
+    } finally { root.recycle() }
+}
 
 @android.annotation.TargetApi(33)
-internal fun AccessibilityRuntime.awaitVerifiedBinding(expected:String,original:String,start:Int,end:Int,
-                                 stillValid:()->Boolean):Pair<InputBinding?,String> {
-    // Reacquire the binding on every read-only attempt. Only the private
-    // fixture may request a restart; no third-party editor is touched.
-    val recovered=false
-    val restartGeneration:Long?=null
-    var sawMismatch=false
-    var sawBinding=false
-    val deadline=android.os.SystemClock.elapsedRealtime()+4800
-    for(attempt in 0..5){
-        if(android.os.SystemClock.elapsedRealtime()>deadline || !stillValid())break
-        val binding=inputBinding(expected)
-        if(binding!=null){
-            sawBinding=true
-            if(restartGeneration==null || binding.generation!=restartGeneration){
-                val read=binding.connection.getSurroundingText(maxOf(2048,start),maxOf(2048,original.length-end),0)
-                if(read==null)nativeNullReads.incrementAndGet()
-                else if(!nativeStateMatches(read,original,start,end)){
-                    nativeMismatchReads.incrementAndGet();sawMismatch=true
-                }else if(inputGeneration.get()==binding.generation && stillValid()){
-                    if(recovered || attempt>0)nativeRecovered.incrementAndGet()
-                    return Pair(binding,"VERIFIED")
+private fun InputBinding.readMatches(text: String, start: Int, end: Int): Boolean? {
+    // Ask for one unit of context beyond both ends to detect incomplete answers.
+    val state = connection.getSurroundingText(start+1, text.length-end+1, 0) ?: return null
+    return state.offset == 0 && state.text.toString() == text &&
+        state.selectionStart == start && state.selectionEnd == end
+}
+
+@android.annotation.TargetApi(33)
+internal fun AccessibilityRuntime.awaitVerifiedBinding(
+    expected: String, original: String, start: Int, end: Int, stillValid: () -> Boolean
+): Pair<InputBinding?, String> {
+    val deadline = SystemClock.elapsedRealtime() + RequestDeadline.remaining(4800)
+    var sawMismatch = false
+    var sawBinding = false
+    var tried = false
+    while (attached && SystemClock.elapsedRealtime() < deadline && stillValid()) {
+        val generation = inputGeneration.get()
+        val left = deadline - SystemClock.elapsedRealtime()
+        if (left <= 0) break
+        val binding = inputBinding(expected, left)
+        if (binding != null) {
+            sawBinding = true
+            when (binding.readMatches(original, start, end)) {
+                null -> nativeNullReads.incrementAndGet()
+                false -> { nativeMismatchReads.incrementAndGet(); sawMismatch = true }
+                true -> if (inputGeneration.get() == binding.generation && stillValid()) {
+                    if (tried) nativeRecovered.incrementAndGet()
+                    return binding to "VERIFIED"
                 }
             }
         }
-        if(attempt<5)awaitInputSignal(inputGeneration.get(),if(restartGeneration!=null)360 else 180)
+        tried = true
+        awaitInputSignal(generation, minOf(180L, deadline - SystemClock.elapsedRealtime()))
     }
     nativePreflightFailures.incrementAndGet()
-    return Pair(null,when{
-        sawMismatch->"Native input and Accessibility disagree; no dispatch"
-        !sawBinding->"Input connection unavailable; no dispatch"
-        else->"Native input readback unavailable; no dispatch"
-    })
+    return null to when {
+        sawMismatch -> "Native input and Accessibility disagree; no dispatch"
+        !sawBinding -> "Input connection unavailable; no dispatch"
+        else -> "Native input readback unavailable; no dispatch"
+    }
+}
+
+@android.annotation.TargetApi(33)
+internal fun AccessibilityRuntime.verifyCommittedText(
+    binding: InputBinding, wanted: String, cursor: Int, targetMatches: () -> Boolean
+): Pair<Boolean, Boolean> {
+    // Wait for both views of the one dispatch. Never re-submit on a late callback.
+    val deadline = SystemClock.elapsedRealtime() + RequestDeadline.remaining(3000)
+    var native = false
+    var accessibility = false
+    while (attached && inputGeneration.get() == binding.generation && SystemClock.elapsedRealtime() < deadline) {
+        native = binding.readMatches(wanted, cursor, cursor) == true
+        accessibility = targetMatches()
+        if (native && accessibility && inputGeneration.get() == binding.generation) return true to true
+        awaitInputSignal(binding.generation, minOf(120L, deadline - SystemClock.elapsedRealtime()))
+    }
+    nativePostReadFailures.incrementAndGet()
+    return (native && inputGeneration.get() == binding.generation) to accessibility
 }
