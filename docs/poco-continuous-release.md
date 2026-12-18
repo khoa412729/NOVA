@@ -15,6 +15,20 @@ gh run view 50294867688 -R khoa412729/POCO --json headSha,status,conclusion,atte
 
 The examples identify the accepted 129 release and a later smoke. Follow active jobs by ID. Check current runner registration, labels, Debian availability and service separately. A queued smoke does not invalidate an installed release. Preserve runner work, the Terminal task, VM state and private records.
 
+## Runner recovery after a guest restart
+
+The original [smoke run](https://github.com/khoa412729/POCO/actions/runs/50294867688) succeeded on 18 December 2026. A later guest boot showed that an enabled service can exit before time synchronization. In this case GitHub rejected an expired assertion because the guest clock lagged by hours. The listener subsequently printed a misleading registration-deleted message. Check the underlying OAuth error and timestamps before changing enrollment.
+
+From the enrolled runner directory on Debian, inspect the service name in `.service` and its current state. Compare `date -u` with server time, the current boot journal and the latest local `_diag/Runner_*.log`. Keep logs private.
+
+```sh
+unit=$(cat .service)
+systemctl show "$unit" -p ActiveState -p SubState -p Result -p After
+timedatectl show -p NTPSynchronized
+```
+
+If the same clock error is confirmed, time has synchronized and the listener remains inactive, check queued work and start the existing service with `sudo -n systemctl start "$unit"`. Confirm a new session and “Listening for Jobs” in diagnostics. On this guest the same enrollment succeeded after sync. No duplicate smoke, token replacement or re-registration was necessary. If another error persists, diagnose that error separately. Service start order and recovery on future boots remain open in the [Master Plan](https://github.com/khoa412729/Fundamentals/blob/main/agent-harness/operational/POCO-PRE-UXUI.md#peer-resume).
+
 ## Existing Debian builder
 
 1. In a clean runner checkout, `bash tools/poco-release.sh build` sets SDK paths, writes local.properties, uses the cached payload and runs release tests and assembly. See [embedded inputs](../embedded/README.md). It verifies alignment and flushes output. Keep local developer edits outside that checkout.
