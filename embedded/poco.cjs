@@ -32,7 +32,7 @@ async function main(){
     const call=async action=>(await dc.call('capability',dc.identity(),8765,{op:'computing',action})).data;
     if(!(await call('status')).terminal.resume)return false;
     const state=await call('vm_start');
-    return state.launch==='background_requested'||state.exit_code===0;
+    return ['background_requested','guest_service_active'].includes(state.launch)||state.exit_code===0;
   };
   // Never wake for a status query, and never replay an admitted operation.
   const r=await require('./compute/compute.cjs').perform(p,stream,!api&&p.action!=='probe'?wake:null);

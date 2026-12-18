@@ -99,3 +99,22 @@ Display #81 (activities):
         run.assert_called_once()
         self.assertIn("POCO_INSTALL=install_intent", self.receipt.read_text())
         self.assertEqual(self.activity[81], (deploy.TERMINAL, 7))
+
+    def test_stale_managed_display_leaves_user_terminal_untouched(self):
+        self.activity.pop(81)
+        raw = """Display #0 (activities from top to bottom):
+    * Hist  #0: ActivityRecord{aaaa u0 com.android.virtualization.terminal/.MainActivity t518}
+Display #81 (activities from top to bottom):
+    mLastFocusedRootTask=Task{bbbb #453 type=standard A=com.android.virtualization.terminal}
+    * ActivityRecord{aaaa u0 com.android.virtualization.terminal/.MainActivity t518}"""
+        self.assertEqual(deploy.terminal_task_displays(raw), {0})
+        with patch.object(self.dev, "shell", return_value=raw), patch.object(deploy, "secondary_display") as helper:
+            with self.dev.preserve_guest(self.base, dict(terminal=dict(display_id=81)), self.call) as moved:
+                self.assertFalse(moved)
+            helper.assert_not_called()
+
+    def test_absent_resumed_activity_is_not_proof_of_empty_display(self):
+        self.activity.pop(81)
+        with self.assertRaisesRegex(RuntimeError,"managed VM display"):
+            with self.dev.preserve_guest(self.base, dict(terminal=dict(display_id=81)), self.call):
+                self.fail("Should not install without knowing the task location")

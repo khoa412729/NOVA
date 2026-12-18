@@ -50,6 +50,19 @@ def until(read, reason, seconds):
         backoff = min(1, backoff * 1.5)
 
 
+def terminal_task_displays(raw):
+    """Inspect current task history only. Last-focused and removed tasks are stale."""
+    display = None
+    live = set()
+    for line in raw.splitlines():
+        match = re.match(r"^Display #(\d+)\b", line)
+        if match:
+            display = int(match[1])
+        elif display is not None and re.match(r"\s*\* Hist\s+#\d+:", line) and TERMINAL+" " in line:
+            live.add(display)
+    return live
+
+
 class Device:
     def __init__(self, target, runtime, timeout):
         self.target = target
@@ -96,7 +109,15 @@ class Device:
             yield False
             return
         foreground = self.activity().get(src)
-        if src <= 0 or not foreground or foreground[0] != TERMINAL:
+        if src <= 0:
+            raise RuntimeError("Managed display is not isolated")
+        if not foreground or foreground[0] != TERMINAL:
+            # The user may have reopened Terminal independently after task trimming.
+            # Removing an empty managed display cannot destroy that other task.
+            live = terminal_task_displays(self.shell("dumpsys activity activities | grep -E '^Display #|\\* Hist.*virtualization[.]terminal/'"))
+            if live and src not in live:
+                yield False
+                return
             raise RuntimeError("The managed VM display does not contain the expected Terminal")
         task = foreground[1]
         size = re.findall(r"size: (\d+x\d+)", self.shell("wm size -d", str(src)))

@@ -52,7 +52,7 @@ internal object VmStartup {
         if (!ConnectionForegroundService.policy(c).allowed) return status(c)
         // An SSH outage is not evidence that Android has stopped its VM.
         // A second ACTION_START_VM while VmLauncherService owns it can crash Terminal.
-        if (vmLauncherActive(c)) {
+        if (vmLauncherActive(c) || (error == "GUEST_ROUTE_UNAVAILABLE" && hasGuestLink())) {
             stage = "guest_service_active"
             return status(c)
         }
@@ -80,9 +80,21 @@ internal object VmStartup {
         val service = raw.lineSequence().dropWhile {
             !(it.contains("ServiceRecord{") && it.contains("$PACKAGE/.VmLauncherService "))
         }.drop(1).takeWhile { !it.contains("ServiceRecord{") }.toList()
-        return service.any { it.trimStart().startsWith("app=ProcessRecord{") } &&
+        // After Android trims an excluded task it can leave a newly created,
+        // started service record with no foreground lifetime and no VM.
+        // Missing counter fields on older builds remain inconclusive.
+        val foreground = service.any { it.trimStart().startsWith("isForeground=true") }
+        val neverStarted = service.any { it.trim() == "startForegroundCount=0" }
+        return (foreground || !neverStarted) &&
+            service.any { it.trimStart().startsWith("app=ProcessRecord{") } &&
             service.any { it.trimStart().startsWith("startRequested=true") }
     }
+
+    private fun hasGuestLink(): Boolean = runCatching {
+        java.net.NetworkInterface.getNetworkInterfaces().asSequence().any {
+            it.name.startsWith("avf_tap") && it.isUp
+        }
+    }.getOrDefault(false)
 
     private fun vmLauncherActive(c: Context): Boolean = runCatching {
         isVmLauncherActive(ManagedSecondaryDisplay.shell(c,listOf(

@@ -102,6 +102,10 @@ class LifecycleTest {
                 startRequested=true delayedStop=false stopIfKilled=true callStart=true lastStartId=1
         """.trimIndent()
         assertTrue(VmStartup.isVmLauncherActive(active))
+        val stale = active.replace("isForeground=true foregroundId=198736546","startForegroundCount=0")
+        assertFalse(VmStartup.isVmLauncherActive(stale))
+        assertTrue(VmStartup.isVmLauncherActive(stale.replace("startForegroundCount=0","startForegroundCount=1")))
+        assertTrue(VmStartup.isVmLauncherActive(active.replace("isForeground=true","startForegroundCount=0\n    isForeground=true")))
         assertFalse(VmStartup.isVmLauncherActive(active.replace("startRequested=true","startRequested=false")))
         assertFalse(VmStartup.isVmLauncherActive(active.replace("app=ProcessRecord{","app=null #")))
         assertFalse(VmStartup.isVmLauncherActive("ACTIVITY MANAGER SERVICES (dumpsys activity services)"))
