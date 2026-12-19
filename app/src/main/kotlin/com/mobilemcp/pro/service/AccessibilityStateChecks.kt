@@ -11,3 +11,6 @@ internal fun gestureFrameError(frame:UiFrame,fresh:UiFrame):String? =
     if(!fresh.complete||fresh.sensitive||!frame.complete||fresh.fingerprint!=frame.fingerprint) "Screen changed or incomplete" else null
 internal fun AccessibilityRuntime.nodeStateError(n:Node,target:UiTarget,actual:String):String? =
     if(!n.refresh()||sensitive(n)||!n.isVisibleToUser||!n.isEnabled||n.packageName?.toString()!=actual||signature(n)!=target.signature) "Node changed" else null
+/** Only movement: the same visible, enabled, non-sensitive node whose signature changed. */
+internal fun AccessibilityRuntime.nodeMoved(n:Node,target:UiTarget,actual:String):Boolean =
+    n.refresh()&&!sensitive(n)&&n.isVisibleToUser&&n.isEnabled&&n.packageName?.toString()==actual&&signature(n)!=target.signature

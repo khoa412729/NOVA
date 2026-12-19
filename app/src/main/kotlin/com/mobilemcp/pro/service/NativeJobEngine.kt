@@ -186,13 +186,14 @@ internal class NativeJobEngine private constructor(
             write(id,fresh); active.add(id); fresh
         }
         var dispatched=false
+        var stepStats:Stats?=null
         try {
             for((i,s) in steps.withIndex()) {
                 dispatched=false
                 val kind=jobStr(s,"action")!!
                 val post=jobChild(s,"post")
                 val until=stepDeadline(deadline,s)
-                val stats=Stats(); val t=SystemClock.elapsedRealtime()
+                val stats=Stats(); val t=SystemClock.elapsedRealtime(); stepStats=stats
                 check(id,until)
                 r.addProperty("phase","PREPARED"); r.addProperty("active_step",i);save(id,r)
                 if(!deviceUnlocked()) throw Stop("ANDROID_LOCKED")
@@ -234,8 +235,7 @@ internal class NativeJobEngine private constructor(
                         if(result.data?.get("action_dispatched")?.asBoolean == false) {
                             dispatched=false
                             r.addProperty("phase","PREPARED")
-                            if(kind!="open" && jobStaleTarget(result.error) &&
-                                until-SystemClock.elapsedRealtime() > STALE_RETRY_MARGIN_MS) {
+                            if(jobRetryStaleTarget(kind,result,until-SystemClock.elapsedRealtime())) {
                                 stats.staleRetries++
                                 save(id,r)
                                 continue
@@ -264,6 +264,7 @@ internal class NativeJobEngine private constructor(
             r.addProperty("state",if(dispatched) "OUTCOME_UNCERTAIN" else if(reason=="CANCELLED") "CANCELLED" else "FAILED")
             r.addProperty("reason",reason)
             (e as? Stop)?.detail?.let { r.addProperty("detail",it.take(200)) }
+            stepStats?.takeIf { it.staleRetries > 0 }?.let { r.addProperty("stale_retries",it.staleRetries) }
         } finally {
             synchronized(monitor) {
                 r.addProperty("elapsed_ms",SystemClock.elapsedRealtime()-started)

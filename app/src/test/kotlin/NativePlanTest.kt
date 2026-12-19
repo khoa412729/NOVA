@@ -41,11 +41,25 @@ class NativePlanTest {
     }
 
     @Test fun onlyAMovedTargetIsReobservedBeforeDispatch() {
-        for (moved in listOf("Node changed", "Node no longer exists", "Node not in observation",
-                "Target observation changed", "Window geometry changed", "Screen changed or incomplete"))
-            assertTrue(moved, jobStaleTarget(moved))
-        for (final in listOf(null, "Editable target required", "Focused editor required",
-                "No isolated display session", "Requested window unavailable", "Confirmation required"))
-            assertFalse(final.toString(), jobStaleTarget(final))
+        fun rejected(data: String?) = com.mobilemcp.pro.model.CommandResponse(
+            null, false, data?.let { obj(it) }, "Node changed")
+        val moved = rejected("""{"action_dispatched":false,"code":"UI_PRECONDITION_FAILED","stale_target":true}""")
+        assertTrue(jobRetryStaleTarget("set_text", moved, 1000))
+        assertTrue(jobRetryStaleTarget("click", moved, 1000))
+        // Opening an app, too little time, or any other precondition is final.
+        assertFalse(jobRetryStaleTarget("open", moved, 1000))
+        assertFalse(jobRetryStaleTarget("set_text", moved, STALE_RETRY_MARGIN_MS))
+        assertFalse(jobRetryStaleTarget("set_text",
+            rejected("""{"action_dispatched":false,"code":"UI_PRECONDITION_FAILED"}"""), 1000))
+        // Disabled, sensitive or invisible targets carry no stale flag; an uncertain
+        // or acknowledged dispatch is never repeated, whatever its flags say.
+        assertFalse(jobRetryStaleTarget("set_text", rejected("""{"stale_target":true}"""), 1000))
+        assertFalse(jobRetryStaleTarget("set_text",
+            rejected("""{"action_dispatched":true,"stale_target":true}"""), 1000))
+        assertFalse(jobRetryStaleTarget("set_text",
+            rejected("""{"action_dispatched":"false","stale_target":"true"}"""), 1000))
+        assertFalse(jobRetryStaleTarget("set_text", rejected(null), 1000))
+        assertFalse(jobRetryStaleTarget("set_text", com.mobilemcp.pro.model.CommandResponse(
+            null, true, obj("""{"action_dispatched":false,"stale_target":true}""")), 1000))
     }
 }
