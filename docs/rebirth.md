@@ -1,8 +1,24 @@
 # Rebirth engineering record
 
-## Current handoff — 18 December 2026
+## Current handoff — 19 December 2026
 
-[129](https://github.com/khoa412729/POCO/actions/runs/50237734609) completed through runner cleanup. The [installed digest](../README.md) and both deployment and verification receipts were confirmed. Terminal stayed independent and guest boot identity held. On [128](https://github.com/khoa412729/POCO/actions/runs/50077684407) the runner channel failed after installation. Installed bytes were reconciled separately. Preserve [ADB recovery](https://github.com/khoa412729/POCO/commit/5bbc8d63958b074a261bc34ff189a1507030f552) and investigate the false sync flag using the [Clean Foundation plan](https://github.com/khoa412729/Fundamentals/blob/main/agent-harness/operational/POCO-PRE-UXUI.md#peer-resume).
+[Release 130](https://github.com/khoa412729/POCO/actions/runs/50379852053) installed 5.2.11-poco from [f8f78f5](https://github.com/khoa412729/POCO/commit/f8f78f552c481ee8a2ee83ac24e7bab5e721fe5c). The installed APK and the signed outputs for f8f78f5 and a56c6ad matched the [production digest](../README.md), 88,609,824 bytes. The original install recorded an authenticated replacement. Its primary display sample was inconclusive. ADB synchronization, cache and paired serial matched on readback.
+
+| Source | Actions | Evidence |
+| --- | --- | --- |
+| dae62f1 | [50420614933](https://github.com/khoa412729/POCO/actions/runs/50420614933) | Success, already installed |
+| 4cb6936 | [50422006642](https://github.com/khoa412729/POCO/actions/runs/50422006642) | Runner lost during build, install never started |
+| 1ec3b21 | [50422822647](https://github.com/khoa412729/POCO/actions/runs/50422822647) | Cancelled |
+| fd82143 | [50423710139](https://github.com/khoa412729/POCO/actions/runs/50423710139) | Success, already installed, primary samples unchanged |
+| a56c6ad | [50440338502](https://github.com/khoa412729/POCO/actions/runs/50440338502) | Success, already installed, primary samples unchanged |
+
+The three later successful deploy receipts identify the same authenticated version and APK hash. No replay is needed. The [workflow](../.github/workflows/poco-continuous-release.yml) now excludes documentation-only pushes. The [local intelligence research](audits/2026-12-19-POCO-Local-Intelligence-Evidence-Map.md) and [v17 evidence](audits/2026-12-19-POCO-LiteRT-LM-v17-Research.md) belong to a separate research app.
+
+The [stable_screen fix](https://github.com/khoa412729/POCO/commit/e59466a0a9939aa68db64c0966c374d23a9b72e6) and its regression matched the deployed Debian companion. Run `python3 -B -m unittest discover -s runtime/tests` in the source checkout. The Kotlin command test needs the Android source tree. See [current open work](https://github.com/khoa412729/Fundamentals/blob/main/agent-harness/operational/POCO-PRE-UXUI.md#peer-resume).
+
+## Historical handoff — 18 December 2026
+
+[129](https://github.com/khoa412729/POCO/actions/runs/50237734609) completed through runner cleanup. The [installed digest](../README.md) and both deployment and verification receipts were confirmed. Terminal stayed independent and guest boot identity held. On [128](https://github.com/khoa412729/POCO/actions/runs/50077684407) the runner channel failed after installation. Installed bytes were reconciled separately. Preserve [ADB recovery](https://github.com/khoa412729/POCO/commit/5bbc8d63958b074a261bc34ff189a1507030f552) and see the subsequent repair in the [Clean Foundation plan](https://github.com/khoa412729/Fundamentals/blob/main/agent-harness/operational/POCO-PRE-UXUI.md#peer-resume).
 
 Use [Debian](../embedded/README.md) and [continuous release](poco-continuous-release.md) for current operations. The Termux builder, source locations, acceptance scripts and test counts below describe the earlier installation.
 

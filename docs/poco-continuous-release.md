@@ -9,12 +9,12 @@
 ```sh
 git ls-remote origin refs/heads/main refs/heads/rebirth
 gh run list -R khoa412729/POCO
-gh run view 50237734609 -R khoa412729/POCO --json headSha,status,conclusion,jobs
-gh run view 50294867688 -R khoa412729/POCO --json headSha,status,conclusion,jobs
-gh api repos/khoa412729/POCO/actions/runs/50294867688 --jq '[.run_attempt,.status,.conclusion]'
+gh run view 50379852053 -R khoa412729/POCO --json headSha,status,conclusion,jobs
+gh run view 50440338502 -R khoa412729/POCO --json headSha,status,conclusion,jobs
+gh api repos/khoa412729/POCO/actions/runs/50440338502 --jq '[.run_attempt,.status,.conclusion]'
 ```
 
-The examples identify the accepted 129 release and a later smoke. Follow active jobs by ID. Check current runner registration, labels, Debian availability and service separately. A queued smoke does not invalidate an installed release. Preserve runner work, the Terminal task, VM state and private records.
+The examples identify the accepted 130 installation and a later release that found the same bytes already installed. See the [receipt history](rebirth.md). Follow active jobs by ID. Check current runner registration, labels, Debian availability and service separately. A queued smoke does not invalidate an installed release. Preserve runner work, the Terminal task, VM state and private records.
 
 ## Runner recovery after a guest restart
 
@@ -28,7 +28,7 @@ systemctl show "$unit" -p ActiveState -p SubState -p Result -p After
 timedatectl show -p NTPSynchronized
 ```
 
-If the same clock error is confirmed, time has synchronized and the listener remains inactive, check queued work and start the existing service with `sudo -n systemctl start "$unit"`. Confirm a new session and “Listening for Jobs” in diagnostics. On this guest the same enrollment succeeded after sync. No duplicate smoke, token replacement or re-registration was necessary. If another error persists, diagnose that error separately. Service start order and recovery on future boots remain open in the [Master Plan](https://github.com/khoa412729/Fundamentals/blob/main/agent-harness/operational/POCO-PRE-UXUI.md#peer-resume). On 19 December 2026 (ICT), the existing enrolled runner received a systemd unit drop-in with `Wants=systemd-time-wait-sync.service` and `After=systemd-time-wait-sync.service`. The manager was reloaded without restarting the existing runner; the time-wait service completed successfully and NTP was already synchronized. This changes only runner startup ordering, not enrollment or other guest services. A future cold guest boot still needs readback to verify the ordering under actual clock skew.
+If the same clock error is confirmed, time has synchronized and the listener remains inactive, check queued work and start the existing service with `sudo -n systemctl start "$unit"`. Confirm a new session and “Listening for Jobs” in diagnostics. On this guest the same enrollment succeeded after sync. No duplicate smoke, token replacement or re-registration was necessary. If another error persists, diagnose that error separately. On 19 December 2026 (ICT), the existing enrolled runner received a systemd unit drop-in with `Wants=systemd-time-wait-sync.service` and `After=systemd-time-wait-sync.service`. The manager was reloaded without restarting the existing runner; the time-wait service completed successfully and NTP was already synchronized. This changes only runner startup ordering, not enrollment or other guest services. The next observed guest boot verified this ordering under clock skew. The guest recovered an old 01:04 UTC timestamp, synchronized at 03:58:40 UTC and listened for jobs at 03:58:50. Two queued releases succeeded. See the [Master Plan](https://github.com/khoa412729/Fundamentals/blob/main/agent-harness/operational/POCO-PRE-UXUI.md#peer-resume) for scope and remaining device checks.
 
 ## Existing Debian builder
 
@@ -43,7 +43,8 @@ The enrolled config is under the private XDG config root in poco-release, with n
 Inspect nonempty files in `~/AI-Workspace/Releases/ci/<full-source-sha>/` including build.log, signed.sha256 and deploy.receipt. Preserve prior receipts privately before writing another. Check the signed APK against the accepted digest and certificate. When fresh device reconciliation is needed, use the **original release commit** in a checkout that contains it:
 
 ```sh
-bash tools/poco-release.sh verify f8d6260f0de825b8fa4dcdc1a71c4c7699ccfb67
+# Example for version 130 only
+bash tools/poco-release.sh verify f8f78f552c481ee8a2ee83ac24e7bab5e721fe5c
 ```
 
 This checks the existing installation and writes verify.receipt without installing. With a missing original checksum, verify compares the surviving signed artifact with installed bytes. Reconcile independent evidence before inferring success. A failed workflow can still have installed successfully, as happened on 128. Never repeat an installation merely to recreate a receipt. See [release history](rebirth.md) and the [current handoff](https://github.com/khoa412729/Fundamentals/blob/main/agent-harness/operational/POCO-PRE-UXUI.md).
