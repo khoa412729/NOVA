@@ -25,12 +25,12 @@ jobs:
         id: readline-cache
         uses: actions/cache/restore@v4
         with:
-          path: termux-packages/.nova-readline-cache
-          key: nova-readline-463d49939b992e4ea5acd12e636c4053fb8b3377-v1
+          path: termux-packages/.poco-readline-cache
+          key: poco-readline-463d49939b992e4ea5acd12e636c4053fb8b3377-v1
       - name: Prefetch Readline from available GNU mirrors
         working-directory: termux-packages
         run: |
-          mkdir -p .nova-readline-cache
+          mkdir -p .poco-readline-cache
           recipe=packages/readline/build.sh
           source "$recipe"
           main=${TERMUX_PKG_VERSION%.*}
@@ -48,29 +48,29 @@ jobs:
             done
             echo "Prefetch unavailable for $relative; upstream downloader will retry."
           }
-          fetch_checked ".nova-readline-cache/readline-$main.tar.gz" "$TERMUX_PKG_SHA256" "readline/readline-$main.tar.gz"
+          fetch_checked ".poco-readline-cache/readline-$main.tar.gz" "$TERMUX_PKG_SHA256" "readline/readline-$main.tar.gz"
           while IFS=' ' read -r number digest; do
-            fetch_checked ".nova-readline-cache/readline_patch_$number.patch" "$digest" "readline/readline-$main-patches/readline${main/./}-$number"
+            fetch_checked ".poco-readline-cache/readline_patch_$number.patch" "$digest" "readline/readline-$main-patches/readline${main/./}-$number"
           done < <(sed -nE 's/^[[:space:]]*PATCH_CHECKSUMS\[([0-9]+)\]=([0-9a-f]{64})$/\1 \2/p' "$recipe")
       - name: Save downloaded Readline sources before compilation
         if: steps.readline-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v4
         with:
-          path: termux-packages/.nova-readline-cache
+          path: termux-packages/.poco-readline-cache
           key: ${{ steps.readline-cache.outputs.cache-primary-key }}
       - name: Build upstream package-builder image
         working-directory: termux-packages
-        run: docker build -t nova-native-builder:463d499 scripts/
+        run: docker build -t poco-native-builder:463d499 scripts/
       - name: Rebuild ARM64 Bionic native packages and dependencies
         working-directory: termux-packages
         env:
-          TERMUX_BUILDER_IMAGE_NAME: nova-native-builder:463d499
+          TERMUX_BUILDER_IMAGE_NAME: poco-native-builder:463d499
         run: |
           # The repository is already mounted by the upstream Docker launcher.
           # Create cache directories as the builder user, not via a nested bind mount.
           ./scripts/run-docker.sh bash -ec '
             mkdir -p "$HOME/.termux-build/readline/cache"
-            cp -a .nova-readline-cache/. "$HOME/.termux-build/readline/cache/"
+            cp -a .poco-readline-cache/. "$HOME/.termux-build/readline/cache/"
             exec ./build-package.sh -a aarch64 -f nodejs-lts ripgrep
           '
       - name: Record build inputs and outputs
@@ -78,16 +78,16 @@ jobs:
         run: |
           mkdir -p ../native-evidence
           git rev-parse HEAD > ../native-evidence/upstream-commit.txt
-          docker image inspect nova-native-builder:463d499 --format '{{.Id}}' > ../native-evidence/builder-image-id.txt
+          docker image inspect poco-native-builder:463d499 --format '{{.Id}}' > ../native-evidence/builder-image-id.txt
           find output -type f -name '*.deb' -print0 | sort -z | xargs -0 -r sha256sum > ../native-evidence/package-sha256.txt
           test -s ../native-evidence/package-sha256.txt
           for file in output/*.deb; do dpkg-deb -f "$file" Package Version Architecture; done > ../native-evidence/package-versions.txt
       - name: Archive candidate packages and build evidence
         run: |
-          tar -czf nova-arm64-upstream-candidate.tar.gz termux-packages/output/*.deb native-evidence/
+          tar -czf poco-arm64-upstream-candidate.tar.gz termux-packages/output/*.deb native-evidence/
       - name: Upload candidate packages without production deployment
         uses: actions/upload-artifact@v4
         with:
-          name: nova-arm64-upstream-candidate
-          path: nova-arm64-upstream-candidate.tar.gz
+          name: poco-arm64-upstream-candidate
+          path: poco-arm64-upstream-candidate.tar.gz
           if-no-files-found: error

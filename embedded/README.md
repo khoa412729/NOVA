@@ -20,9 +20,9 @@ stage=$(mktemp -d)
   apt download ripgrep &&
   dpkg-deb -x ripgrep_*.deb unpack
 )
-export NOVA_RIPGREP="$stage/unpack$PREFIX/bin/rg"
+export POCO_RIPGREP="$stage/unpack$PREFIX/bin/rg"
 python embedded/prepare.py "$stage"
-bash gradlew --offline -PnovaEmbeddedDir="$stage" \
+bash gradlew --offline -PpocoEmbeddedDir="$stage" \
   -Pandroid.aapt2FromMavenOverride="$PREFIX/bin/aapt2" \
   :app:testDebugUnitTest :app:assembleRelease
 ```

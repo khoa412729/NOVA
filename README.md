@@ -2,13 +2,13 @@
 
 POCO (formerly NOVA) brings Android device interaction, application management, perception and job execution into one project. The Android app provides the on-device tools and authenticated local service. The migrated Debian ARM64 workspace adds typed plans, file exchange and virtual displays without a Termux installation.
 
-## Production checkpoint — 18 December 2026
+## Production checkpoint — 19 December 2026
 
-Start with [AGENTS.md](AGENTS.md) and [release recovery](docs/poco-continuous-release.md). [Release 50237734609](https://github.com/khoa412729/POCO/actions/runs/50237734609) installed 5.2.10-poco/129 from f8d6260. The signed and installed APKs matched at 88,609,824 bytes, SHA-256 `150cd9b5064f9c366b720b218665776c8bbf8a4e0d75eaa0cbcfa6a84c82ce06`. This is dated acceptance. Check the current device separately.
+Start with [AGENTS.md](AGENTS.md) and [release recovery](docs/poco-continuous-release.md). [Release 50379852053](https://github.com/khoa412729/POCO/actions/runs/50379852053) installed 5.2.11-poco/130 from f8f78f5, which repairs Debian ADB endpoint synchronization. Independent readback found the signed APK matching the installed bytes and `adb_endpoint_synced=true`. Later documentation-only rebirth pushes rebuilt the same code; one replaced nothing and one lost its runner during build. This is dated acceptance. Check the current device separately.
 
-The package ID, signing identity, existing enrollment and private data paths are preserved for in-place upgrades. The canonical embedded CLI is `poco.cjs` / `$POCO`; older NOVA command and environment names remain compatible during migration. Historical receipts and native library identifiers are not rewritten. The current Debian workspace is `~/AI-Workspace/Runtime/POCO-Agent`.
+The package ID, signing identity, existing enrollment and private data paths are preserved for in-place upgrades. The canonical embedded CLI is `poco.cjs` / `$POCO`; older NOVA command and environment names remain compatible during migration. Historical receipts and native library identifiers are not rewritten. Identifiers deliberately kept for continuity: the device-admin receiver component, notification channel `nova_rdc_pairing`, private state and key files (`.nova-debian/`, `.nova-rdc-*`, `.nova-checkpoint.key`), the guest's legacy `nova-debian-bridge.service`, the signing reference APK and `NOVA_*` environment and `novaEmbeddedDir` fallbacks behind their `POCO_*` names. Renaming persisted state needs a reader that migrates existing files on the device; do not rename them by string replacement. The current Debian workspace is `~/AI-Workspace/Runtime/POCO-Agent`.
 
-Sharp PNG creation, resize and JPEG readback passed on 129. The Android ADB endpoint sync flag remains under investigation. See [runtime knowledge](runtime/RUNTIME-LEARNED.md), [historical acceptance](docs/acceptance/) and [audit history](docs/audits/README.md).
+Sharp PNG creation, resize and JPEG readback passed on 129. On 130 the Android ADB endpoint sync flag reads true; controlled port rotation and cold-boot recovery remain to be exercised. See [runtime knowledge](runtime/RUNTIME-LEARNED.md), [historical acceptance](docs/acceptance/) and [audit history](docs/audits/README.md).
 
 ## Use the Android app
 
