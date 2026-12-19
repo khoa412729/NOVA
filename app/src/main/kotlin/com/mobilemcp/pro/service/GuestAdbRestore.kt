@@ -1,6 +1,7 @@
 package com.mobilemcp.pro.service
 
 import android.content.Context
+import android.os.SystemClock
 import java.security.MessageDigest
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
@@ -20,7 +21,8 @@ import javax.crypto.spec.SecretKeySpec
 internal object GuestAdbRestore {
     const val MAX_AGE_S = 120L
     private const val SKEW_S = 5L
-    private const val SEEN_KEEP = 16
+    private const val SEEN_KEEP = 64
+    private const val IDLE_POLL_MS = 30000L
     private val line = Regex("""([0-9a-f]{32}) ([0-9]{1,12}) ([0-9]{1,12}) ([0-9a-f]{64})""")
 
     data class Request(val id: String, val created: Long, val now: Long, val mac: String)
@@ -46,6 +48,15 @@ internal object GuestAdbRestore {
         else -> "accepted"
     }
 
+    // Accepted IDs stay while their request could still pass the age check, plus a recent cushion
+    // in case the guest clock is set back.
+    fun retainSeen(seen: List<Pair<String, Long>>, now: Long): List<Pair<String, Long>> =
+        seen.filterIndexed { i, (_, created) -> now - created <= MAX_AGE_S || i >= seen.size - SEEN_KEEP }
+
+    fun decodeSeen(raw: String?): List<Pair<String, Long>> = raw.orEmpty().split(',').mapNotNull {
+        Regex("([0-9a-f]{32}):([0-9]{1,12})").matchEntire(it)?.destructured?.let { (id, t) -> id to t.toLong() }
+    }
+
     private fun prefs(c: Context) = c.getSharedPreferences("wireless_adb_connection", Context.MODE_PRIVATE)
 
     private val config = """
@@ -57,12 +68,16 @@ internal object GuestAdbRestore {
     // Claim by rename so that a request is consumed once, whatever its verdict.
     internal val claim = "set -eu\n" + config + "\n" + """
         f="${'$'}cfg/adb-restore.request"
-        [ -f "${'$'}f" ] || exit 3
+        if [ ! -f "${'$'}f" ] || [ -L "${'$'}f" ]; then exit 3; fi
         claim="${'$'}cfg/adb-restore.claim.${'$'}${'$'}"
-        mv "${'$'}f" "${'$'}claim"
+        mv -T -- "${'$'}f" "${'$'}claim"
+        if [ -L "${'$'}claim" ] || [ ! -f "${'$'}claim" ]; then rm -f -- "${'$'}claim"; exit 4; fi
+        line="${'$'}(head -c 256 -- "${'$'}claim" | head -n 1)"
+        rm -f -- "${'$'}claim"
         id=; created=; mac=
-        read -r id created mac < "${'$'}claim" || true
-        rm -f "${'$'}claim"
+        read -r id created mac <<EOF || true
+        ${'$'}line
+        EOF
         printf '%s %s %s %s\n' "${'$'}id" "${'$'}created" "${'$'}(date +%s)" "${'$'}mac"
     """.trimIndent()
 
@@ -73,7 +88,7 @@ internal object GuestAdbRestore {
             umask 077
             tmp="${'$'}(mktemp "${'$'}cfg/adb-restore.ack.XXXXXX")"
             printf 'id=%s\nresult=%s\nnow=%s\n' '$id' '$result' "${'$'}(date +%s)" > "${'$'}tmp"
-            mv "${'$'}tmp" "${'$'}cfg/adb-restore.ack"
+            mv -T -- "${'$'}tmp" "${'$'}cfg/adb-restore.ack"
         """.trimIndent()
     }
 
@@ -83,23 +98,46 @@ internal object GuestAdbRestore {
         }
     }.getOrNull()
 
+    @Volatile private var lastEmptyPoll = 0L
+
+    private fun deliver(c: Context, id: String, result: String): Boolean =
+        exec(c, ack(id, result))?.get("exit_code")?.asInt == 0
+
     fun observe(c: Context) {
-        if (!Connectivity.guestRestoreDelegated(c) || !Connectivity.guestRestoreApplies(c)) return
-        val claimed = exec(c, claim) ?: return
-        if (claimed.get("exit_code")?.asInt != 0) return
-        val request = parse(claimed.get("stdout")?.takeUnless { it.isJsonNull }?.asString)
         val p = prefs(c)
-        val seen = p.getString("guest_restore_seen", "").orEmpty().split(',').filter { it.isNotEmpty() }
+        // An acknowledgement survives a failed delivery; the restore itself is never repeated.
+        p.getString("guest_restore_pending_ack", null)?.split(' ')?.takeIf { it.size == 2 }?.let { (id, result) ->
+            if (runCatching { deliver(c, id, result) }.getOrDefault(false))
+                p.edit().remove("guest_restore_pending_ack").apply()
+        }
+        if (!Connectivity.guestRestoreDelegated(c) || !Connectivity.guestRestoreApplies(c)) return
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastEmptyPoll < IDLE_POLL_MS) return
+        val claimed = exec(c, claim) ?: return
+        when (claimed.get("exit_code")?.asInt) {
+            0 -> lastEmptyPoll = 0L
+            3 -> { lastEmptyPoll = now; return }
+            else -> return
+        }
+        val request = parse(claimed.get("stdout")?.takeUnless { it.isJsonNull }?.asString)
         val token = c.getSharedPreferences("local_pilot", Context.MODE_PRIVATE).getString("token", null)
-        var result = verdict(request, token, seen)
+        val seen = decodeSeen(p.getString("guest_restore_seen", null))
+        var result = verdict(request, token, seen.map { it.first })
         if (result == "accepted") {
-            p.edit().putString("guest_restore_seen", (seen + request!!.id).takeLast(SEEN_KEEP).joinToString(","))
-                .commit()
-            result = Connectivity.handle(c, NativeCapabilities.objectOf("action" to "restore"))
-                .get("last_restore")?.asString?.takeIf { it.matches(Regex("[a-z_]{1,32}")) } ?: "requested"
+            val kept = retainSeen(seen + (request!!.id to request.created), request.now)
+            // Fail closed: never act on a request whose use could not be recorded.
+            result = if (!p.edit().putString("guest_restore_seen",
+                    kept.joinToString(",") { "${it.first}:${it.second}" }).commit()) "persist_failed"
+            else synchronized(Connectivity) {
+                // Delegation can be revoked while the guest shell runs; decide again under its lock.
+                if (!Connectivity.guestRestoreDelegated(c) || !Connectivity.guestRestoreApplies(c)) "not_delegated"
+                else Connectivity.handle(c, NativeCapabilities.objectOf("action" to "restore"))
+                    .get("last_restore")?.asString?.takeIf { it.matches(Regex("[a-z_]{1,32}")) } ?: "requested"
+            }
         }
         val id = request?.id ?: "-"
-        p.edit().putString("guest_restore_last", "$id $result").apply()
-        exec(c, ack(id, result))
+        p.edit().putString("guest_restore_last", "$id $result").putString("guest_restore_pending_ack", "$id $result")
+            .commit()
+        if (deliver(c, id, result)) p.edit().remove("guest_restore_pending_ack").apply()
     }
 }

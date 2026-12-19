@@ -60,6 +60,17 @@ class GuestRestoreTest(unittest.TestCase):
                     # Consumed exactly once; nothing claimed is left behind.
                     self.assertEqual(sorted(p.name for p in cfg.iterdir()), [])
                     self.assertEqual(run(shell, claim, home, folder).returncode, 3)
+                    # A symlinked request is never followed or consumed.
+                    outside = home / "outside"
+                    outside.write_text(f"{RID} {CREATED} {VECTOR}\n")
+                    (cfg / "adb-restore.request").symlink_to(outside)
+                    self.assertEqual(run(shell, claim, home, folder).returncode, 3)
+                    self.assertTrue(outside.is_file())
+                    (cfg / "adb-restore.request").unlink()
+                    # Reads are bounded to one line of at most 256 bytes.
+                    (cfg / "adb-restore.request").write_text("f" * 5000 + "\nsecond line\n")
+                    out = run(shell, claim, home, folder)
+                    self.assertEqual((out.returncode, len(out.stdout.split()[0])), (0, 256))
                     # A malformed request is consumed too, and fails to parse on Android.
                     (cfg / "adb-restore.request").write_text("garbage\n")
                     out = run(shell, claim, home, folder)

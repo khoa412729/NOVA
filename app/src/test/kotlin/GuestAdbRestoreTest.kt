@@ -44,4 +44,18 @@ class GuestAdbRestoreTest {
         for ((rid, result) in listOf("x'; rm -rf ~; '" to "requested", id to "Requested", id to "a b", "" to "expired"))
             assertThrows(IllegalArgumentException::class.java) { GuestAdbRestore.ack(rid, result) }
     }
+
+    @Test fun acceptedIdsOutliveTheirValidityWindow() {
+        val now = created + 1000
+        // Appended in acceptance order, newest last, 10 s apart.
+        val seen = (0 until 70).map { "%032x".format(it) to now - 10L * (69 - it) }
+        assertEquals(seen.drop(6), GuestAdbRestore.retainSeen(seen, now))
+        // Beyond the newest 64, an ID is kept only while it could still pass the age check.
+        val burst = (0 until 80).map { "%032x".format(it) to now - 1L }
+        assertEquals(burst, GuestAdbRestore.retainSeen(burst, now))
+        val kept = GuestAdbRestore.retainSeen(seen, now)
+        assertEquals(kept, GuestAdbRestore.decodeSeen(kept.joinToString(",") { "${it.first}:${it.second}" }))
+        assertEquals(listOf(id to created), GuestAdbRestore.decodeSeen("bad,$id:$created,${id}x:1,:"))
+        assertTrue(GuestAdbRestore.decodeSeen(null).isEmpty())
+    }
 }

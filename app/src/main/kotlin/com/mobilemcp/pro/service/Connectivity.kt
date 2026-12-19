@@ -111,7 +111,10 @@ internal object Connectivity {
             "restore" -> prepare(c, explicit = true)
             "guest_restore" -> {
                 require(args.get("enabled")?.let { it.isJsonPrimitive && it.asJsonPrimitive.isBoolean } == true)
-                prefs(c).edit().putBoolean("guest_restore", args["enabled"].asBoolean).apply()
+                // Same monitor as GuestAdbRestore's final decision, so a revocation is never overtaken.
+                synchronized(this) {
+                    check(prefs(c).edit().putBoolean("guest_restore", args["enabled"].asBoolean).commit())
+                }
             }
             "status" -> Unit
             else -> throw IllegalArgumentException("Unknown connectivity action")
