@@ -1,0 +1,38 @@
+--------- beginning of main
+12-19 07:28:04.790  2326 32116 I POCO_AI_LITERT: backend=CPU nativeLibDir=/data/app/~~OmOjYELE9QTGpli1y-jmTQ==/local.poco.research-l2Hi5uafX5hCcDFuMDh66A==/lib/arm64 contents=[libopencl_probe.so, libLiteRtCompilerPlugin_MediaTek.so, libnnapi_add.so, libLiteRt.so, liblitert_jni.so, libLiteRtDispatch_MediaTek.so, libnnapi_fc.so, libvulkan_probe.so, libLiteRtClGlAccelerator.so]
+12-19 07:28:04.802  2326 32116 I POCO_AI_LITERT: backend=CPU available=[NPU, GPU, CPU] env_ms=12.176693
+12-19 07:28:04.816  2326 32116 I POCO_AI_LITERT: backend=CPU compile_ms=8.351385
+12-19 07:28:04.816  2326 32116 I POCO_AI_LITERT: backend=CPU buffers=1/1
+12-19 07:28:04.816  2326 32116 I POCO_AI_LITERT: backend=CPU run=0 ms=0.131 size=192 max_error=0.0
+12-19 07:28:04.817  2326 32116 I POCO_AI_LITERT: backend=CPU run=1 ms=0.028 size=192 max_error=0.0
+12-19 07:28:04.817  2326 32116 I POCO_AI_LITERT: backend=CPU run=2 ms=0.018769 size=192 max_error=0.0
+12-19 07:28:04.817  2326 32116 I POCO_AI_LITERT: backend=CPU run=3 ms=0.041616 size=192 max_error=0.0
+12-19 07:28:04.817  2326 32116 I POCO_AI_LITERT: backend=CPU run=4 ms=0.017154 size=192 max_error=0.0
+12-19 07:28:04.817  2326 32116 I POCO_AI_LITERT: backend=CPU run=5 ms=0.050385 size=192 max_error=0.0
+12-19 07:28:04.818  2326 32116 I POCO_AI_LITERT: backend=CPU run=6 ms=0.021538 size=192 max_error=0.0
+12-19 07:28:04.818  2326 32116 I POCO_AI_LITERT: backend=CPU run=7 ms=0.015769 size=192 max_error=0.0
+12-19 07:28:04.818  2326 32116 I POCO_AI_LITERT: backend=GPU nativeLibDir=/data/app/~~OmOjYELE9QTGpli1y-jmTQ==/local.poco.research-l2Hi5uafX5hCcDFuMDh66A==/lib/arm64 contents=[libopencl_probe.so, libLiteRtCompilerPlugin_MediaTek.so, libnnapi_add.so, libLiteRt.so, liblitert_jni.so, libLiteRtDispatch_MediaTek.so, libnnapi_fc.so, libvulkan_probe.so, libLiteRtClGlAccelerator.so]
+12-19 07:28:04.820  2326 32116 I POCO_AI_LITERT: backend=GPU available=[NPU, GPU, CPU] env_ms=1.303693
+12-19 07:28:05.151  2326 32116 I POCO_AI_LITERT: backend=GPU compile_ms=330.900923
+12-19 07:28:05.151  2326 32116 I POCO_AI_LITERT: backend=GPU buffers=1/1
+12-19 07:28:05.153  2326 32116 I POCO_AI_LITERT: backend=GPU run=0 ms=1.766462 size=192 max_error=0.0
+12-19 07:28:05.156  2326 32116 I POCO_AI_LITERT: backend=GPU run=1 ms=2.457307 size=192 max_error=0.0
+12-19 07:28:05.157  2326 32116 I POCO_AI_LITERT: backend=GPU run=2 ms=1.074769 size=192 max_error=0.0
+12-19 07:28:05.159  2326 32116 I POCO_AI_LITERT: backend=GPU run=3 ms=1.902769 size=192 max_error=0.0
+12-19 07:28:05.160  2326 32116 I POCO_AI_LITERT: backend=GPU run=4 ms=0.921847 size=192 max_error=0.0
+12-19 07:28:05.164  2326 32116 I POCO_AI_LITERT: backend=GPU run=5 ms=4.089615 size=192 max_error=0.0
+12-19 07:28:05.166  2326 32116 I POCO_AI_LITERT: backend=GPU run=6 ms=0.758769 size=192 max_error=0.0
+12-19 07:28:05.168  2326 32116 I POCO_AI_LITERT: backend=GPU run=7 ms=1.88777 size=192 max_error=0.0
+12-19 07:28:05.180  2326 32116 I POCO_AI_LITERT: backend=NPU nativeLibDir=/data/app/~~OmOjYELE9QTGpli1y-jmTQ==/local.poco.research-l2Hi5uafX5hCcDFuMDh66A==/lib/arm64 contents=[libopencl_probe.so, libLiteRtCompilerPlugin_MediaTek.so, libnnapi_add.so, libLiteRt.so, liblitert_jni.so, libLiteRtDispatch_MediaTek.so, libnnapi_fc.so, libvulkan_probe.so, libLiteRtClGlAccelerator.so]
+12-19 07:28:05.181  2326 32116 I POCO_AI_LITERT: backend=NPU available=[NPU, GPU, CPU] env_ms=1.158461
+12-19 07:28:05.454  2326 32116 I POCO_AI_LITERT: backend=NPU compile_ms=272.437231
+12-19 07:28:05.455  2326 32116 I POCO_AI_LITERT: backend=NPU buffers=1/1
+12-19 07:28:05.457  2326 32116 I POCO_AI_LITERT: backend=NPU run=0 ms=2.123385 size=192 max_error=0.0
+12-19 07:28:05.458  2326 32116 I POCO_AI_LITERT: backend=NPU run=1 ms=0.513615 size=192 max_error=0.0
+12-19 07:28:05.459  2326 32116 I POCO_AI_LITERT: backend=NPU run=2 ms=0.456 size=192 max_error=0.0
+12-19 07:28:05.459  2326 32116 I POCO_AI_LITERT: backend=NPU run=3 ms=0.453846 size=192 max_error=0.0
+12-19 07:28:05.460  2326 32116 I POCO_AI_LITERT: backend=NPU run=4 ms=0.437539 size=192 max_error=0.0
+12-19 07:28:05.460  2326 32116 I POCO_AI_LITERT: backend=NPU run=5 ms=0.454077 size=192 max_error=0.0
+12-19 07:28:05.461  2326 32116 I POCO_AI_LITERT: backend=NPU run=6 ms=0.449846 size=192 max_error=0.0
+12-19 07:28:05.461  2326 32116 I POCO_AI_LITERT: backend=NPU run=7 ms=0.437461 size=192 max_error=0.0
+12-19 07:28:05.465  2326 32116 I POCO_AI_LITERT: LITERT_ALL_DONE
