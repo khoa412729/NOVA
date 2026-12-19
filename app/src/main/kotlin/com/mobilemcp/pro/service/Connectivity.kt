@@ -87,6 +87,13 @@ internal object Connectivity {
         if (result != "rearming") record(c, result)
     }
 
+    // Owner delegation for GuestAdbRestore; off by default.
+    fun guestRestoreDelegated(c: Context) = prefs(c).getBoolean("guest_restore", false)
+    fun guestRestoreApplies(c: Context): Boolean {
+        val state = policy(c)
+        return state.enabled && state.pairedReconnect && state.wifi && state.wireless == false
+    }
+
     @Synchronized fun connected(c: Context) {
         if (phase(c) in setOf("requested", "refresh_requested")) record(c, "verified")
     }
@@ -102,6 +109,10 @@ internal object Connectivity {
                 configure(c, args["enabled"].asBoolean)
             }
             "restore" -> prepare(c, explicit = true)
+            "guest_restore" -> {
+                require(args.get("enabled")?.let { it.isJsonPrimitive && it.asJsonPrimitive.isBoolean } == true)
+                prefs(c).edit().putBoolean("guest_restore", args["enabled"].asBoolean).apply()
+            }
             "status" -> Unit
             else -> throw IllegalArgumentException("Unknown connectivity action")
         }
@@ -117,6 +128,8 @@ internal object Connectivity {
             "last_restore" to phase(c), "auto_reconnect" to state.pairedReconnect,
             "embedded_shell" to state.shell, "native_adb" to WirelessAdb.status(c)["connected"].asBoolean,
             "boot_count" to boot(c),
+            "guest_restore" to guestRestoreDelegated(c),
+            "guest_restore_last" to prefs(c).getString("guest_restore_last", null),
             "bootstrap_event" to pilot.getString("last_bootstrap_event", "unknown"),
             "bootstrap_ms" to pilot.getLong("last_bootstrap_ms", 0))
     }
