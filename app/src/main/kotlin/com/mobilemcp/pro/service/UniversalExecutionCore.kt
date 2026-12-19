@@ -257,7 +257,7 @@ private fun AccessibilityRuntime.executeUi(r:CommandRequest,p:JsonObject):Comman
         val target=frame.targets[p.str("node")]?:return fail("Node not in observation",true)
         val n=targetAt(root,target.path)?:return fail("Node no longer exists",true)
         try{
-            nodeStateError(n,target,actual)?.let { return fail(it,nodeMoved(n,target,actual)) }
+            nodeStateError(n,target,actual)?.let { (reason,moved) -> return fail(reason,moved) }
             systemUiTargetError(actual,action,effect,n.viewIdResourceName)?.let { return fail(it) }
             val label=(n.text?.toString().orEmpty()+" "+n.contentDescription?.toString().orEmpty()).lowercase()
             actionEffectError(action,effect,label)?.let { return fail(it) }

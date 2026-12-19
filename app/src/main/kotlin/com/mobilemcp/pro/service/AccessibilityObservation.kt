@@ -12,7 +12,8 @@ import com.mobilemcp.pro.model.CommandResponse
 import com.mobilemcp.pro.model.ExecutionStatus
 
 // General UI primitives. No unattended loops, no password fields, no lock-screen bypass.
-internal data class UiTarget(val path: List<Int>,val signature: String)
+// state excludes geometry, so movement alone is distinguishable from a changed node.
+internal data class UiTarget(val path: List<Int>,val signature: String,val state: String)
 // Caller-selected observation budgets. Defaults retain the existing latency
 // profile. They are not application admission or authorization decisions.
 internal data class ObservationBudget(val maxDepth:Int=96,val maxVisited:Int=6000,
@@ -150,6 +151,10 @@ internal fun AccessibilityRuntime.signature(n:AccessibilityNodeInfo):String {
         b.flattenToString(),n.isEnabled,n.isVisibleToUser,n.isChecked,n.isSelected,n.isFocused,
         n.textSelectionStart,n.textSelectionEnd,n.isShowingHintText).joinToString("|"))
 }
+internal fun AccessibilityRuntime.nodeState(n:AccessibilityNodeInfo):String =
+    hashUi(listOf(n.className,n.viewIdResourceName,n.text,n.contentDescription,n.hintText,
+        n.isEnabled,n.isVisibleToUser,n.isChecked,n.isSelected,n.isFocused,
+        n.textSelectionStart,n.textSelectionEnd,n.isShowingHintText).joinToString("|"))
 internal fun AccessibilityRuntime.snapshot(
     window: UiWindow, includeText: Boolean, budget: ObservationBudget,
     started: Long = SystemClock.elapsedRealtime()
@@ -181,7 +186,7 @@ internal fun AccessibilityRuntime.snapshot(
             val hint=n.hintText?.toString().orEmpty()
             if(text.isNotBlank() || desc.isNotBlank() || hint.isNotBlank() || n.isClickable || n.isEditable || n.isScrollable || n.isLongClickable) {
                 val id="n"+targets.size
-                val sig=signature(n);targets[id]=UiTarget(path,sig);signatures.add(path.joinToString(".")+sig)
+                val sig=signature(n);targets[id]=UiTarget(path,sig,nodeState(n));signatures.add(path.joinToString(".")+sig)
                 nodes.add(JsonObject().apply {
                     addProperty("id",id);addProperty("class",n.className?.toString().orEmpty())
                     if(includeText) {
