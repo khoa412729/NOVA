@@ -1,6 +1,8 @@
 """POCO connection evidence and repair of the existing paired Debian ADB route."""
 import argparse
 import contextlib
+import hashlib
+import hmac
 import ipaddress
 import json
 import os
@@ -8,6 +10,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 import time
+import uuid
 
 BASE = Path(__file__).resolve().parent
 
@@ -117,6 +120,65 @@ def paired_target(config=None, native=None):
     raise RuntimeError("Paired device unavailable. Refresh the address from POCO with exec-android and poco_connect.py --connect.")
 
 
+def restore_mac(token, rid, created):
+    """Must match GuestAdbRestore.mac on Android."""
+    message = f"poco-adb-restore|{rid}|{created}".encode()
+    return hmac.new(token.encode(), message, hashlib.sha256).hexdigest()
+
+
+def read_ack(config):
+    try:
+        fields = dict(line.split("=", 1) for line in (config / "adb-restore.ack").read_text().splitlines()
+                      if "=" in line)
+    except OSError:
+        return None
+    return fields
+
+
+def request_restore(config=None, token=None, timeout=90, clock=time.time, sleep=time.sleep):
+    """Ask POCO, over its guest observation, to re-enable Wireless debugging.
+
+    Effective only if the owner delegated guest_restore in POCO. Writes one
+    signed, single-use request, then waits for POCO's acknowledgement and the
+    enrolled device to answer again over ADB.
+    """
+    config = config or config_dir()
+    serial = (config / "device.serial").read_text().strip()
+    if not serial:
+        raise ValueError("Missing paired device identity")
+    if any(matched(t, serial) for t in connected_devices()):
+        return {"state": "ALREADY_CONNECTED"}
+    token = token or (BASE / "droidpilot.token").read_text().strip()
+    rid, created = uuid.uuid4().hex, int(clock())
+    with tempfile.NamedTemporaryFile(mode="w", dir=config, prefix=".adb-restore.", delete=False) as f:
+        os.fchmod(f.fileno(), 0o600)
+        f.write(f"{rid} {created} {restore_mac(token, rid, created)}\n")
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(f.name, config / "adb-restore.request")
+    deadline = time.monotonic() + timeout
+    ack = None
+    while time.monotonic() < deadline:
+        ack = read_ack(config)
+        if ack and ack.get("id") == rid:
+            break
+        sleep(1)
+    else:
+        return {"state": "NO_ACK", "id": rid}
+    if ack.get("result") not in ("requested", "refresh_requested", "verified"):
+        return {"state": "REJECTED", "id": rid, "result": ack.get("result")}
+    while time.monotonic() < deadline:
+        for target in connected_devices():
+            if matched(target, serial):
+                return {"state": "CONNECTED", "id": rid, "result": ack["result"]}
+        cached = config / "device.endpoint"
+        saved = endpoint(cached.read_text().strip()) if cached.is_file() else None
+        if saved:
+            adb_output("connect", saved)
+        sleep(2)
+    return {"state": "ACKNOWLEDGED_NOT_CONNECTED", "id": rid, "result": ack["result"]}
+
+
 @contextlib.contextmanager
 def android_client(target, runtime=BASE, timeout=20):
     # Reuse the authenticated companion without a new TCP listener or copying its token.
@@ -186,6 +248,12 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--connect", action="store_true", help="Reconcile the previously paired Debian ADB endpoint")
     parser.add_argument("--restore", action="store_true", help="Request the Android device's configured Wireless ADB recovery")
+    parser.add_argument("--request-restore", action="store_true",
+                        help="Without ADB: ask POCO via the guest to re-enable Wireless debugging (owner-delegated)")
     args = parser.parse_args()
+    if args.request_restore:
+        result = request_restore()
+        print(json.dumps(result))
+        raise SystemExit(0 if result["state"] in ("CONNECTED", "ALREADY_CONNECTED") else 1)
     with Session() as session:
         print(json.dumps(inspect(session.call, repair=args.connect, restore=args.restore)))

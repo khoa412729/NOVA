@@ -38,6 +38,8 @@ If the same clock error is confirmed, time has synchronized and the listener rem
 
 The enrolled config is under the private XDG config root in poco-release, with nova-release fallback. For initial enrollment only, `bash tools/poco-release.sh setup` prompts locally for the existing keystore password and Android pairing and connection details. Preserve working enrollment. Use native discovery and paired Debian serial verification for rotating ports. Inspect the cached endpoint and Android sync flag independently.
 
+Turning Wireless debugging off from Debian is recorded as owner intent and stays off; to rotate the port, run off and on in one detached Android shell. When the owner has delegated it (`connectivity` action `guest_restore` with `enabled`, shown as `guest_restore` in the status), `python3 poco_connect.py --request-restore` in the companion writes one HMAC-signed request. POCO claims it on its next guest observation, rejects replayed, expired (over 120 s on the guest clock) or unsigned requests, requests Wireless debugging and writes `adb-restore.ack`. The command then waits for the enrolled device over ADB.
+
 ## Lost receipt or interrupted install
 
 Inspect nonempty files in `~/AI-Workspace/Releases/ci/<full-source-sha>/` including build.log, signed.sha256 and deploy.receipt. Preserve prior receipts privately before writing another. Check the signed APK against the accepted digest and certificate. When fresh device reconciliation is needed, use the **original release commit** in a checkout that contains it:

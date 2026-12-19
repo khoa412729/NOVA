@@ -201,9 +201,11 @@ private fun AccessibilityRuntime.observeWindow(id: String?, p: JsonObject, pkg: 
 private fun AccessibilityRuntime.executeUi(r:CommandRequest,p:JsonObject):CommandResponse {
     val id=r.id
     // Only paths that have not called Android may issue this receipt.
-    fun fail(s:String)=CommandResponse(id,false,JsonObject().apply{
+    // stale_target marks only a target that moved or refreshed since its observation.
+    fun fail(s:String,stale:Boolean=false)=CommandResponse(id,false,JsonObject().apply{
         addProperty("action_dispatched",false)
         addProperty("code","UI_PRECONDITION_FAILED")
+        if(stale)addProperty("stale_target",true)
     },s)
     val display=automationDisplay(p) ?: return fail("No isolated display session")
     val pkg=p.str("package")
@@ -226,9 +228,9 @@ private fun AccessibilityRuntime.executeUi(r:CommandRequest,p:JsonObject):Comman
         val navigation=isNavigationAction(action)
         platformInteractionError(actual,action,effect,capture)?.let { return fail(it) }
         if(pkg.isBlank())return fail("Target package required for interaction")
-        val frame = observations[display]?.first ?: return fail("Target observation changed")
-        observationMismatch(frame,p.str("snapshot"),actual,root.windowId)?.let { return fail(it) }
-        geometryMismatch(frame,window.geometry.json(gson).toString())?.let { return fail(it) }
+        val frame = observations[display]?.first ?: return fail("Target observation changed",true)
+        observationMismatch(frame,p.str("snapshot"),actual,root.windowId)?.let { return fail(it,true) }
+        geometryMismatch(frame,window.geometry.json(gson).toString())?.let { return fail(it,true) }
         sensitiveFrameError(frame)?.let { return fail(it) }
         if(capture){
             val fresh=stableObservation(display,window.geometry,
@@ -252,10 +254,10 @@ private fun AccessibilityRuntime.executeUi(r:CommandRequest,p:JsonObject):Comman
             observations.remove(display)
             return answer
         }
-        val target=frame.targets[p.str("node")]?:return fail("Node not in observation")
-        val n=targetAt(root,target.path)?:return fail("Node no longer exists")
+        val target=frame.targets[p.str("node")]?:return fail("Node not in observation",true)
+        val n=targetAt(root,target.path)?:return fail("Node no longer exists",true)
         try{
-            nodeStateError(n,target,actual)?.let { return fail(it) }
+            nodeStateError(n,target,actual)?.let { (reason,moved) -> return fail(reason,moved) }
             systemUiTargetError(actual,action,effect,n.viewIdResourceName)?.let { return fail(it) }
             val label=(n.text?.toString().orEmpty()+" "+n.contentDescription?.toString().orEmpty()).lowercase()
             actionEffectError(action,effect,label)?.let { return fail(it) }

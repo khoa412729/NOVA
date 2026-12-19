@@ -56,9 +56,9 @@ internal class NativeJobEngine private constructor(
     private val active=HashSet<String>()
     private val cancelled=HashSet<String>()
     private val gson = Gson()
-    private class Stop(val code: String): RuntimeException(code)
+    private class Stop(val code: String, val detail: String? = null): RuntimeException(code)
     private data class Found(val frame: JsonObject, val node: JsonObject)
-    private data class Stats(var observations: Int = 0, var eventWakes: Int = 0)
+    private data class Stats(var observations: Int = 0, var eventWakes: Int = 0, var staleRetries: Int = 0)
 
     private fun obj(vararg entries: Pair<String, Any?>): JsonObject =
         gson.toJsonTree(entries.toMap()).asJsonObject
@@ -186,17 +186,20 @@ internal class NativeJobEngine private constructor(
             write(id,fresh); active.add(id); fresh
         }
         var dispatched=false
+        var stepStats:Stats?=null
         try {
             for((i,s) in steps.withIndex()) {
                 dispatched=false
                 val kind=jobStr(s,"action")!!
                 val post=jobChild(s,"post")
                 val until=stepDeadline(deadline,s)
-                val stats=Stats(); val t=SystemClock.elapsedRealtime()
+                val stats=Stats(); val t=SystemClock.elapsedRealtime(); stepStats=stats
                 check(id,until)
                 r.addProperty("phase","PREPARED"); r.addProperty("active_step",i);save(id,r)
                 if(!deviceUnlocked()) throw Stop("ANDROID_LOCKED")
-                if(kind!="assert") {
+                // A pre-dispatch rejection of a target that moved after its observation
+                // (e.g. an opening transition) is re-observed within the step deadline.
+                while(kind!="assert") {
                     val params: JsonObject
                     val command: String
                     if(kind=="open") {
@@ -232,17 +235,24 @@ internal class NativeJobEngine private constructor(
                         if(result.data?.get("action_dispatched")?.asBoolean == false) {
                             dispatched=false
                             r.addProperty("phase","PREPARED")
-                            throw Stop(jobStr(result.data,"code") ?: "ACTION_REJECTED")
+                            if(jobRetryStaleTarget(kind,result,until-SystemClock.elapsedRealtime())) {
+                                stats.staleRetries++
+                                save(id,r)
+                                continue
+                            }
+                            throw Stop(jobStr(result.data,"code") ?: "ACTION_REJECTED",result.error)
                         }
-                        throw Stop("ACTION_REJECTED_OR_UNCERTAIN")
+                        throw Stop("ACTION_REJECTED_OR_UNCERTAIN",result.error)
                     }
                     if(kind!="open" && jobStr(result.data ?: JsonObject(),"performed")!=kind) throw Stop("DISPATCH_ACK_MISSING")
                     r.addProperty("phase","AWAITING_POST");save(id,r)
+                    break
                 }
                 waitFor(id,post,null,until,stats)
                 r.getAsJsonArray("receipts").add(obj("step" to i,"action" to kind,"post_observed" to true,
                     "dispatch_ack" to (kind!="assert"),"elapsed_ms" to (SystemClock.elapsedRealtime()-t),
-                    "observations" to stats.observations,"event_wakes" to stats.eventWakes))
+                    "observations" to stats.observations,"event_wakes" to stats.eventWakes,
+                    "stale_retries" to stats.staleRetries))
                 r.addProperty("next_step",i+1);r.remove("active_step");r.addProperty("phase","VERIFIED")
                 if(i==steps.lastIndex)r.addProperty("state","DONE")
                 save(id,r)
@@ -253,6 +263,8 @@ internal class NativeJobEngine private constructor(
             val reason=if(e is Stop) e.code else if(e is InterruptedException) "CANCELLED" else if(e is java.util.concurrent.TimeoutException) "DEADLINE" else "ENGINE_ERROR"
             r.addProperty("state",if(dispatched) "OUTCOME_UNCERTAIN" else if(reason=="CANCELLED") "CANCELLED" else "FAILED")
             r.addProperty("reason",reason)
+            (e as? Stop)?.detail?.let { r.addProperty("detail",it.take(200)) }
+            stepStats?.takeIf { it.staleRetries > 0 }?.let { r.addProperty("stale_retries",it.staleRetries) }
         } finally {
             synchronized(monitor) {
                 r.addProperty("elapsed_ms",SystemClock.elapsedRealtime()-started)

@@ -212,6 +212,7 @@ internal object VmStartup {
             if(result.get("exit_code")?.asInt==0) {
                 stage="ready"
                 syncAdbEndpoint(c)
+                GuestAdbRestore.observe(c)
                 // Closing the last error tab may stop the live VM. Keep the
                 // healthy guest and its jobs alive; recover the owned tab only
                 // through start() once the system launcher is no longer active.

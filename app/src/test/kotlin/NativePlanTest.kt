@@ -39,4 +39,27 @@ class NativePlanTest {
         plan.getAsJsonArray("steps")[0].asJsonObject.getAsJsonObject("post").remove("display_id")
         assertEquals(1,jobValidate(plan).size)
     }
+
+    @Test fun onlyAMovedTargetIsReobservedBeforeDispatch() {
+        fun rejected(data: String?) = com.mobilemcp.pro.model.CommandResponse(
+            null, false, data?.let { obj(it) }, "Node changed")
+        val moved = rejected("""{"action_dispatched":false,"code":"UI_PRECONDITION_FAILED","stale_target":true}""")
+        assertTrue(jobRetryStaleTarget("set_text", moved, 1000))
+        assertTrue(jobRetryStaleTarget("click", moved, 1000))
+        // Opening an app, too little time, or any other precondition is final.
+        assertFalse(jobRetryStaleTarget("open", moved, 1000))
+        assertFalse(jobRetryStaleTarget("set_text", moved, STALE_RETRY_MARGIN_MS))
+        assertFalse(jobRetryStaleTarget("set_text",
+            rejected("""{"action_dispatched":false,"code":"UI_PRECONDITION_FAILED"}"""), 1000))
+        // Disabled, sensitive or invisible targets carry no stale flag; an uncertain
+        // or acknowledged dispatch is never repeated, whatever its flags say.
+        assertFalse(jobRetryStaleTarget("set_text", rejected("""{"stale_target":true}"""), 1000))
+        assertFalse(jobRetryStaleTarget("set_text",
+            rejected("""{"action_dispatched":true,"stale_target":true}"""), 1000))
+        assertFalse(jobRetryStaleTarget("set_text",
+            rejected("""{"action_dispatched":"false","stale_target":"true"}"""), 1000))
+        assertFalse(jobRetryStaleTarget("set_text", rejected(null), 1000))
+        assertFalse(jobRetryStaleTarget("set_text", com.mobilemcp.pro.model.CommandResponse(
+            null, true, obj("""{"action_dispatched":false,"stale_target":true}""")), 1000))
+    }
 }

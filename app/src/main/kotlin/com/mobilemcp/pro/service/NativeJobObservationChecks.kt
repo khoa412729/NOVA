@@ -1,6 +1,7 @@
 package com.mobilemcp.pro.service
 
 import com.google.gson.*
+import com.mobilemcp.pro.model.CommandResponse
 
 /** Existing observation and selector matching. */
 internal fun jobActualText(n: JsonObject): String? =
@@ -23,4 +24,14 @@ internal fun jobMatching(frame: JsonObject, sel: JsonObject, actionable: String?
         (actionable!="click" || jobBool(n,"clickable")==true) &&
         (actionable!="set_text" || jobBool(n,"editable")==true)
     }
+}
+
+/** Re-observe only an explicit pre-dispatch rejection of a target that moved since its observation. */
+internal const val STALE_RETRY_MARGIN_MS = 250L
+private fun JsonObject.flag(key: String): Boolean? =
+    get(key)?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isBoolean }?.asBoolean
+internal fun jobRetryStaleTarget(kind: String, result: CommandResponse, remainingMs: Long): Boolean {
+    val data = result.data ?: return false
+    return kind != "open" && !result.success && data.flag("action_dispatched") == false &&
+        data.flag("stale_target") == true && remainingMs > STALE_RETRY_MARGIN_MS
 }

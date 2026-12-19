@@ -9,5 +9,10 @@ internal fun geometryMismatch(frame:UiFrame,geometry:String):String? =
     if(frame.geometry!=geometry) "Window geometry changed" else null
 internal fun gestureFrameError(frame:UiFrame,fresh:UiFrame):String? =
     if(!fresh.complete||fresh.sensitive||!frame.complete||fresh.fingerprint!=frame.fingerprint) "Screen changed or incomplete" else null
-internal fun AccessibilityRuntime.nodeStateError(n:Node,target:UiTarget,actual:String):String? =
-    if(!n.refresh()||sensitive(n)||!n.isVisibleToUser||!n.isEnabled||n.packageName?.toString()!=actual||signature(n)!=target.signature) "Node changed" else null
+/** One refresh. Null when current; otherwise the rejection and whether the node only moved. */
+internal fun AccessibilityRuntime.nodeStateError(n:Node,target:UiTarget,actual:String):Pair<String,Boolean>? {
+    if(!n.refresh()||sensitive(n)||!n.isVisibleToUser||!n.isEnabled||n.packageName?.toString()!=actual)
+        return "Node changed" to false
+    if(signature(n)==target.signature) return null
+    return "Node changed" to (nodeState(n)==target.state)
+}
