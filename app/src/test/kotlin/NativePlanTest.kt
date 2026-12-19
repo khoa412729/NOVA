@@ -39,4 +39,13 @@ class NativePlanTest {
         plan.getAsJsonArray("steps")[0].asJsonObject.getAsJsonObject("post").remove("display_id")
         assertEquals(1,jobValidate(plan).size)
     }
+
+    @Test fun onlyAMovedTargetIsReobservedBeforeDispatch() {
+        for (moved in listOf("Node changed", "Node no longer exists", "Node not in observation",
+                "Target observation changed", "Window geometry changed", "Screen changed or incomplete"))
+            assertTrue(moved, jobStaleTarget(moved))
+        for (final in listOf(null, "Editable target required", "Focused editor required",
+                "No isolated display session", "Requested window unavailable", "Confirmation required"))
+            assertFalse(final.toString(), jobStaleTarget(final))
+    }
 }

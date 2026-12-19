@@ -24,3 +24,9 @@ internal fun jobMatching(frame: JsonObject, sel: JsonObject, actionable: String?
         (actionable!="set_text" || jobBool(n,"editable")==true)
     }
 }
+
+/** Pre-dispatch rejections of a target that moved or refreshed after it was observed. */
+internal const val STALE_RETRY_MARGIN_MS = 250L
+private val jobStaleTargetErrors = setOf("Node changed", "Node no longer exists", "Node not in observation",
+    "Target observation changed", "Window geometry changed", "Screen changed or incomplete")
+internal fun jobStaleTarget(error: String?): Boolean = error in jobStaleTargetErrors
