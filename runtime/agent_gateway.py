@@ -196,7 +196,8 @@ def stable_screen(c,pkg,include_text=False):
     for _ in range(12):
         f=a.observe(include_text);g=f.get("geometry",{})
         key=(f["window"],g,len(f["nodes"]))
-        if rt.geometry_valid(f) and key==prev:
+        valid=rt.geometry_valid(f)
+        if valid and key==prev:
             return f
         prev=key if valid else None;time.sleep(.2)
     raise RuntimeError("Accessible stable screen not verified")

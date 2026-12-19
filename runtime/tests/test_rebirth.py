@@ -197,3 +197,17 @@ class RebirthTests(unittest.TestCase):
         done=ga.advance(None,task,fresh,path,dispatch=dispatch,gate=lambda *_:True)
         self.assertEqual(done["state"],"DONE")
         self.assertEqual(calls,["interaction_status","inspect_app"])
+
+    def test_stable_screen_waits_through_a_changing_first_frame(self):
+        geometry={"window_bounds_verified":True,"display_id":0,"window_bounds":[0,0,720,1280],"display_size":[720,1280]}
+        def frame(window,count):
+            return {"window":window,"geometry":dict(geometry),"nodes":[{"id":i} for i in range(count)]}
+        frames=[frame("w",3),frame("w",4),frame("w",4)]
+        class Fake:
+            def __init__(self):self.frame=frame("w",2)
+            def observe(self,include_text=False):
+                self.frame=frames.pop(0);return self.frame
+        with patch.object(gw.rt,"open_app",lambda pkg,c,include_text=False:Fake()),patch.object(gw.time,"sleep",lambda _:None):
+            f=gw.stable_screen(lambda action:{"package":"com.example"},"com.example")
+        self.assertEqual(len(f["nodes"]),4)
+        self.assertEqual(frames,[])
