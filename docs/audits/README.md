@@ -23,3 +23,19 @@ After each audit, save a separate Markdown record in this directory and update t
 ChatGPT analyzes and verifies; Codex executes technical changes; the user decides product goals and scope.
 
 The first two records are reconstructed from the actual Audit I/II conversation and tool results on 2026-12-15. They are not newly executed audits. Audits III–VII contain new live evidence; Audit VIII consolidates findings and rechecks the live baseline. No implementation work was performed to create this archive.
+
+
+## POCO Local Intelligence research (living evidence index)
+
+- [Local Intelligence evidence map — 19 Dec 2026](2026-12-19-POCO-Local-Intelligence-Evidence-Map.md): hardware capability map, on-device services, model/backend compatibility, empirical benchmark, resource observations, integration alternatives, blockers and autonomy evidence.
+- [Native accelerator execution](2026-12-19-POCO-Native-Acceleration-Research.md)
+- [AICore empirical followup](2026-12-17-POCO-AICore-Empirical-Followup.md)
+- [Android & Xiaomi intelligence](2026-12-19-POCO-Android-Intelligence-Research.md)
+- [Custom LLM comparison](2026-12-19-POCO-Custom-LLM-Comparison.md)
+- [AICore Agent & memory](2026-12-19-POCO-AICore-Agent-Memory-Research.md)
+- [Local RAG](2026-12-19-POCO-Local-RAG-Research.md)
+- [Persistence, multimodal, Decisions](2026-12-19-POCO-Persistence-Multimodal-Decisions.md)
+- [LiteRT native CPU/GPU/NPU](2026-12-19-POCO-LiteRT-Native-Research.md)
+- [LiteRT-LM native CPU/GPU & AVF](2026-12-19-POCO-LiteRT-LM-Native-Research.md)
+
+Research-only checkpoint; continued experiments do not imply adopting any backend for production.
