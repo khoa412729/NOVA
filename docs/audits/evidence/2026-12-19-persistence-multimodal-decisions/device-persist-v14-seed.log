@@ -1,0 +1,18 @@
+--------- beginning of main
+12-19 07:04:07.620 21861  9504 I POCO_AI_PERSIST: phase=seed pid=21861
+12-19 07:04:07.642 21861  9504 I POCO_AI_PERSIST: persisted index expected=18 count=18 verified=18 failures={} no_reindex=true
+12-19 07:04:07.648 21861  9504 I POCO_AI_PERSIST: persisted vector hit=RK12 score=1.0
+12-19 07:04:07.648 21861  9504 I POCO_AI_PERSIST: persisted vector hit=RK15 score=0.7844878435134888
+12-19 07:04:07.648 21861  9504 I POCO_AI_PERSIST: persisted vector hit=RK10 score=0.7828632593154907
+12-19 07:04:07.648 21861  9504 I POCO_AI_PERSIST: persisted query ms=6
+12-19 07:04:07.710 21861  9518 I POCO_AI_PERSIST: session store read bytes=0
+12-19 07:04:07.711 21861  9504 I POCO_AI_PERSIST: history before=0
+12-19 07:04:13.469 21861  9504 I POCO_AI_PERSIST: session partial=true text=ACK ms=5759
+12-19 07:04:13.474 21861  9504 I POCO_AI_PERSIST: session partial=false text=ACK ms=5763
+12-19 07:04:13.509 21861  9518 I POCO_AI_PERSIST: session store write bytes=686
+12-19 07:04:13.512 21861  9504 I POCO_AI_PERSIST: history after=2 total_ms=5801
+12-19 07:04:13.512 21861  9504 I POCO_AI_PERSIST: session phase=seed correct=true
+12-19 07:04:13.581 21861  9504 I POCO_AI_PERSIST: image model=nano-v4-fast
+12-19 07:04:18.805 21861  9504 I POCO_AI_PERSIST: image case=0 output=Save report,ERROR ms=5223
+12-19 07:04:20.036 21861  9504 I POCO_AI_PERSIST: image case=1 output=Save report ms=1230
+12-19 07:04:20.039 21861  9504 I POCO_AI_PERSIST: PERSIST_ALL_DONE
