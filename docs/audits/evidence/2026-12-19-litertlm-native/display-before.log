@@ -1,0 +1,12 @@
+before state mWakefulness=Dozing
+display 159
+Starting: Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] cmp=local.poco.research/.LiteRtLmProbe }
+Status: ok
+LaunchState: COLD
+Activity: local.poco.research/.LiteRtLmProbe
+TotalTime: 560
+WaitTime: 563
+Complete
+display target verified True physical unchanged True
+PID 15297
+--------- beginning of main

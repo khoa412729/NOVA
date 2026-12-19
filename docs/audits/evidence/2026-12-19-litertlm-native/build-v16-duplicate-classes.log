@@ -1,0 +1,68 @@
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.5/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+
+> Configure project :app
+WARNING: The option setting 'android.aapt2FromMavenOverride=/home/droid/AI-Workspace/Environments/bin/aapt2' is experimental.
+Checking the license for package Android SDK Platform-Tools in /home/droid/AI-Workspace/Environments/android-sdk/licenses
+Warning: License for package Android SDK Platform-Tools not accepted.
+WARNING: platform-tools package is not installed. Please accept the installation licence to continue
+
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preDebugBuild UP-TO-DATE
+> Task :app:mergeDebugNativeDebugMetadata NO-SOURCE
+> Task :app:javaPreCompileDebug UP-TO-DATE
+> Task :app:checkDebugAarMetadata UP-TO-DATE
+> Task :app:generateDebugResValues UP-TO-DATE
+> Task :app:mapDebugSourceSetPaths UP-TO-DATE
+> Task :app:generateDebugResources UP-TO-DATE
+> Task :app:mergeDebugResources UP-TO-DATE
+> Task :app:packageDebugResources UP-TO-DATE
+> Task :app:parseDebugLocalResources UP-TO-DATE
+> Task :app:createDebugCompatibleScreenManifests
+> Task :app:extractDeepLinksDebug UP-TO-DATE
+
+> Task :app:processDebugMainManifest
+[com.google.ai.edge.litert:litert:2.5.0] /home/droid/AI-Workspace/Environments/gradle-home/caches/transforms-3/816acd179155eaec26dea2c2c40045ab/transformed/litert-2.5.0/AndroidManifest.xml Warning:
+	Namespace 'com.google.ai.edge.litert.impl' is used in multiple modules and/or libraries: com.google.ai.edge.litert:litert:2.5.0, com.google.ai.edge.litert:litert-ynnpack:2.5.0. Please ensure that all modules and libraries have a unique namespace. For more information, See https://developer.android.com/studio/build/configure-app-module#set-namespace
+
+> Task :app:processDebugManifest
+> Task :app:mergeDebugShaders UP-TO-DATE
+> Task :app:compileDebugShaders NO-SOURCE
+> Task :app:generateDebugAssets UP-TO-DATE
+> Task :app:mergeDebugAssets UP-TO-DATE
+> Task :app:compressDebugAssets UP-TO-DATE
+> Task :app:desugarDebugFileDependencies UP-TO-DATE
+> Task :app:processDebugJavaRes NO-SOURCE
+> Task :app:processDebugManifestForPackage
+> Task :app:checkDebugDuplicateClasses FAILED
+> Task :app:mergeDebugJavaResource
+> Task :app:processDebugResources
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':app:checkDebugDuplicateClasses'.
+> A failure occurred while executing com.android.build.gradle.internal.tasks.CheckDuplicatesRunnable
+   > Duplicate class org.tensorflow.lite.DataTypeUtils found in modules litert-2.5.0-runtime (com.google.ai.edge.litert:litert:2.5.0) and litert-ynnpack-2.5.0-runtime (com.google.ai.edge.litert:litert-ynnpack:2.5.0)
+     Duplicate class org.tensorflow.lite.DataTypeUtils$1 found in modules litert-2.5.0-runtime (com.google.ai.edge.litert:litert:2.5.0) and litert-ynnpack-2.5.0-runtime (com.google.ai.edge.litert:litert-ynnpack:2.5.0)
+     Duplicate class org.tensorflow.lite.Interpreter found in modules litert-2.5.0-runtime (com.google.ai.edge.litert:litert:2.5.0) and litert-ynnpack-2.5.0-runtime (com.google.ai.edge.litert:litert-ynnpack:2.5.0)
+     Duplicate class org.tensorflow.lite.Interpreter$Options found in modules litert-2.5.0-runtime (com.google.ai.edge.litert:litert:2.5.0) and litert-ynnpack-2.5.0-runtime (com.google.ai.edge.litert:litert-ynnpack:2.5.0)
+     Duplicate class org.tensorflow.lite.InterpreterFactoryImpl found in modules litert-2.5.0-runtime (com.google.ai.edge.litert:litert:2.5.0) and litert-ynnpack-2.5.0-runtime (com.google.ai.edge.litert:litert-ynnpack:2.5.0)
+     Duplicate class org.tensorflow.lite.InterpreterImpl found in modules litert-2.5.0-runtime (com.google.ai.edge.litert:litert:2.5.0) and litert-ynnpack-2.5.0-runtime (com.google.ai.edge.litert:litert-ynnpack:2.5.0)
+     Duplicate class org.tensorflow.lite.InterpreterImpl$Options found in modules litert-2.5.0-runtime (com.google.ai.edge.litert:litert:2.5.0) and litert-ynnpack-2.5.0-runtime (com.google.ai.edge.litert:litert-ynnpack:2.5.0)
+     Duplicate class org.tensorflow.lite.NativeInterpreterWrapper found in modules litert-2.5.0-runtime (com.google.ai.edge.litert:litert:2.5.0) and litert-ynnpack-2.5.0-runtime (com.google.ai.edge.litert:litert-ynnpack:2.5.0)
+     Duplicate class org.tensorflow.lite.NativeInterpreterWrapperExperimental found in modules litert-2.5.0-runtime (com.google.ai.edge.litert:litert:2.5.0) and litert-ynnpack-2.5.0-runtime (com.google.ai.edge.litert:litert-ynnpack:2.5.0)
+     Duplicate class org.tensorflow.lite.NativeSignatureRunnerWrapper found in modules litert-2.5.0-runtime (com.google.ai.edge.litert:litert:2.5.0) and litert-ynnpack-2.5.0-runtime (com.google.ai.edge.litert:litert-ynnpack:2.5.0)
+     Duplicate class org.tensorflow.lite.TensorImpl found in modules litert-2.5.0-runtime (com.google.ai.edge.litert:litert:2.5.0) and litert-ynnpack-2.5.0-runtime (com.google.ai.edge.litert:litert-ynnpack:2.5.0)
+     Duplicate class org.tensorflow.lite.package-info found in modules litert-2.5.0-runtime (com.google.ai.edge.litert:litert:2.5.0) and litert-ynnpack-2.5.0-runtime (com.google.ai.edge.litert:litert-ynnpack:2.5.0)
+     
+     Go to the documentation to learn how to <a href="d.android.com/r/tools/classpath-sync-errors">Fix dependency resolution errors</a>.
+
+* Try:
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+> Run with --scan to get full insights.
+> Get more help at https://help.gradle.org.
+
+BUILD FAILED in 1m 15s
+19 actionable tasks: 7 executed, 12 up-to-date

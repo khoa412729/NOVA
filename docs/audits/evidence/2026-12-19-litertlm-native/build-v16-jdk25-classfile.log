@@ -1,0 +1,108 @@
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.5/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+
+> Configure project :app
+WARNING: The option setting 'android.aapt2FromMavenOverride=/home/droid/AI-Workspace/Environments/bin/aapt2' is experimental.
+Checking the license for package Android SDK Platform-Tools in /home/droid/AI-Workspace/Environments/android-sdk/licenses
+Warning: License for package Android SDK Platform-Tools not accepted.
+WARNING: platform-tools package is not installed. Please accept the installation licence to continue
+
+> Task :app:preBuild UP-TO-DATE
+> Task :app:preDebugBuild UP-TO-DATE
+> Task :app:mergeDebugNativeDebugMetadata NO-SOURCE
+> Task :app:javaPreCompileDebug UP-TO-DATE
+> Task :app:checkDebugAarMetadata UP-TO-DATE
+> Task :app:generateDebugResValues UP-TO-DATE
+> Task :app:mapDebugSourceSetPaths UP-TO-DATE
+> Task :app:generateDebugResources UP-TO-DATE
+> Task :app:mergeDebugResources UP-TO-DATE
+> Task :app:packageDebugResources UP-TO-DATE
+> Task :app:parseDebugLocalResources UP-TO-DATE
+> Task :app:createDebugCompatibleScreenManifests UP-TO-DATE
+> Task :app:extractDeepLinksDebug UP-TO-DATE
+> Task :app:processDebugMainManifest UP-TO-DATE
+> Task :app:processDebugManifest UP-TO-DATE
+> Task :app:processDebugManifestForPackage UP-TO-DATE
+> Task :app:processDebugResources UP-TO-DATE
+
+> Task :app:compileDebugJavaWithJavac
+/home/droid/AI-Workspace/Knowledge/Local-Intelligence/acceleration-apk-20261219/app/src/main/java/local/poco/research/LiteRtLmProbe.java:16: error: cannot access Backend
+ void test(Backend backend)throws Exception{
+           ^
+  bad class file: /home/droid/AI-Workspace/Environments/gradle-home/caches/transforms-3/38f8f0277a7a418ceea97386178eed6d/transformed/litertlm-android-0.21.0-api.jar(/com/google/ai/edge/litertlm/Backend.class)
+    class file has wrong version 69.0, should be 61.0
+    Please remove or make sure it appears in the correct subdirectory of the classpath.
+/home/droid/AI-Workspace/Knowledge/Local-Intelligence/acceleration-apk-20261219/app/src/main/java/local/poco/research/LiteRtLmProbe.java:13: error: cannot find symbol
+  for(Backend backend:new Backend[]{new Backend.CPU(),new Backend.GPU()}){try{test(backend);}catch(Throwable x){Log.e(TAG,"backend="+backend+" ERROR "+x,x);}}
+                          ^
+  symbol:   class Backend
+  location: class LiteRtLmProbe
+/home/droid/AI-Workspace/Knowledge/Local-Intelligence/acceleration-apk-20261219/app/src/main/java/local/poco/research/LiteRtLmProbe.java:13: error: package Backend does not exist
+  for(Backend backend:new Backend[]{new Backend.CPU(),new Backend.GPU()}){try{test(backend);}catch(Throwable x){Log.e(TAG,"backend="+backend+" ERROR "+x,x);}}
+                                               ^
+/home/droid/AI-Workspace/Knowledge/Local-Intelligence/acceleration-apk-20261219/app/src/main/java/local/poco/research/LiteRtLmProbe.java:13: error: package Backend does not exist
+  for(Backend backend:new Backend[]{new Backend.CPU(),new Backend.GPU()}){try{test(backend);}catch(Throwable x){Log.e(TAG,"backend="+backend+" ERROR "+x,x);}}
+                                                                 ^
+/home/droid/AI-Workspace/Knowledge/Local-Intelligence/acceleration-apk-20261219/app/src/main/java/local/poco/research/LiteRtLmProbe.java:13: error: cannot find symbol
+  for(Backend backend:new Backend[]{new Backend.CPU(),new Backend.GPU()}){try{test(backend);}catch(Throwable x){Log.e(TAG,"backend="+backend+" ERROR "+x,x);}}
+      ^
+  symbol:   class Backend
+  location: class LiteRtLmProbe
+/home/droid/AI-Workspace/Knowledge/Local-Intelligence/acceleration-apk-20261219/app/src/main/java/local/poco/research/LiteRtLmProbe.java:18: error: cannot access EngineConfig
+  EngineConfig cfg=new EngineConfig(model.getAbsolutePath(),backend,null,null,1024,null,getCacheDir().getAbsolutePath());
+  ^
+  bad class file: /home/droid/AI-Workspace/Environments/gradle-home/caches/transforms-3/38f8f0277a7a418ceea97386178eed6d/transformed/litertlm-android-0.21.0-api.jar(/com/google/ai/edge/litertlm/EngineConfig.class)
+    class file has wrong version 69.0, should be 61.0
+    Please remove or make sure it appears in the correct subdirectory of the classpath.
+/home/droid/AI-Workspace/Knowledge/Local-Intelligence/acceleration-apk-20261219/app/src/main/java/local/poco/research/LiteRtLmProbe.java:18: error: cannot find symbol
+  EngineConfig cfg=new EngineConfig(model.getAbsolutePath(),backend,null,null,1024,null,getCacheDir().getAbsolutePath());
+                       ^
+  symbol:   class EngineConfig
+  location: class LiteRtLmProbe
+/home/droid/AI-Workspace/Knowledge/Local-Intelligence/acceleration-apk-20261219/app/src/main/java/local/poco/research/LiteRtLmProbe.java:20: error: cannot access Engine
+  try(Engine engine=new Engine(cfg)){
+      ^
+  bad class file: /home/droid/AI-Workspace/Environments/gradle-home/caches/transforms-3/38f8f0277a7a418ceea97386178eed6d/transformed/litertlm-android-0.21.0-api.jar(/com/google/ai/edge/litertlm/Engine.class)
+    class file has wrong version 69.0, should be 61.0
+    Please remove or make sure it appears in the correct subdirectory of the classpath.
+/home/droid/AI-Workspace/Knowledge/Local-Intelligence/acceleration-apk-20261219/app/src/main/java/local/poco/research/LiteRtLmProbe.java:20: error: cannot find symbol
+  try(Engine engine=new Engine(cfg)){
+                        ^
+  symbol:   class Engine
+  location: class LiteRtLmProbe
+/home/droid/AI-Workspace/Knowledge/Local-Intelligence/acceleration-apk-20261219/app/src/main/java/local/poco/research/LiteRtLmProbe.java:24: error: cannot access Conversation
+      try(Conversation conv=engine.createConversation(new ConversationConfig())){
+          ^
+  bad class file: /home/droid/AI-Workspace/Environments/gradle-home/caches/transforms-3/38f8f0277a7a418ceea97386178eed6d/transformed/litertlm-android-0.21.0-api.jar(/com/google/ai/edge/litertlm/Conversation.class)
+    class file has wrong version 69.0, should be 61.0
+    Please remove or make sure it appears in the correct subdirectory of the classpath.
+/home/droid/AI-Workspace/Knowledge/Local-Intelligence/acceleration-apk-20261219/app/src/main/java/local/poco/research/LiteRtLmProbe.java:24: error: cannot access ConversationConfig
+      try(Conversation conv=engine.createConversation(new ConversationConfig())){
+                                                          ^
+  bad class file: /home/droid/AI-Workspace/Environments/gradle-home/caches/transforms-3/38f8f0277a7a418ceea97386178eed6d/transformed/litertlm-android-0.21.0-api.jar(/com/google/ai/edge/litertlm/ConversationConfig.class)
+    class file has wrong version 69.0, should be 61.0
+    Please remove or make sure it appears in the correct subdirectory of the classpath.
+/home/droid/AI-Workspace/Knowledge/Local-Intelligence/acceleration-apk-20261219/app/src/main/java/local/poco/research/LiteRtLmProbe.java:25: error: cannot access Message
+       t=SystemClock.elapsedRealtimeNanos();Message answer=conv.sendMessage(prompts[i]);rec("backend="+backend+" prompt="+i+" total_ms="+((SystemClock.elapsedRealtimeNanos()-t)/1e6)+" response="+answer);
+                                            ^
+  bad class file: /home/droid/AI-Workspace/Environments/gradle-home/caches/transforms-3/38f8f0277a7a418ceea97386178eed6d/transformed/litertlm-android-0.21.0-api.jar(/com/google/ai/edge/litertlm/Message.class)
+    class file has wrong version 69.0, should be 61.0
+    Please remove or make sure it appears in the correct subdirectory of the classpath.
+Note: /home/droid/AI-Workspace/Knowledge/Local-Intelligence/acceleration-apk-20261219/app/src/main/java/local/poco/research/IntelligenceProbe.java uses or overrides a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+12 errors
+
+> Task :app:compileDebugJavaWithJavac FAILED
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':app:compileDebugJavaWithJavac'.
+> Compilation failed; see the compiler error output for details.
+
+* Try:
+> Run with --info option to get more log output.
+> Run with --scan to get full insights.
+
+BUILD FAILED in 36s
+14 actionable tasks: 1 executed, 13 up-to-date
