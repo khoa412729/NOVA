@@ -1,0 +1,32 @@
+12-19 07:28:04.815  2326 32116 I tflite  : Replacing 2 out of 2 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 1 partitions for subgraph 0 ().
+12-19 07:28:04.824  2326 32116 W ServiceManagerCppClient: Failed to get isDeclared for vendor.mediatek.hardware.neuropilot.neuronservice.INeuronService/default: Status(-1, EX_SECURITY): 'SELinux denied for service.'
+12-19 07:28:05.074  2326 32116 I litert  : [neuron_adapter_api.cc:195] Loading MediaTek NeuronAdapter .so from: libneuronusdk_adapter.mtk.so
+12-19 07:28:05.074  2326 32116 I litert  : [neuron_adapter_api.cc:206] Loaded NeuronAdapter shared library.
+12-19 07:28:05.076  2326 32116 I litert  : [compiled_model.cc:2225] 0 compiler plugins were applied successfully: 
+12-19 07:28:05.102  2326 32116 I litert  : [gpu_environment.cc:297] Created OpenCL device from provided device id and platform id.
+12-19 07:28:05.102  2326 32116 I tflite  : Replacing 2 out of 2 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 0 ().
+12-19 07:28:05.183  2326 32116 W ServiceManagerCppClient: Failed to get isDeclared for vendor.mediatek.hardware.neuropilot.neuronservice.INeuronService/default: Status(-1, EX_SECURITY): 'SELinux denied for service.'
+12-19 07:28:05.185  2326 32116 I litert  : [neuron_adapter_api.cc:195] Loading MediaTek NeuronAdapter .so from: libneuronusdk_adapter.mtk.so
+12-19 07:28:05.185  2326 32116 I litert  : [neuron_adapter_api.cc:206] Loaded NeuronAdapter shared library.
+12-19 07:28:05.186  2326 32116 W ServiceManagerCppClient: Failed to get isDeclared for vendor.mediatek.hardware.neuropilot.neuronservice.INeuronService/default: Status(-1, EX_SECURITY): 'SELinux denied for service.'
+12-19 07:28:05.187  2326 32116 I litert  : [neuron_adapter_api.cc:195] Loading MediaTek NeuronAdapter .so from: libneuronusdk_adapter.mtk.so
+12-19 07:28:05.187  2326 32116 I litert  : [neuron_adapter_api.cc:206] Loaded NeuronAdapter shared library.
+12-19 07:28:05.289  2326 32116 I apuware_hidl: AidlNeuronClient get aidl version=5
+12-19 07:28:05.361  2326 32116 I litert  : [compiler_plugin.cc:1093] Partitioned subgraph<0>, selected 2 ops, from a total of 2 ops. resulted in 1 partitions.
+12-19 07:28:05.363  2326 32116 W ServiceManagerCppClient: Failed to get isDeclared for vendor.mediatek.hardware.neuropilot.neuronservice.INeuronService/default: Status(-1, EX_SECURITY): 'SELinux denied for service.'
+12-19 07:28:05.364  2326 32116 I litert  : [neuron_adapter_api.cc:195] Loading MediaTek NeuronAdapter .so from: libneuronusdk_adapter.mtk.so
+12-19 07:28:05.364  2326 32116 I litert  : [neuron_adapter_api.cc:206] Loaded NeuronAdapter shared library.
+12-19 07:28:05.364  2326 32116 I litert  : [compiler_plugin.cc:748] Recording Neuron SDK version in bytecode: 8.2.26
+12-19 07:28:05.382  2326 32116 I apuware_hidl: AidlNeuronClient get aidl version=5
+12-19 07:28:05.402  2326 32116 I apuware_hidl: AidlNeuronClient get aidl version=5
+12-19 07:28:05.423  2326 32116 I litert  : [compiled_model.cc:2225] 1 compiler plugins were applied successfully: MediaTek compiler plugin (ver 0.1.0)
+12-19 07:28:05.423  2326 32116 I litert  : [compiled_model.cc:2257] JIT compilation changed model, reserializing...
+12-19 07:28:05.424  2326 32116 I litert  : [litert_dispatch.cc:208] Loading shared library: /data/app/~~OmOjYELE9QTGpli1y-jmTQ==/local.poco.research-l2Hi5uafX5hCcDFuMDh66A==/lib/arm64/libLiteRtDispatch_MediaTek.so
+12-19 07:28:05.426  2326 32116 W ServiceManagerCppClient: Failed to get isDeclared for vendor.mediatek.hardware.neuropilot.neuronservice.INeuronService/default: Status(-1, EX_SECURITY): 'SELinux denied for service.'
+12-19 07:28:05.427  2326 32116 I litert  : [neuron_adapter_api.cc:195] Loading MediaTek NeuronAdapter .so from: libneuronusdk_adapter.mtk.so
+12-19 07:28:05.427  2326 32116 I litert  : [neuron_adapter_api.cc:206] Loaded NeuronAdapter shared library.
+12-19 07:28:05.427  2326 32116 I litert  : [dispatch_api.cc:133] Neuron SDK version: 8.2.26
+12-19 07:28:05.427  2326 32116 I litert  : [dispatch_api.cc:381] Runtime compatibility check: Neuron SDK version 8.2.26
+12-19 07:28:05.427  2326 32116 I tflite  : Replacing 1 out of 1 node(s) with delegate (DispatchDelegate) node, yielding 1 partitions for subgraph 0 ().
+12-19 07:28:05.427  2326 32116 I litert  : [litert_dispatch_invocation_context.cc:287] Neuron SDK version check passed: bytecode 8.2.26, runtime 8.2.26
+12-19 07:28:05.445  2326 32116 I apuware_hidl: AidlNeuronClient get aidl version=5

@@ -1,0 +1,344 @@
+[
+  {
+    "epoch_s": 1797638368.1052995,
+    "phase": "pre",
+    "guest_kib": {
+      "MemTotal": 4021268,
+      "MemAvailable": 3540008,
+      "SwapTotal": 1005308,
+      "SwapFree": 858876
+    },
+    "android_kib": {
+      "MemTotal": 11597816,
+      "MemAvailable": 2352164,
+      "SwapTotal": 12582908,
+      "SwapFree": 8554064
+    },
+    "app_pss": [],
+    "aicore_pss": [
+      "TOTAL PSS:    98445            TOTAL RSS:    90356       TOTAL SWAP PSS:    87183"
+    ],
+    "battery": [
+      "AC powered: true",
+      "USB powered: false",
+      "Wireless powered: false",
+      "Charge counter: 1065000",
+      "status: 2",
+      "level: 19",
+      "voltage: 3662",
+      "temperature: 400"
+    ],
+    "thermal": [
+      "Thermal Status: 0",
+      "Temperature{mValue=82.12, mType=0, mName=CPU, mStatus=0}",
+      "Temperature{mValue=82.473, mType=1, mName=GPU, mStatus=0}",
+      "Temperature{mValue=82.473, mType=9, mName=NPU, mStatus=0}",
+      "Temperature{mValue=41.3, mType=2, mName=BATTERY, mStatus=0}",
+      "Temperature{mValue=73.573, mType=0, mName=CPU, mStatus=0}",
+      "Temperature{mValue=73.573, mType=1, mName=GPU, mStatus=0}",
+      "Temperature{mValue=41.1, mType=2, mName=BATTERY, mStatus=0}",
+      "Temperature{mValue=73.573, mType=9, mName=NPU, mStatus=0}",
+      "TemperatureThreshold{mType=0, mName=CPU, mHotThrottlingThresholds=[NaN, NaN, NaN, 85.0, 90.0, 100.0, 117.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}",
+      "TemperatureThreshold{mType=1, mName=GPU, mHotThrottlingThresholds=[NaN, NaN, NaN, 85.0, 90.0, 100.0, 117.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}",
+      "TemperatureThreshold{mType=2, mName=BATTERY, mHotThrottlingThresholds=[NaN, NaN, NaN, 50.0, 55.0, 59.0, 60.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}",
+      "TemperatureThreshold{mType=9, mName=NPU, mHotThrottlingThresholds=[NaN, NaN, NaN, 85.0, 90.0, 100.0, 117.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}"
+    ],
+    "cpuinfo": []
+  },
+  {
+    "epoch_s": 1797638369.1807961,
+    "phase": "during",
+    "guest_kib": {
+      "MemTotal": 4021268,
+      "MemAvailable": 3536140,
+      "SwapTotal": 1005308,
+      "SwapFree": 858876
+    },
+    "android_kib": {
+      "MemTotal": 11597816,
+      "MemAvailable": 2411772,
+      "SwapTotal": 12582908,
+      "SwapFree": 8697528
+    },
+    "app_pss": [],
+    "aicore_pss": [
+      "TOTAL PSS:    91344            TOTAL RSS:   113316       TOTAL SWAP PSS:    60209"
+    ],
+    "battery": [
+      "AC powered: true",
+      "USB powered: false",
+      "Wireless powered: false",
+      "Charge counter: 1065000",
+      "status: 2",
+      "level: 19",
+      "voltage: 3649",
+      "temperature: 400"
+    ],
+    "thermal": [
+      "Thermal Status: 0",
+      "Temperature{mValue=82.12, mType=0, mName=CPU, mStatus=0}",
+      "Temperature{mValue=82.473, mType=1, mName=GPU, mStatus=0}",
+      "Temperature{mValue=82.473, mType=9, mName=NPU, mStatus=0}",
+      "Temperature{mValue=41.3, mType=2, mName=BATTERY, mStatus=0}",
+      "Temperature{mValue=69.937, mType=0, mName=CPU, mStatus=0}",
+      "Temperature{mValue=69.937, mType=1, mName=GPU, mStatus=0}",
+      "Temperature{mValue=41.1, mType=2, mName=BATTERY, mStatus=0}",
+      "Temperature{mValue=69.937, mType=9, mName=NPU, mStatus=0}",
+      "TemperatureThreshold{mType=0, mName=CPU, mHotThrottlingThresholds=[NaN, NaN, NaN, 85.0, 90.0, 100.0, 117.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}",
+      "TemperatureThreshold{mType=1, mName=GPU, mHotThrottlingThresholds=[NaN, NaN, NaN, 85.0, 90.0, 100.0, 117.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}",
+      "TemperatureThreshold{mType=2, mName=BATTERY, mHotThrottlingThresholds=[NaN, NaN, NaN, 50.0, 55.0, 59.0, 60.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}",
+      "TemperatureThreshold{mType=9, mName=NPU, mHotThrottlingThresholds=[NaN, NaN, NaN, 85.0, 90.0, 100.0, 117.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}"
+    ],
+    "cpuinfo": [
+      "0% 25845/com.google.android.aicore: 0% user + 0% kernel / faults: 11 minor 660 major"
+    ]
+  },
+  {
+    "epoch_s": 1797638373.4763873,
+    "phase": "during",
+    "guest_kib": {
+      "MemTotal": 4021268,
+      "MemAvailable": 3532296,
+      "SwapTotal": 1005308,
+      "SwapFree": 858876
+    },
+    "android_kib": {
+      "MemTotal": 11597816,
+      "MemAvailable": 1772648,
+      "SwapTotal": 12582908,
+      "SwapFree": 8462484
+    },
+    "app_pss": [
+      "TOTAL PSS:   123419            TOTAL RSS:   253180       TOTAL SWAP PSS:     9749"
+    ],
+    "aicore_pss": [
+      "TOTAL PSS:   355489            TOTAL RSS:   405936       TOTAL SWAP PSS:    36349"
+    ],
+    "battery": [
+      "AC powered: true",
+      "USB powered: false",
+      "Wireless powered: false",
+      "Charge counter: 1067000",
+      "status: 2",
+      "level: 19",
+      "voltage: 3656",
+      "temperature: 400"
+    ],
+    "thermal": [
+      "Thermal Status: 0",
+      "Temperature{mValue=82.12, mType=0, mName=CPU, mStatus=0}",
+      "Temperature{mValue=82.473, mType=1, mName=GPU, mStatus=0}",
+      "Temperature{mValue=82.473, mType=9, mName=NPU, mStatus=0}",
+      "Temperature{mValue=41.3, mType=2, mName=BATTERY, mStatus=0}",
+      "Temperature{mValue=83.867, mType=0, mName=CPU, mStatus=0}",
+      "Temperature{mValue=83.867, mType=1, mName=GPU, mStatus=0}",
+      "Temperature{mValue=40.9, mType=2, mName=BATTERY, mStatus=0}",
+      "Temperature{mValue=83.867, mType=9, mName=NPU, mStatus=0}",
+      "TemperatureThreshold{mType=0, mName=CPU, mHotThrottlingThresholds=[NaN, NaN, NaN, 85.0, 90.0, 100.0, 117.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}",
+      "TemperatureThreshold{mType=1, mName=GPU, mHotThrottlingThresholds=[NaN, NaN, NaN, 85.0, 90.0, 100.0, 117.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}",
+      "TemperatureThreshold{mType=2, mName=BATTERY, mHotThrottlingThresholds=[NaN, NaN, NaN, 50.0, 55.0, 59.0, 60.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}",
+      "TemperatureThreshold{mType=9, mName=NPU, mHotThrottlingThresholds=[NaN, NaN, NaN, 85.0, 90.0, 100.0, 117.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}"
+    ],
+    "cpuinfo": [
+      "0% 25845/com.google.android.aicore: 0% user + 0% kernel / faults: 11 minor 660 major"
+    ]
+  },
+  {
+    "epoch_s": 1797638378.1532884,
+    "phase": "during",
+    "guest_kib": {
+      "MemTotal": 4021268,
+      "MemAvailable": 3527768,
+      "SwapTotal": 1005308,
+      "SwapFree": 858876
+    },
+    "android_kib": {
+      "MemTotal": 11597816,
+      "MemAvailable": 1956972,
+      "SwapTotal": 12582908,
+      "SwapFree": 8292784
+    },
+    "app_pss": [
+      "TOTAL PSS:   117299            TOTAL RSS:   256108       TOTAL SWAP PSS:     5744"
+    ],
+    "aicore_pss": [
+      "TOTAL PSS:   367595            TOTAL RSS:   419140       TOTAL SWAP PSS:    35697"
+    ],
+    "battery": [
+      "AC powered: true",
+      "USB powered: false",
+      "Wireless powered: false",
+      "Charge counter: 1068000",
+      "status: 2",
+      "level: 19",
+      "voltage: 3651",
+      "temperature: 401"
+    ],
+    "thermal": [
+      "Thermal Status: 0",
+      "Temperature{mValue=82.12, mType=0, mName=CPU, mStatus=0}",
+      "Temperature{mValue=82.473, mType=1, mName=GPU, mStatus=0}",
+      "Temperature{mValue=82.473, mType=9, mName=NPU, mStatus=0}",
+      "Temperature{mValue=41.3, mType=2, mName=BATTERY, mStatus=0}",
+      "Temperature{mValue=71.78, mType=0, mName=CPU, mStatus=0}",
+      "Temperature{mValue=71.78, mType=1, mName=GPU, mStatus=0}",
+      "Temperature{mValue=41.1, mType=2, mName=BATTERY, mStatus=0}",
+      "Temperature{mValue=71.78, mType=9, mName=NPU, mStatus=0}",
+      "TemperatureThreshold{mType=0, mName=CPU, mHotThrottlingThresholds=[NaN, NaN, NaN, 85.0, 90.0, 100.0, 117.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}",
+      "TemperatureThreshold{mType=1, mName=GPU, mHotThrottlingThresholds=[NaN, NaN, NaN, 85.0, 90.0, 100.0, 117.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}",
+      "TemperatureThreshold{mType=2, mName=BATTERY, mHotThrottlingThresholds=[NaN, NaN, NaN, 50.0, 55.0, 59.0, 60.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}",
+      "TemperatureThreshold{mType=9, mName=NPU, mHotThrottlingThresholds=[NaN, NaN, NaN, 85.0, 90.0, 100.0, 117.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}"
+    ],
+    "cpuinfo": [
+      "0% 25845/com.google.android.aicore: 0% user + 0% kernel / faults: 11 minor 660 major"
+    ]
+  },
+  {
+    "epoch_s": 1797638382.7319412,
+    "phase": "during",
+    "guest_kib": {
+      "MemTotal": 4021268,
+      "MemAvailable": 3527440,
+      "SwapTotal": 1005308,
+      "SwapFree": 858876
+    },
+    "android_kib": {
+      "MemTotal": 11597816,
+      "MemAvailable": 1051568,
+      "SwapTotal": 12582908,
+      "SwapFree": 8082056
+    },
+    "app_pss": [
+      "TOTAL PSS:   114273            TOTAL RSS:   231204       TOTAL SWAP PSS:    22502"
+    ],
+    "aicore_pss": [
+      "TOTAL PSS:  1542759            TOTAL RSS:  1592160       TOTAL SWAP PSS:    36746"
+    ],
+    "battery": [
+      "AC powered: true",
+      "USB powered: false",
+      "Wireless powered: false",
+      "Charge counter: 1069000",
+      "status: 2",
+      "level: 19",
+      "voltage: 3649",
+      "temperature: 404"
+    ],
+    "thermal": [
+      "Thermal Status: 0",
+      "Temperature{mValue=82.12, mType=0, mName=CPU, mStatus=0}",
+      "Temperature{mValue=82.473, mType=1, mName=GPU, mStatus=0}",
+      "Temperature{mValue=82.473, mType=9, mName=NPU, mStatus=0}",
+      "Temperature{mValue=41.3, mType=2, mName=BATTERY, mStatus=0}",
+      "Temperature{mValue=70.35, mType=0, mName=CPU, mStatus=0}",
+      "Temperature{mValue=70.35, mType=1, mName=GPU, mStatus=0}",
+      "Temperature{mValue=41.1, mType=2, mName=BATTERY, mStatus=0}",
+      "Temperature{mValue=70.521, mType=9, mName=NPU, mStatus=0}",
+      "TemperatureThreshold{mType=0, mName=CPU, mHotThrottlingThresholds=[NaN, NaN, NaN, 85.0, 90.0, 100.0, 117.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}",
+      "TemperatureThreshold{mType=1, mName=GPU, mHotThrottlingThresholds=[NaN, NaN, NaN, 85.0, 90.0, 100.0, 117.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}",
+      "TemperatureThreshold{mType=2, mName=BATTERY, mHotThrottlingThresholds=[NaN, NaN, NaN, 50.0, 55.0, 59.0, 60.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}",
+      "TemperatureThreshold{mType=9, mName=NPU, mHotThrottlingThresholds=[NaN, NaN, NaN, 85.0, 90.0, 100.0, 117.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}"
+    ],
+    "cpuinfo": [
+      "0% 25845/com.google.android.aicore: 0% user + 0% kernel / faults: 11 minor 660 major"
+    ]
+  },
+  {
+    "epoch_s": 1797638388.0120535,
+    "phase": "during",
+    "guest_kib": {
+      "MemTotal": 4021268,
+      "MemAvailable": 3528060,
+      "SwapTotal": 1005308,
+      "SwapFree": 858876
+    },
+    "android_kib": {
+      "MemTotal": 11597816,
+      "MemAvailable": 1053404,
+      "SwapTotal": 12582908,
+      "SwapFree": 7726540
+    },
+    "app_pss": [
+      "TOTAL PSS:   103980            TOTAL RSS:   181668       TOTAL SWAP PSS:    48390"
+    ],
+    "aicore_pss": [
+      "TOTAL PSS:   903307            TOTAL RSS:   856704       TOTAL SWAP PSS:   128629"
+    ],
+    "battery": [
+      "AC powered: true",
+      "USB powered: false",
+      "Wireless powered: false",
+      "Charge counter: 1070000",
+      "status: 2",
+      "level: 19",
+      "voltage: 3644",
+      "temperature: 404"
+    ],
+    "thermal": [
+      "Thermal Status: 0",
+      "Temperature{mValue=82.12, mType=0, mName=CPU, mStatus=0}",
+      "Temperature{mValue=82.473, mType=1, mName=GPU, mStatus=0}",
+      "Temperature{mValue=82.473, mType=9, mName=NPU, mStatus=0}",
+      "Temperature{mValue=41.3, mType=2, mName=BATTERY, mStatus=0}",
+      "Temperature{mValue=72.535, mType=0, mName=CPU, mStatus=0}",
+      "Temperature{mValue=72.535, mType=1, mName=GPU, mStatus=0}",
+      "Temperature{mValue=41.2, mType=2, mName=BATTERY, mStatus=0}",
+      "Temperature{mValue=72.535, mType=9, mName=NPU, mStatus=0}",
+      "TemperatureThreshold{mType=0, mName=CPU, mHotThrottlingThresholds=[NaN, NaN, NaN, 85.0, 90.0, 100.0, 117.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}",
+      "TemperatureThreshold{mType=1, mName=GPU, mHotThrottlingThresholds=[NaN, NaN, NaN, 85.0, 90.0, 100.0, 117.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}",
+      "TemperatureThreshold{mType=2, mName=BATTERY, mHotThrottlingThresholds=[NaN, NaN, NaN, 50.0, 55.0, 59.0, 60.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}",
+      "TemperatureThreshold{mType=9, mName=NPU, mHotThrottlingThresholds=[NaN, NaN, NaN, 85.0, 90.0, 100.0, 117.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}"
+    ],
+    "cpuinfo": [
+      "0% 25845/com.google.android.aicore: 0% user + 0% kernel / faults: 11 minor 660 major"
+    ]
+  },
+  {
+    "epoch_s": 1797638392.752422,
+    "phase": "post",
+    "guest_kib": {
+      "MemTotal": 4021268,
+      "MemAvailable": 3530232,
+      "SwapTotal": 1005308,
+      "SwapFree": 858876
+    },
+    "android_kib": {
+      "MemTotal": 11597816,
+      "MemAvailable": 2677956,
+      "SwapTotal": 12582908,
+      "SwapFree": 8141052
+    },
+    "app_pss": [],
+    "aicore_pss": [
+      "TOTAL PSS:   120571            TOTAL RSS:   158432       TOTAL SWAP PSS:    43071"
+    ],
+    "battery": [
+      "AC powered: true",
+      "USB powered: false",
+      "Wireless powered: false",
+      "Charge counter: 1071000",
+      "status: 2",
+      "level: 19",
+      "voltage: 3647",
+      "temperature: 406"
+    ],
+    "thermal": [
+      "Thermal Status: 0",
+      "Temperature{mValue=82.12, mType=0, mName=CPU, mStatus=0}",
+      "Temperature{mValue=82.473, mType=1, mName=GPU, mStatus=0}",
+      "Temperature{mValue=82.473, mType=9, mName=NPU, mStatus=0}",
+      "Temperature{mValue=41.3, mType=2, mName=BATTERY, mStatus=0}",
+      "Temperature{mValue=71.144, mType=0, mName=CPU, mStatus=0}",
+      "Temperature{mValue=71.144, mType=1, mName=GPU, mStatus=0}",
+      "Temperature{mValue=41.4, mType=2, mName=BATTERY, mStatus=0}",
+      "Temperature{mValue=71.144, mType=9, mName=NPU, mStatus=0}",
+      "TemperatureThreshold{mType=0, mName=CPU, mHotThrottlingThresholds=[NaN, NaN, NaN, 85.0, 90.0, 100.0, 117.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}",
+      "TemperatureThreshold{mType=1, mName=GPU, mHotThrottlingThresholds=[NaN, NaN, NaN, 85.0, 90.0, 100.0, 117.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}",
+      "TemperatureThreshold{mType=2, mName=BATTERY, mHotThrottlingThresholds=[NaN, NaN, NaN, 50.0, 55.0, 59.0, 60.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}",
+      "TemperatureThreshold{mType=9, mName=NPU, mHotThrottlingThresholds=[NaN, NaN, NaN, 85.0, 90.0, 100.0, 117.0], mColdThrottlingThresholds=[NaN, NaN, NaN, NaN, NaN, NaN, NaN]}"
+    ],
+    "cpuinfo": [
+      "0% 25845/com.google.android.aicore: 0% user + 0% kernel / faults: 11 minor 660 major"
+    ]
+  }
+]

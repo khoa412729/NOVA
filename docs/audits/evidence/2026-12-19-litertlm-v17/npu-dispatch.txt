@@ -1,0 +1,80 @@
+Process started with PID 23654 (shell: /system/bin/sh)
+Initial output:
+12-19 08:10:42.973 32232 32232 D nativeloader: Configuring clns-10 for other apk /data/app/~~uuGj51Mgmc4OTAn-mb3vZQ==/local.poco.research-RjHoFUIgKIwJ9npsafTCeQ==/base.apk. target_sdk_version=34, uses_libraries=libOpenCL.so:libneuron_sys_util.mtk.so:libneuronusdk_adapter.mtk.so:libneuronusdk_adapter.9.mtk.so:libapuwareutils_v2.mtk.so:libapuwareutils.mtk.so:libapuwareapusys_v2.mtk.so:libmvpuop_mtk_nn.mtk.so:libmvpuop_mtk_cv.mtk.so:libmvpu_runtime_pub.mtk.so:libmvpu_engine_pub.mtk.so:libmvpu_pattern_pub.mtk.so:libmvpuop25_mtk_nn.mtk.so:libmvpuop25_mtk_cv.mtk.so:libmvpu_runtime_25_pub.mtk.so:libmvpu_engine_25_pub.mtk.so:libmvpu_pattern_25_pub.mtk.so:libmvpu_config.mtk.so:libmvpu_runtime_30.mtk.so:libmvpu_engine_30.mtk.so:libmvpu_pattern_30.mtk.so:libmvpuop30_mtk_nn.mtk.so, library_path=/data/app/~~uuGj51Mgmc4OTAn-mb3vZQ==/local.poco.research-RjHoFUIgKIwJ9npsafTCeQ==/lib/arm64:/data/app/~~uuGj51Mgmc4OTAn-mb3vZQ==/local.poco.research-RjHoFUIgKIwJ9npsafTCeQ==/base.apk!/lib/arm64-v8a, permitted_path=/data:/mnt/expand:/data/user/0/local.poco.research
+12-19 08:10:42.973 32232 32232 D nativeloader: Extending system_exposed_libraries: libneuron_sys_util.mtk.so:libneuronusdk_adapter.mtk.so:libneuronusdk_adapter.9.mtk.so:libapuwareutils_v2.mtk.so:libapuwareutils.mtk.so:libapuwareapusys_v2.mtk.so:libmvpuop_mtk_nn.mtk.so:libmvpuop_mtk_cv.mtk.so:libmvpu_runtime_pub.mtk.so:libmvpu_engine_pub.mtk.so:libmvpu_pattern_pub.mtk.so:libmvpuop25_mtk_nn.mtk.so:libmvpuop25_mtk_cv.mtk.so:libmvpu_runtime_25_pub.mtk.so:libmvpu_engine_25_pub.mtk.so:libmvpu_pattern_25_pub.mtk.so:libmvpu_config.mtk.so:libmvpu_runtime_30.mtk.so:libmvpu_engine_30.mtk.so:libmvpu_pattern_30.mtk.so:libmvpuop30_mtk_nn.mtk.so
+12-19 08:10:43.079 32232 20438 I POCO_AI_LITERTLM: internet_permission=-1
+12-19 08:10:43.084 32232 20438 D nativeloader: Load /data/app/~~uuGj51Mgmc4OTAn-mb3vZQ==/local.poco.research-RjHoFUIgKIwJ9npsafTCeQ==/lib/arm64/liblitert-lm.so using class loader ns clns-10 (caller=/data/app/~~uuGj51Mgmc4OTAn-mb3vZQ==/local.poco.research-RjHoFUIgKIwJ9npsafTCeQ==/base.apk!2): ok
+12-19 08:10:43.085 32232 20438 D nativeloader: Load /data/app/~~uuGj51Mgmc4OTAn-mb3vZQ==/local.poco.research-RjHoFUIgKIwJ9npsafTCeQ==/lib/arm64/libpoco_litertlm_jni.so using class loader ns clns-10 (caller=/data/app/~~uuGj51Mgmc4OTAn-mb3vZQ==/local.poco.research-RjHoFUIgKIwJ9npsafTCeQ==/base.apk!2): ok
+12-19 08:10:43.086 32232 20438 I POCO_AI_LITERTLM: model_bytes=343490560
+12-19 08:10:43.087 32232 20438 I POCO_AI_LITERTLM: backend=npu C_API=1.2.0
+12-19 08:10:43.087 32232 20438 W native  : W0000 00:00:1797642643.087464   20438 c_api_internal.h:86] Failed to get backend config for num_threads: INVALID_ARGUMENT: Backend config is not valid. Expected type: N6litert2lm9CpuConfigEbut got: N6litert2lm9NpuConfigE
+12-19 08:10:43.087 32232 20438 W native  : ./third_party/odml/litert_lm/runtime/executor/llm_executor_settings.h:549
+12-19 08:10:43.087 32232 20438 I POCO_AI_LITERTLM: backend=npu dispatch_libdir=/data/app/~~uuGj51Mgmc4OTAn-mb3vZQ==/local.poco.research-RjHoFUIgKIwJ9npsafTCeQ==/lib/arm64
+12-19 08:10:43.087 32232 32232 D Activity: Activity = ActivityInfo{19f5ae1 local.poco.research.LiteRtLmProbe}, Resume onConfigurationChanged = {1.0 452mcc4mnc [vi_VN] ldltr sw540dp w540dp h960dp 320dpi lrg long port night -touch -keyb/v/h -nav/h winConfig={ mBounds=Rect(0, 0 - 1080, 1920) mAppBounds=Rect(0, 0 - 1080, 1920) mMaxBounds=Rect(0, 0 - 1080, 1920) mDisplayRotation=ROTATION_0 mWindowingMode=fullscreen mActivityType=standard mAlwaysOnTop=undefined mRotation=ROTATION_0 mInSplitScreen=false letterBoxed=false foScaled=false isSpecificEmbedded=false embeddingScale=1.0} s.2 fontWeightAdjustment=0/d/0 themeChanged=0 themeChangedFlags=0 display=161 extraData = Bundle[{}] screenType=-1/0}
+12-19 08:10:43.090 32232 20438 W native  : W0000 00:00:1797642643.090187   20438 litert_lm_loader.cc:577] TFLite model type: tf_lite_vision_encoder not found for backend constraints. Skipping.
+12-19 08:10:43.090 32232 20438 W native  : W0000 00:00:1797642643.090279   20438 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+12-19 08:10:43.090 32232 20439 W native  : W0000 00:00:1797642643.090276   20439 litert_lm_loader.cc:438] Section not found: SP_Tokenizer (tf_lite_prefill_decode)
+12-19 08:10:43.090 32232 20438 W native  : W0000 00:00:1797642643.090299   20438 litert_lm_loader.cc:595] TFLite model type: tf_lite_vision_encoder not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+12-19 08:10:43.090 32232 20439 W native  : W0000 00:00:1797642643.090303   20439 litert_lm_loader.cc:438] Section not found: SP_Tokenizer
+12-19 08:10:43.090 32232 20438 W native  : W0000 00:00:1797642643.090307   20438 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+12-19 08:10:43.090 32232 20439 W native  : W0000 00:00:1797642643.090310   20439 litert_lm_loader.cc:438] Section not found: HF_Tokenizer_Zlib (tf_lite_prefill_decode)
+12-19 08:10:43.098 32232 32232 D nativeloader: Load libpowerhalwrap_jni.so using system ns (caller=/system_ext/framework/mediatek-framework.jar): ok
+12-19 08:10:43.102 32232 32232 I SurfaceFactory: [static] sSurfaceFactory = com.mediatek.view.impl.SurfaceFactoryImpl@97f79de
+12-19 08:10:43.116 32232 20438 I litert  : [environment.cc:36] Creating LiteRT environment with options
+12-19 08:10:43.116 32232 20438 I litert  : [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb400007a5b60e960, name=NpuAccelerator
+12-19 08:10:43.116 32232 20438 I litert  : [npu_registry.cc:30] NPU accelerator registered.
+12-19 08:10:43.116 32232 20438 I litert  : [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb400007a5b601ae0, name=YNNPackAccelerator
+12-19 08:10:43.116 32232 20438 I litert  : [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+12-19 08:10:43.116 32232 20438 I litert  : [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb400007a5b60c190, name=CpuAccelerator
+12-19 08:10:43.116 32232 20438 I litert  : [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+12-19 08:10:43.116 32232 20438 W native  : W0000 00:00:1797642643.116562   20438 llm_litert_compiled_model_executor_factory.cc:338] NPU backend requested, but TF_LITE_AUX is not packaged in the model. Using the generic LiteRT compiler-plugin path.
+12-19 08:10:43.116 32232 32232 I ForceDarkHelperStubImpl: setViewRootImplForceDark: false for local.poco.research.LiteRtLmProbe@60f8519, reason: AppDarkModeEnable
+12-19 08:10:43.117 32232 32232 I ViewRootImpl: local.poco.research/local.poco.research.LiteRtLmProbe use first frame acceleration
+12-19 08:10:43.120 32232 20438 I litert  : [magic_number_utils.cc:105] Loaded: num_subgraphs=510, num_signatures=3
+12-19 08:10:43.120 32232 20438 I litert  : [magic_number_utils.cc:113]   signature=prefill_128, subgraph_index=0, num_tensors=934, num_inputs=60, num_outputs=57, num_ops=436
+12-19 08:10:43.120 32232 20438 I litert  : [magic_number_utils.cc:113]   signature=prefill_1024, subgraph_index=1, num_tensors=934, num_inputs=60, num_outputs=57, num_ops=436
+12-19 08:10:43.120 32232 20438 I litert  : [magic_number_utils.cc:113]   signature=decode, subgraph_index=2, num_tensors=900, num_inputs=60, num_outputs=57, num_ops=406
+12-19 08:10:43.120 32232 20438 I litert  : [magic_number_utils.cc:117] Magic number configs: num_configs=1
+12-19 08:10:43.120 32232 20438 I litert  : [magic_number_utils.cc:124]   config[0]: magic_number=32771, target_number=1024, signature_prefix=null
+12-19 08:10:43.121 32232 20438 I litert  : [magic_number_utils.cc:850] 534 tensors of signature prefill_128 have been updated for magic numbers
+12-19 08:10:43.122 32232 32232 D InputEventReceiver: Input log is disabled in InputEventReceiver.
+12-19 08:10:43.123 32232 20438 I litert  : [magic_number_utils.cc:850] 534 tensors of signature prefill_1024 have been updated for magic numbers
+12-19 08:10:43.124 32232 20438 I litert  : [magic_number_utils.cc:850] 534 tensors of signature decode have been updated for magic numbers
+12-19 08:10:43.125 32232 20438 I litert  : [compiled_model.cc:994] External weight loader: 339 external constants mapped for compilation
+12-19 08:10:43.125 32232 20438 I litert  : [compiled_model.cc:1161] NPU JIT compilation caching enabled with cache dir: /data/user/0/local.poco.research/cache/litertlm-npu
+12-19 08:10:43.126 32232 20438 I litert  : [compiled_model.cc:1277] Flatbuffer model initialized directly from incoming litert model.
+12-19 08:10:43.126 32232 32232 D DecorViewImmersiveImpl: getWindowType: 1 title:local.poco.research/local.poco.research.LiteRtLmProbe
+12-19 08:10:43.139 32232 32232 D BLASTBufferQueue: [VRI[LiteRtLmProbe]#0](f:0,a:0) constructor()
+12-19 08:10:43.139 32232 32232 D BLASTBufferQueue: [VRI[LiteRtLmProbe]#0](f:0,a:0) update width=1080 height=1920 format=-1 mTransformHint=0
+12-19 08:10:43.143 32232 32232 D VRI[LiteRtLmProbe]: vri.Setup new sync=wmsSync-VRI[LiteRtLmProbe]#0
+12-19 08:10:43.163 32232 20426 D BLASTBufferQueue: [VRI[LiteRtLmProbe]#0](f:0,a:1) acquireNextBufferLocked size=1080x1920 mFrameNumber=1 applyTransaction=true mTimestamp=131977691864943(auto) mPendingTransactions.size=0 graphicBufferId=138435385884673 transform=0
+12-19 08:10:43.165 32232 32232 D VRI[LiteRtLmProbe]: vri.reportDrawFinished 0 0 Rect(0, 0 - 1080, 1920)
+12-19 08:10:43.491 32232 20404 I l.poco.research: Compiler allocated 6829KB to compile void android.view.ViewRootImpl.performTraversals()
+12-19 08:10:47.648 32232 20438 I litert  : [environment.cc:36] Creating LiteRT environment with options
+12-19 08:10:47.648 32232 20438 W litert  : [npu_registry.cc:34] NPU accelerator could not be loaded and registered: kLiteRtStatusErrorNotFound.
+12-19 08:10:47.649 32232 20438 I litert  : [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb400007a5b699cb0, name=LiteRT GPU
+12-19 08:10:47.649 32232 20438 I litert  : [gpu_registry.cc:121] Statically linked GPU accelerator registered.
+12-19 08:10:47.649 32232 20438 I litert  : [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb400007a5b699310, name=YNNPackAccelerator
+12-19 08:10:47.649 32232 20438 I litert  : [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+12-19 08:10:47.649 32232 20438 I litert  : [accelerator_registry.cc:54] RegisterAccelerator: ptr=0xb400007a5b698970, name=CpuAccelerator
+12-19 08:10:47.649 32232 20438 I litert  : [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+12-19 08:10:47.650 32232 20438 W native  : W0000 00:00:1797642647.650091   20438 litert_lm_loader.cc:577] TFLite model type: tf_lite_vision_encoder not found for backend constraints. Skipping.
+12-19 08:10:47.650 32232 20438 W native  : W0000 00:00:1797642647.650137   20438 litert_lm_loader.cc:577] TFLite model type: tf_lite_audio_encoder_hw not found for backend constraints. Skipping.
+12-19 08:10:47.650 32232 20438 W native  : W0000 00:00:1797642647.650145   20438 litert_lm_loader.cc:595] TFLite model type: tf_lite_vision_encoder not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+12-19 08:10:47.650 32232 20438 W native  : W0000 00:00:1797642647.650152   20438 litert_lm_loader.cc:595] TFLite model type: tf_lite_audio_encoder_hw not found for prefer activation type. Use system's default backend activation type. System's default activation type for Text decoder is fp16. Vision encoder and audio encoder default is fp32.
+12-19 08:10:47.650 32232 20438 I POCO_AI_LITERTLM: backend=npu INIT_MS=4563.099
+12-19 08:10:54.256 32232 20602 I native  : I0000 00:00:1797642654.256445   20602 llm_litert_compiled_model_executor.cc:2359] Sampler handles decode input: false (can_handle_input=false, decode_takes_tokens=true, speculative_decoding_off=true, local_mask_ok=true)
+12-19 08:10:54.463 32232 20438 I POCO_AI_LITERTLM: backend=npu prompt=0 total_ms=6807.774 response={"role":"assistant","content":[{"type":"text","text":"42"}],"finish_reason":"stop","executor_stats":{"module_name":"LLM","metrics":{"plain_steps":3},"latencies_us":{"plain_step_time":2188233},"substats":[]}}
+12-19 08:10:54.463 32232 20438 I POCO_AI_LITERTLM: backend=npu prompt=0 ttft_s=5.339202 prefill_tps=6.291 decode_tps=1.371 prefill_tokens=29 decode_tokens=3
+12-19 08:10:58.473 32232 20438 I POCO_AI_LITERTLM: backend=npu prompt=1 total_ms=4008.583 response={"role":"assistant","content":[{"type":"text","text":"Việt Nam là thủ đô của nước tôi."}],"finish_reason":"stop","executor_stats":{"module_name":"LLM","metrics":{"plain_steps":11},"latencies_us":{"plain_step_time":1254666},"substats":[]}}
+12-19 08:10:58.473 32232 20438 I POCO_AI_LITERTLM: backend=npu prompt=1 ttft_s=2.862066 prefill_tps=10.918 decode_tps=8.755 prefill_tokens=30 decode_tokens=11
+==STATUS==
+u0_a324      32232  1102   17463232 1034292 0                  0 S local.poco.research
+12-19 08:10:43.087 32232 20438 I POCO_AI_LITERTLM: backend=npu dispatch_libdir=/data/app/~~uuGj51Mgmc4OTAn-mb3vZQ==/local.poco.research-RjHoFUIgKIwJ9npsafTCeQ==/lib/arm64
+12-19 08:10:47.650 32232 20438 I POCO_AI_LITERTLM: backend=npu INIT_MS=4563.099
+12-19 08:10:54.463 32232 20438 I POCO_AI_LITERTLM: backend=npu prompt=0 total_ms=6807.774 response={"role":"assistant","content":[{"type":"text","text":"42"}],"finish_reason":"stop","executor_stats":{"module_name":"LLM","metrics":{"plain_steps":3},"latencies_us":{"plain_step_time":2188233},"substats":[]}}
+12-19 08:10:54.463 32232 20438 I POCO_AI_LITERTLM: backend=npu prompt=0 ttft_s=5.339202 prefill_tps=6.291 decode_tps=1.371 prefill_tokens=29 decode_tokens=3
+12-19 08:10:58.473 32232 20438 I POCO_AI_LITERTLM: backend=npu prompt=1 total_ms=4008.583 response={"role":"assistant","content":[{"type":"text","text":"Việt Nam là thủ đô của nước tôi."}],"finish_reason":"stop","executor_stats":{"module_name":"LLM","metrics":{"plain_steps":11},"latencies_us":{"plain_step_time":1254666},"substats":[]}}
+12-19 08:10:58.473 32232 20438 I POCO_AI_LITERTLM: backend=npu prompt=1 ttft_s=2.862066 prefill_tps=10.918 decode_tps=8.755 prefill_tokens=30 decode_tokens=11
+
+✅ Process 23654 has finished execution

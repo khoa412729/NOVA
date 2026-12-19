@@ -1,0 +1,341 @@
+[
+  {
+    "name": "com.xiaomi.aiservice.AIJobService",
+    "permission": "android.permission.BIND_JOB_SERVICE",
+    "exported": "true"
+  },
+  {
+    "name": "com.xiaomi.aiservice.core.AICoreService",
+    "permission": "com.xiaomi.aiservice.permission.AI_ABILITY",
+    "exported": "true",
+    "actions": [
+      "com.xiaomi.aiservice.AI_CORE"
+    ]
+  },
+  {
+    "name": "com.xiaomi.aiservice.download.DownloadService",
+    "permission": "com.xiaomi.aiservice.permission.AI_ABILITY",
+    "exported": "true",
+    "actions": [
+      "com.xiaomi.aiservice.DOWNLOAD"
+    ]
+  },
+  {
+    "name": "com.xiaomi.aiservice.multiprocess.PluginService",
+    "permission": "com.xiaomi.aiservice.permission.AI_ABILITY",
+    "exported": "true",
+    "actions": [
+      "com.xiaomi.aiservice.multiprocess.PLUGIN"
+    ]
+  },
+  {
+    "name": "androidx.room.MultiInstanceInvalidationService",
+    "exported": "false"
+  },
+  {
+    "name": "com.xiaomi.aiservice.multiprocess.NerService",
+    "permission": "com.xiaomi.aiservice.permission.AI_ABILITY",
+    "enabled": "true",
+    "exported": "true",
+    "actions": [
+      "com.xiaomi.aiservice.multiprocess.NER"
+    ]
+  },
+  {
+    "name": "com.xiaomi.aiservice.multiprocess.OcrService",
+    "permission": "com.xiaomi.aiservice.permission.AI_ABILITY",
+    "enabled": "true",
+    "exported": "true",
+    "actions": [
+      "com.xiaomi.aiservice.multiprocess.OCR"
+    ]
+  },
+  {
+    "name": "com.xiaomi.aiservice.multiprocess.OcrExpService",
+    "permission": "com.xiaomi.aiservice.permission.AI_ABILITY",
+    "enabled": "true",
+    "exported": "true",
+    "actions": [
+      "com.xiaomi.aiservice.multiprocess.OCREXP"
+    ]
+  },
+  {
+    "name": "com.xiaomi.aiservice.multiprocess.SegmentService",
+    "permission": "com.xiaomi.aiservice.permission.AI_ABILITY",
+    "enabled": "true",
+    "exported": "true",
+    "actions": [
+      "com.xiaomi.aiservice.multiprocess.SEGMENT"
+    ]
+  },
+  {
+    "name": "com.xiaomi.aiservice.multiprocess.FaceClusterService",
+    "permission": "com.xiaomi.aiservice.permission.AI_ABILITY",
+    "enabled": "true",
+    "exported": "true",
+    "actions": [
+      "com.xiaomi.aiservice.multiprocess.FACECLUSTER"
+    ]
+  },
+  {
+    "name": "com.xiaomi.aiservice.multiprocess.VideoSegmentService",
+    "permission": "com.xiaomi.aiservice.permission.AI_ABILITY",
+    "enabled": "true",
+    "exported": "true",
+    "actions": [
+      "com.xiaomi.aiservice.multiprocess.VIDEOSEGMENT"
+    ]
+  },
+  {
+    "name": "com.xiaomi.aiservice.multiprocess.IconIsrService",
+    "permission": "com.xiaomi.aiservice.permission.AI_ABILITY",
+    "enabled": "true",
+    "exported": "true",
+    "actions": [
+      "com.xiaomi.aiservice.multiprocess.ICONISR"
+    ]
+  },
+  {
+    "name": "com.xiaomi.aiservice.multiprocess.WechatPrivacyService",
+    "permission": "com.xiaomi.aiservice.permission.AI_ABILITY",
+    "enabled": "true",
+    "exported": "true",
+    "actions": [
+      "com.xiaomi.aiservice.multiprocess.WECHATPRIVACY"
+    ]
+  },
+  {
+    "name": "com.xiaomi.aiservice.multiprocess.AestheticService",
+    "permission": "com.xiaomi.aiservice.permission.AI_ABILITY",
+    "enabled": "true",
+    "exported": "true",
+    "actions": [
+      "com.xiaomi.aiservice.multiprocess.AESTHETIC"
+    ]
+  },
+  {
+    "name": "com.xiaomi.aiservice.multiprocess.AutoCropService",
+    "permission": "com.xiaomi.aiservice.permission.AI_ABILITY",
+    "enabled": "true",
+    "exported": "true",
+    "actions": [
+      "com.xiaomi.aiservice.multiprocess.AUTOCROP"
+    ]
+  },
+  {
+    "name": "com.xiaomi.aiservice.multiprocess.CardRecognizeService",
+    "permission": "com.xiaomi.aiservice.permission.AI_ABILITY",
+    "enabled": "true",
+    "exported": "true",
+    "actions": [
+      "com.xiaomi.aiservice.multiprocess.CARDRECOGNIZE"
+    ]
+  },
+  {
+    "name": "com.xiaomi.aiservice.multiprocess.TagService",
+    "permission": "com.xiaomi.aiservice.permission.AI_ABILITY",
+    "enabled": "true",
+    "exported": "true",
+    "actions": [
+      "com.xiaomi.aiservice.multiprocess.TAG"
+    ]
+  },
+  {
+    "name": "com.xiaomi.aiservice.multiprocess.PetService",
+    "permission": "com.xiaomi.aiservice.permission.AI_ABILITY",
+    "enabled": "true",
+    "exported": "true",
+    "actions": [
+      "com.xiaomi.aiservice.multiprocess.PET"
+    ]
+  },
+  {
+    "name": "com.xiaomi.aiservice.multiprocess.IqaService",
+    "permission": "com.xiaomi.aiservice.permission.AI_ABILITY",
+    "enabled": "true",
+    "exported": "true",
+    "actions": [
+      "com.xiaomi.aiservice.multiprocess.IQA"
+    ]
+  },
+  {
+    "name": "com.xiaomi.aiservice.multiprocess.WpsService",
+    "permission": "com.xiaomi.aiservice.permission.AI_ABILITY",
+    "enabled": "true",
+    "exported": "true",
+    "actions": [
+      "com.xiaomi.aiservice.multiprocess.WPS"
+    ]
+  },
+  {
+    "name": "com.xiaomi.aiservice.multiprocess.SummaryService",
+    "permission": "com.xiaomi.aiservice.permission.AI_ABILITY",
+    "enabled": "true",
+    "exported": "true",
+    "actions": [
+      "com.xiaomi.aiservice.multiprocess.SUMMARY"
+    ]
+  },
+  {
+    "name": "com.xiaomi.aiservice.multiprocess.AsrService",
+    "permission": "com.xiaomi.aiservice.permission.AI_ABILITY",
+    "enabled": "true",
+    "exported": "true",
+    "actions": [
+      "com.xiaomi.aiservice.multiprocess.ASR"
+    ]
+  },
+  {
+    "name": "com.xiaomi.aiservice.multiprocess.TranslateService",
+    "permission": "com.xiaomi.aiservice.permission.AI_ABILITY",
+    "enabled": "true",
+    "exported": "true",
+    "actions": [
+      "com.xiaomi.aiservice.multiprocess.TRANSLATE"
+    ]
+  },
+  {
+    "name": "com.xiaomi.aiservice.multiprocess.NfcService",
+    "permission": "com.xiaomi.aiservice.permission.AI_ABILITY",
+    "enabled": "true",
+    "exported": "true",
+    "actions": [
+      "com.xiaomi.aiservice.multiprocess.NFC"
+    ]
+  },
+  {
+    "name": "com.xiaomi.aiservice.multiprocess.ClipService",
+    "permission": "com.xiaomi.aiservice.permission.AI_ABILITY",
+    "enabled": "true",
+    "exported": "true",
+    "actions": [
+      "com.xiaomi.aiservice.multiprocess.CLIP"
+    ]
+  },
+  {
+    "name": "com.xiaomi.aiservice.multiprocess.BertService",
+    "permission": "com.xiaomi.aiservice.permission.AI_ABILITY",
+    "enabled": "true",
+    "exported": "true",
+    "actions": [
+      "com.xiaomi.aiservice.multiprocess.BERT"
+    ]
+  },
+  {
+    "name": "com.xiaomi.aiservice.multiprocess.AISearchService",
+    "permission": "com.xiaomi.aiservice.permission.AI_ABILITY",
+    "enabled": "true",
+    "exported": "true",
+    "actions": [
+      "com.xiaomi.aiservice.multiprocess.AISEARCH"
+    ]
+  },
+  {
+    "name": "com.xiaomi.aiservice.multiprocess.CreationService",
+    "permission": "com.xiaomi.aiservice.permission.AI_ABILITY",
+    "enabled": "true",
+    "exported": "true",
+    "actions": [
+      "com.xiaomi.aiservice.multiprocess.CREATION"
+    ]
+  },
+  {
+    "name": "com.xiaomi.aiservice.multiprocess.SiglipService",
+    "permission": "com.xiaomi.aiservice.permission.AI_ABILITY",
+    "enabled": "true",
+    "exported": "true",
+    "actions": [
+      "com.xiaomi.aiservice.multiprocess.SIGLIP"
+    ]
+  },
+  {
+    "name": "com.xiaomi.aiservice.multiprocess.QualityService",
+    "permission": "com.xiaomi.aiservice.permission.AI_ABILITY",
+    "enabled": "true",
+    "exported": "true",
+    "actions": [
+      "com.xiaomi.aiservice.multiprocess.QUALITY"
+    ]
+  },
+  {
+    "name": "com.xiaomi.aiservice.multiprocess.SimilarityClusterService",
+    "permission": "com.xiaomi.aiservice.permission.AI_ABILITY",
+    "enabled": "true",
+    "exported": "true",
+    "actions": [
+      "com.xiaomi.aiservice.multiprocess.SIMILARITYCLUSTER"
+    ]
+  },
+  {
+    "name": "com.xiaomi.aiservice.multiprocess.NluService",
+    "permission": "com.xiaomi.aiservice.permission.AI_ABILITY",
+    "enabled": "true",
+    "exported": "true",
+    "actions": [
+      "com.xiaomi.aiservice.multiprocess.NLU"
+    ]
+  },
+  {
+    "name": "com.xiaomi.aiservice.multiprocess.ScheduleService",
+    "permission": "com.xiaomi.aiservice.permission.AI_ABILITY",
+    "enabled": "true",
+    "exported": "true",
+    "actions": [
+      "com.xiaomi.aiservice.multiprocess.SCHEDULE"
+    ]
+  },
+  {
+    "name": "com.xiaomi.aiservice.multiprocess.Ner_travelService",
+    "permission": "com.xiaomi.aiservice.permission.AI_ABILITY",
+    "enabled": "true",
+    "exported": "true",
+    "actions": [
+      "com.xiaomi.aiservice.multiprocess.NER_TRAVEL"
+    ]
+  },
+  {
+    "name": "com.xiaomi.aiservice.multiprocess.NluIntentService",
+    "permission": "com.xiaomi.aiservice.permission.AI_ABILITY",
+    "enabled": "true",
+    "exported": "true",
+    "actions": [
+      "com.xiaomi.aiservice.multiprocess.NLUINTENT"
+    ]
+  },
+  {
+    "name": "com.xiaomi.aiservice.multiprocess.LacService",
+    "permission": "com.xiaomi.aiservice.permission.AI_ABILITY",
+    "enabled": "true",
+    "exported": "true",
+    "actions": [
+      "com.xiaomi.aiservice.multiprocess.LAC"
+    ]
+  },
+  {
+    "name": "com.xiaomi.aiservice.multiprocess.Stub0Service",
+    "permission": "com.xiaomi.aiservice.permission.AI_ABILITY",
+    "enabled": "true",
+    "exported": "true",
+    "actions": [
+      "com.xiaomi.aiservice.multiprocess.STUB0"
+    ]
+  },
+  {
+    "name": "com.xiaomi.aiservice.multiprocess.Stub1Service",
+    "permission": "com.xiaomi.aiservice.permission.AI_ABILITY",
+    "enabled": "true",
+    "exported": "true",
+    "actions": [
+      "com.xiaomi.aiservice.multiprocess.STUB1"
+    ]
+  },
+  {
+    "name": "com.xiaomi.aiservice.multiprocess.Stub2Service",
+    "permission": "com.xiaomi.aiservice.permission.AI_ABILITY",
+    "enabled": "true",
+    "exported": "true",
+    "actions": [
+      "com.xiaomi.aiservice.multiprocess.STUB2"
+    ]
+  }
+]

@@ -1,0 +1,3 @@
+vendor=ARM renderer=Mali-G720 MC8 version=OpenGL ES 3.2 v1.r49p1-03bet0.4fc328bba6e40f10f4bc96d62f5ee40a.I8fe5e2c932c530126c18edf901917e11b
+cpu_reference_ms=13.271462
+matrix=128x128 verified=16384/16384 max_abs_error=0.0 dispatch_finish_ms=[4.005615, 1.037846, 1.02977, 1.355692, 1.198154, 1.190231, 1.470077, 1.452308, 3.42677, 1.172308, 3.388]

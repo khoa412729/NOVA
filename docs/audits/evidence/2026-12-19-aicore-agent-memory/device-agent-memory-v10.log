@@ -1,0 +1,36 @@
+--------- beginning of main
+12-19 06:50:01.156 20869 14464 I POCO_AI_MEMORY: vector schema success
+12-19 06:50:01.183 20869 14464 I POCO_AI_MEMORY: AppSearch put successes=[battery, repair-related, recover-file] failures={}
+12-19 06:50:01.185 20869 14464 I POCO_AI_MEMORY: AppSearch hit=battery score=0.0
+12-19 06:50:01.185 20869 14464 I POCO_AI_MEMORY: AppSearch hit=repair-related score=0.0
+12-19 06:50:01.185 20869 14464 I POCO_AI_MEMORY: AppSearch hit=recover-file score=0.0
+12-19 06:50:01.185 20869 14464 I POCO_AI_MEMORY: AppSearch vector count=3 ms=3
+12-19 06:52:17.621 20869 14464 E POCO_AI_MEMORY: Agent ERROR java.util.concurrent.TimeoutException cause=null
+12-19 06:52:17.621 20869 14464 E POCO_AI_MEMORY: java.util.concurrent.TimeoutException
+12-19 06:52:17.621 20869 14464 E POCO_AI_MEMORY: 	at local.poco.research.AicoreApisProbe.await(AicoreApisProbe.java:30)
+12-19 06:52:17.621 20869 14464 E POCO_AI_MEMORY: 	at local.poco.research.AgentMemoryProbe.agent(AgentMemoryProbe.java:81)
+12-19 06:52:17.621 20869 14464 E POCO_AI_MEMORY: 	at local.poco.research.AgentMemoryProbe.lambda$onCreate$0(AgentMemoryProbe.java:21)
+12-19 06:52:17.621 20869 14464 E POCO_AI_MEMORY: 	at local.poco.research.AgentMemoryProbe.$r8$lambda$aT7ERGUwovueOLNSnGaMwtCciiY(AgentMemoryProbe.java:0)
+12-19 06:52:17.621 20869 14464 E POCO_AI_MEMORY: 	at local.poco.research.AgentMemoryProbe$$ExternalSyntheticLambda0.run(D8$$SyntheticClass:2)
+12-19 06:52:17.621 20869 14464 E POCO_AI_MEMORY: 	at java.lang.Thread.run(Thread.java:1571)
+12-19 06:52:17.644 20869 14464 E POCO_AI_MEMORY: Decisions ERROR java.lang.RuntimeException: Can't create handler inside thread Thread[Thread-6,5,main] that has not called Looper.prepare() cause=null
+12-19 06:52:17.644 20869 14464 E POCO_AI_MEMORY: java.lang.RuntimeException: Can't create handler inside thread Thread[Thread-6,5,main] that has not called Looper.prepare()
+12-19 06:52:17.644 20869 14464 E POCO_AI_MEMORY: 	at android.os.Handler.<init>(Handler.java:235)
+12-19 06:52:17.644 20869 14464 E POCO_AI_MEMORY: 	at android.os.Handler.<init>(Handler.java:137)
+12-19 06:52:17.644 20869 14464 E POCO_AI_MEMORY: 	at android.app.Activity.<init>(Activity.java:1014)
+12-19 06:52:17.644 20869 14464 E POCO_AI_MEMORY: 	at local.poco.research.AicoreApisProbe.<init>(AicoreApisProbe.java:22)
+12-19 06:52:17.644 20869 14464 E POCO_AI_MEMORY: 	at local.poco.research.AgentMemoryProbe.lambda$onCreate$0(AgentMemoryProbe.java:22)
+12-19 06:52:17.644 20869 14464 E POCO_AI_MEMORY: 	at local.poco.research.AgentMemoryProbe.$r8$lambda$aT7ERGUwovueOLNSnGaMwtCciiY(AgentMemoryProbe.java:0)
+12-19 06:52:17.644 20869 14464 E POCO_AI_MEMORY: 	at local.poco.research.AgentMemoryProbe$$ExternalSyntheticLambda0.run(D8$$SyntheticClass:2)
+12-19 06:52:17.644 20869 14464 E POCO_AI_MEMORY: 	at java.lang.Thread.run(Thread.java:1571)
+12-19 06:52:17.649 20869 14464 E POCO_AI_MEMORY: Embedding ERROR java.lang.RuntimeException: Can't create handler inside thread Thread[Thread-6,5,main] that has not called Looper.prepare() cause=null
+12-19 06:52:17.649 20869 14464 E POCO_AI_MEMORY: java.lang.RuntimeException: Can't create handler inside thread Thread[Thread-6,5,main] that has not called Looper.prepare()
+12-19 06:52:17.649 20869 14464 E POCO_AI_MEMORY: 	at android.os.Handler.<init>(Handler.java:235)
+12-19 06:52:17.649 20869 14464 E POCO_AI_MEMORY: 	at android.os.Handler.<init>(Handler.java:137)
+12-19 06:52:17.649 20869 14464 E POCO_AI_MEMORY: 	at android.app.Activity.<init>(Activity.java:1014)
+12-19 06:52:17.649 20869 14464 E POCO_AI_MEMORY: 	at local.poco.research.AicoreApisProbe.<init>(AicoreApisProbe.java:22)
+12-19 06:52:17.649 20869 14464 E POCO_AI_MEMORY: 	at local.poco.research.AgentMemoryProbe.lambda$onCreate$0(AgentMemoryProbe.java:23)
+12-19 06:52:17.649 20869 14464 E POCO_AI_MEMORY: 	at local.poco.research.AgentMemoryProbe.$r8$lambda$aT7ERGUwovueOLNSnGaMwtCciiY(AgentMemoryProbe.java:0)
+12-19 06:52:17.649 20869 14464 E POCO_AI_MEMORY: 	at local.poco.research.AgentMemoryProbe$$ExternalSyntheticLambda0.run(D8$$SyntheticClass:2)
+12-19 06:52:17.649 20869 14464 E POCO_AI_MEMORY: 	at java.lang.Thread.run(Thread.java:1571)
+12-19 06:52:17.649 20869 14464 I POCO_AI_MEMORY: MEMORY_ALL_DONE

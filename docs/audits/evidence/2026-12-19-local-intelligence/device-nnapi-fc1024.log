@@ -1,0 +1,44 @@
+devices=4
+batch=16 input=1024 output=1024
+graph=FULLY_CONNECTED dtype=float32
+device=mtk-dsp_shim type=4 feature=1000008 support_rc=0 fc_supported=0
+device=mtk-mdla_shim type=4 feature=1000008 support_rc=0 fc_supported=0
+device=mtk-neuron_shim type=4 feature=1000008 support_rc=0 fc_supported=1
+compile_rc=0 compile_ms=298.706
+rep=0 rc=0 verified=16384/16384 execution_ms=14.758
+rep=1 rc=0 verified=16384/16384 execution_ms=3.480
+rep=2 rc=0 verified=16384/16384 execution_ms=3.730
+rep=3 rc=0 verified=16384/16384 execution_ms=3.826
+rep=4 rc=0 verified=16384/16384 execution_ms=3.902
+device=nnapi-reference type=2 feature=1000008 support_rc=0 fc_supported=1
+compile_rc=0 compile_ms=0.104
+rep=0 rc=0 verified=16384/16384 execution_ms=4.093
+rep=1 rc=0 verified=16384/16384 execution_ms=2.162
+rep=2 rc=0 verified=16384/16384 execution_ms=2.292
+rep=3 rc=0 verified=16384/16384 execution_ms=1.897
+rep=4 rc=0 verified=16384/16384 execution_ms=1.878
+batch=16 input=1024 output=1024
+graph=FULLY_CONNECTED dtype=quant8_asymm
+device=mtk-dsp_shim type=4 feature=1000008 support_rc=0 fc_supported=0
+device=mtk-mdla_shim type=4 feature=1000008 support_rc=0 fc_supported=1
+compile_rc=0 compile_ms=306.127
+rep=0 rc=0 verified=16384/16384 execution_ms=4.461
+rep=1 rc=0 verified=16384/16384 execution_ms=3.720
+rep=2 rc=0 verified=16384/16384 execution_ms=1.262
+rep=3 rc=0 verified=16384/16384 execution_ms=8.894
+rep=4 rc=0 verified=16384/16384 execution_ms=1.528
+device=mtk-neuron_shim type=4 feature=1000008 support_rc=0 fc_supported=1
+compile_rc=0 compile_ms=593.648
+rep=0 rc=0 verified=16384/16384 execution_ms=4.181
+rep=1 rc=0 verified=16384/16384 execution_ms=2.866
+rep=2 rc=0 verified=16384/16384 execution_ms=3.072
+rep=3 rc=0 verified=16384/16384 execution_ms=5.411
+rep=4 rc=0 verified=16384/16384 execution_ms=1.209
+device=nnapi-reference type=2 feature=1000008 support_rc=0 fc_supported=1
+compile_rc=0 compile_ms=0.086
+rep=0 rc=0 verified=16384/16384 execution_ms=22.269
+rep=1 rc=0 verified=16384/16384 execution_ms=11.866
+rep=2 rc=0 verified=16384/16384 execution_ms=7.534
+rep=3 rc=0 verified=16384/16384 execution_ms=7.276
+rep=4 rc=0 verified=16384/16384 execution_ms=12.515
+

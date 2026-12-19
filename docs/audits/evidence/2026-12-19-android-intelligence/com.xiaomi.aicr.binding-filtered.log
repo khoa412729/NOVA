@@ -1,0 +1,3 @@
+12-19 03:17:40.949  8034  8034 I AiCrEngine_AiCrCoreService: onBind Intent { act=com.xiaomi.aicr.access.AICR_ENGINE xflg=0x4 cmp=com.xiaomi.aicr/.access.AiCrCoreService }, bindType:null
+12-19 03:17:40.970  8034  8055 W AiCrEngine_AiCrCoreService: onTransact denied for uid: 10324
+12-19 03:17:40.978  6133  6133 I AiCrEngine_AiCrCognitionService: onBind Intent { act=com.xiaomi.aicr.access.AICR_CONGNITION_ENGINE xflg=0x4 cmp=com.xiaomi.aicr/.access.AiCrCognitionService }, bindType:null

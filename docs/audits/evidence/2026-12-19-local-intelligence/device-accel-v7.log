@@ -1,0 +1,107 @@
+--------- beginning of main
+12-19 03:09:06.914 25992  5517 I POCO_AI_ACCEL: UID=10324 PID=25992
+12-19 03:09:06.970 25992  5517 I System.out: vendor=ARM renderer=Mali-G720 MC8 version=OpenGL ES 3.2 v1.r49p1-03bet0.4fc328bba6e40f10f4bc96d62f5ee40a.I8fe5e2c932c530126c18edf901917e11b
+12-19 03:09:07.693 25992  5517 I System.out: cpu_reference_ms=715.656923
+12-19 03:09:07.793 25992  5517 I System.out: matrix=128x128 verified=16384/16384 max_abs_error=0.0 dispatch_finish_ms=[17.951615, 0.903924, 0.823923, 3.181462, 3.533231, 0.96577, 1.271693, 2.370846, 2.559462, 1.148385, 0.957538]
+12-19 03:09:07.794 25992  5517 I POCO_AI_ACCEL: GLES_DONE
+12-19 03:09:08.163 25992  5517 I POCO_AI_ACCEL: ADD
+12-19 03:09:08.163 25992  5517 I POCO_AI_ACCEL: devices=4
+12-19 03:09:08.163 25992  5517 I POCO_AI_ACCEL: device=mtk-dsp_shim type=4 feature=1000008 support_rc=0 add_supported=1
+12-19 03:09:08.163 25992  5517 I POCO_AI_ACCEL: compile_rc=0 compile_ms=25.264
+12-19 03:09:08.163 25992  5517 I POCO_AI_ACCEL: rep=0 rc=0 verified=4096/4096 execution_ms=5.115
+12-19 03:09:08.163 25992  5517 I POCO_AI_ACCEL: rep=1 rc=0 verified=4096/4096 execution_ms=1.015
+12-19 03:09:08.163 25992  5517 I POCO_AI_ACCEL: rep=2 rc=0 verified=4096/4096 execution_ms=0.747
+12-19 03:09:08.163 25992  5517 I POCO_AI_ACCEL: rep=3 rc=0 verified=4096/4096 execution_ms=0.905
+12-19 03:09:08.163 25992  5517 I POCO_AI_ACCEL: rep=4 rc=0 verified=4096/4096 execution_ms=0.662
+12-19 03:09:08.163 25992  5517 I POCO_AI_ACCEL: device=mtk-mdla_shim type=4 feature=1000008 support_rc=0 add_supported=0
+12-19 03:09:08.163 25992  5517 I POCO_AI_ACCEL: device=mtk-neuron_shim type=4 feature=1000008 support_rc=0 add_supported=1
+12-19 03:09:08.163 25992  5517 I POCO_AI_ACCEL: compile_rc=0 compile_ms=194.891
+12-19 03:09:08.163 25992  5517 I POCO_AI_ACCEL: rep=0 rc=0 verified=4096/4096 execution_ms=7.586
+12-19 03:09:08.163 25992  5517 I POCO_AI_ACCEL: rep=1 rc=0 verified=4096/4096 execution_ms=2.927
+12-19 03:09:08.163 25992  5517 I POCO_AI_ACCEL: rep=2 rc=0 verified=4096/4096 execution_ms=4.170
+12-19 03:09:08.163 25992  5517 I POCO_AI_ACCEL: rep=3 rc=0 verified=4096/4096 execution_ms=3.518
+12-19 03:09:08.163 25992  5517 I POCO_AI_ACCEL: rep=4 rc=0 verified=4096/4096 execution_ms=3.967
+12-19 03:09:08.163 25992  5517 I POCO_AI_ACCEL: device=nnapi-reference type=2 feature=1000008 support_rc=0 add_supported=1
+12-19 03:09:08.163 25992  5517 I POCO_AI_ACCEL: compile_rc=0 compile_ms=0.083
+12-19 03:09:08.163 25992  5517 I POCO_AI_ACCEL: rep=0 rc=0 verified=4096/4096 execution_ms=4.128
+12-19 03:09:08.163 25992  5517 I POCO_AI_ACCEL: rep=1 rc=0 verified=4096/4096 execution_ms=0.013
+12-19 03:09:08.163 25992  5517 I POCO_AI_ACCEL: rep=2 rc=0 verified=4096/4096 execution_ms=0.007
+12-19 03:09:08.163 25992  5517 I POCO_AI_ACCEL: rep=3 rc=0 verified=4096/4096 execution_ms=0.006
+12-19 03:09:08.163 25992  5517 I POCO_AI_ACCEL: rep=4 rc=0 verified=4096/4096 execution_ms=0.006
+12-19 03:09:09.405 25992  5517 I POCO_AI_ACCEL: FC
+12-19 03:09:09.405 25992  5517 I POCO_AI_ACCEL: devices=4
+12-19 03:09:09.405 25992  5517 I POCO_AI_ACCEL: graph=FULLY_CONNECTED dtype=float32
+12-19 03:09:09.405 25992  5517 I POCO_AI_ACCEL: device=mtk-dsp_shim type=4 feature=1000008 support_rc=0 fc_supported=0
+12-19 03:09:09.405 25992  5517 I POCO_AI_ACCEL: device=mtk-mdla_shim type=4 feature=1000008 support_rc=0 fc_supported=0
+12-19 03:09:09.405 25992  5517 I POCO_AI_ACCEL: device=mtk-neuron_shim type=4 feature=1000008 support_rc=0 fc_supported=1
+12-19 03:09:09.405 25992  5517 I POCO_AI_ACCEL: compile_rc=0 compile_ms=983.453
+12-19 03:09:09.405 25992  5517 I POCO_AI_ACCEL: rep=0 rc=0 verified=64/64 execution_ms=20.347
+12-19 03:09:09.405 25992  5517 I POCO_AI_ACCEL: rep=1 rc=0 verified=64/64 execution_ms=4.543
+12-19 03:09:09.405 25992  5517 I POCO_AI_ACCEL: rep=2 rc=0 verified=64/64 execution_ms=7.223
+12-19 03:09:09.405 25992  5517 I POCO_AI_ACCEL: rep=3 rc=0 verified=64/64 execution_ms=5.981
+12-19 03:09:09.405 25992  5517 I POCO_AI_ACCEL: rep=4 rc=0 verified=64/64 execution_ms=2.920
+12-19 03:09:09.405 25992  5517 I POCO_AI_ACCEL: device=nnapi-reference type=2 feature=1000008 support_rc=0 fc_supported=1
+12-19 03:09:09.405 25992  5517 I POCO_AI_ACCEL: compile_rc=0 compile_ms=0.095
+12-19 03:09:09.405 25992  5517 I POCO_AI_ACCEL: rep=0 rc=0 verified=64/64 execution_ms=3.296
+12-19 03:09:09.405 25992  5517 I POCO_AI_ACCEL: rep=1 rc=0 verified=64/64 execution_ms=0.021
+12-19 03:09:09.405 25992  5517 I POCO_AI_ACCEL: rep=2 rc=0 verified=64/64 execution_ms=0.006
+12-19 03:09:09.405 25992  5517 I POCO_AI_ACCEL: rep=3 rc=0 verified=64/64 execution_ms=0.006
+12-19 03:09:09.405 25992  5517 I POCO_AI_ACCEL: rep=4 rc=0 verified=64/64 execution_ms=0.006
+12-19 03:09:09.405 25992  5517 I POCO_AI_ACCEL: graph=FULLY_CONNECTED dtype=quant8_asymm
+12-19 03:09:09.405 25992  5517 I POCO_AI_ACCEL: device=mtk-dsp_shim type=4 feature=1000008 support_rc=0 fc_supported=0
+12-19 03:09:09.405 25992  5517 I POCO_AI_ACCEL: device=mtk-mdla_shim type=4 feature=1000008 support_rc=0 fc_supported=1
+12-19 03:09:09.405 25992  5517 I POCO_AI_ACCEL: compile_rc=0 compile_ms=39.026
+12-19 03:09:09.405 25992  5517 I POCO_AI_ACCEL: rep=0 rc=0 verified=64/64 execution_ms=2.113
+12-19 03:09:09.405 25992  5517 I POCO_AI_ACCEL: rep=1 rc=0 verified=64/64 execution_ms=1.081
+12-19 03:09:09.405 25992  5517 I POCO_AI_ACCEL: rep=2 rc=0 verified=64/64 execution_ms=0.867
+12-19 03:09:09.405 25992  5517 I POCO_AI_ACCEL: rep=3 rc=0 verified=64/64 execution_ms=0.758
+12-19 03:09:09.405 25992  5517 I POCO_AI_ACCEL: rep=4 rc=0 verified=64/64 execution_ms=0.756
+12-19 03:09:09.405 25992  5517 I POCO_AI_ACCEL: device=mtk-neuron_shim type=4 feature=1000008 support_rc=0 fc_supported=1
+12-19 03:09:09.405 25992  5517 I POCO_AI_ACCEL: compile_rc=0 compile_ms=82.299
+12-19 03:09:09.405 25992  5517 I POCO_AI_ACCEL: rep=0 rc=0 verified=64/64 execution_ms=2.829
+12-19 03:09:09.405 25992  5517 I POCO_AI_ACCEL: rep=1 rc=0 verified=64/64 execution_ms=2.025
+12-19 03:09:09.405 25992  5517 I POCO_AI_ACCEL: rep=2 rc=0 verified=64/64 execution_ms=1.427
+12-19 03:09:09.405 25992  5517 I POCO_AI_ACCEL: rep=3 rc=0 verified=64/64 execution_ms=1.170
+12-19 03:09:09.405 25992  5517 I POCO_AI_ACCEL: rep=4 rc=0 verified=64/64 execution_ms=1.173
+12-19 03:09:09.405 25992  5517 I POCO_AI_ACCEL: device=nnapi-reference type=2 feature=1000008 support_rc=0 fc_supported=1
+12-19 03:09:09.405 25992  5517 I POCO_AI_ACCEL: compile_rc=0 compile_ms=0.953
+12-19 03:09:09.405 25992  5517 I POCO_AI_ACCEL: rep=0 rc=0 verified=64/64 execution_ms=1.000
+12-19 03:09:09.405 25992  5517 I POCO_AI_ACCEL: rep=1 rc=0 verified=64/64 execution_ms=0.018
+12-19 03:09:09.405 25992  5517 I POCO_AI_ACCEL: rep=2 rc=0 verified=64/64 execution_ms=0.007
+12-19 03:09:09.405 25992  5517 I POCO_AI_ACCEL: rep=3 rc=0 verified=64/64 execution_ms=0.006
+12-19 03:09:09.405 25992  5517 I POCO_AI_ACCEL: rep=4 rc=0 verified=64/64 execution_ms=0.006
+12-19 03:09:09.489 25992  5517 I POCO_AI_ACCEL: OPENCL
+12-19 03:09:09.489 25992  5517 I POCO_AI_ACCEL: platforms=1
+12-19 03:09:09.489 25992  5517 I POCO_AI_ACCEL: platform=ARM Platform
+12-19 03:09:09.489 25992  5517 I POCO_AI_ACCEL: gpu_devices=1
+12-19 03:09:09.489 25992  5517 I POCO_AI_ACCEL: device=Mali-G720 MC8 r0p1
+12-19 03:09:09.489 25992  5517 I POCO_AI_ACCEL: version=OpenCL 3.0 v1.r49p1-03bet0.4fc328bba6e40f10f4bc96d62f5ee40a
+12-19 03:09:09.489 25992  5517 I POCO_AI_ACCEL: rep=0 dispatch_finish_ms=2.439
+12-19 03:09:09.489 25992  5517 I POCO_AI_ACCEL: rep=1 dispatch_finish_ms=2.008
+12-19 03:09:09.489 25992  5517 I POCO_AI_ACCEL: rep=2 dispatch_finish_ms=1.069
+12-19 03:09:09.489 25992  5517 I POCO_AI_ACCEL: rep=3 dispatch_finish_ms=1.889
+12-19 03:09:09.489 25992  5517 I POCO_AI_ACCEL: rep=4 dispatch_finish_ms=1.130
+12-19 03:09:09.489 25992  5517 I POCO_AI_ACCEL: rep=5 dispatch_finish_ms=1.354
+12-19 03:09:09.489 25992  5517 I POCO_AI_ACCEL: rep=6 dispatch_finish_ms=3.052
+12-19 03:09:09.489 25992  5517 I POCO_AI_ACCEL: rep=7 dispatch_finish_ms=2.115
+12-19 03:09:09.489 25992  5517 I POCO_AI_ACCEL: rep=8 dispatch_finish_ms=1.749
+12-19 03:09:09.489 25992  5517 I POCO_AI_ACCEL: rep=9 dispatch_finish_ms=2.132
+12-19 03:09:09.489 25992  5517 I POCO_AI_ACCEL: rep=10 dispatch_finish_ms=1.021
+12-19 03:09:09.489 25992  5517 I POCO_AI_ACCEL: matrix=128x128 verified=16384/16384
+12-19 03:09:09.920 25992  5517 I POCO_AI_ACCEL: VULKAN
+12-19 03:09:09.920 25992  5517 I POCO_AI_ACCEL: physical_devices=1
+12-19 03:09:09.920 25992  5517 I POCO_AI_ACCEL: device=Mali-G720 MC8 deviceType=1 api=1.3.278
+12-19 03:09:09.920 25992  5517 I POCO_AI_ACCEL: pipeline_compile_ms=14.037
+12-19 03:09:09.920 25992  5517 I POCO_AI_ACCEL: rep=0 submit_wait_ms=2.618
+12-19 03:09:09.920 25992  5517 I POCO_AI_ACCEL: rep=1 submit_wait_ms=1.078
+12-19 03:09:09.920 25992  5517 I POCO_AI_ACCEL: rep=2 submit_wait_ms=1.943
+12-19 03:09:09.920 25992  5517 I POCO_AI_ACCEL: rep=3 submit_wait_ms=0.804
+12-19 03:09:09.920 25992  5517 I POCO_AI_ACCEL: rep=4 submit_wait_ms=0.582
+12-19 03:09:09.920 25992  5517 I POCO_AI_ACCEL: rep=5 submit_wait_ms=1.902
+12-19 03:09:09.920 25992  5517 I POCO_AI_ACCEL: rep=6 submit_wait_ms=0.572
+12-19 03:09:09.920 25992  5517 I POCO_AI_ACCEL: rep=7 submit_wait_ms=0.600
+12-19 03:09:09.920 25992  5517 I POCO_AI_ACCEL: rep=8 submit_wait_ms=1.806
+12-19 03:09:09.920 25992  5517 I POCO_AI_ACCEL: rep=9 submit_wait_ms=1.038
+12-19 03:09:09.920 25992  5517 I POCO_AI_ACCEL: rep=10 submit_wait_ms=0.640
+12-19 03:09:09.920 25992  5517 I POCO_AI_ACCEL: matrix=128x128 verified=16384/16384
+12-19 03:09:09.920 25992  5517 I POCO_AI_ACCEL: ALL_DONE

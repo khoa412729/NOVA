@@ -1,0 +1,57 @@
+Process started with PID 23369 (shell: /system/bin/sh)
+Initial output:
+==CPU_GPU==
+--------- beginning of main
+12-19 08:05:27.918 14804 18254 I POCO_AI_LITERTLM: internet_permission=-1
+12-19 08:05:27.939 14804 18254 I POCO_AI_LITERTLM: model_bytes=343490560
+12-19 08:05:27.939 14804 18254 I POCO_AI_LITERTLM: backend=cpu C_API=1.2.0
+12-19 08:05:30.025 14804 18254 I POCO_AI_LITERTLM: backend=cpu INIT_MS=2085.853
+12-19 08:05:30.979 14804 18254 I POCO_AI_LITERTLM: backend=cpu prompt=0 total_ms=952.070 response={"role":"assistant","content":[{"type":"text","text":"42"}],"finish_reason":"stop","executor_stats":{"module_name":"LLM","metrics":{"plain_steps":3},"latencies_us":{"plain_step_time":65787},"substats":[]}}
+12-19 08:05:30.979 14804 18254 I POCO_AI_LITERTLM: backend=cpu prompt=0 ttft_s=0.901830 prefill_tps=32.961 decode_tps=45.464 prefill_tokens=29 decode_tokens=3
+12-19 08:05:32.156 14804 18254 I POCO_AI_LITERTLM: backend=cpu prompt=1 total_ms=1175.998 response={"role":"assistant","content":[{"type":"text","text":"Việt Nam là thủ đô của nước."}],"finish_reason":"stop","executor_stats":{"module_name":"LLM","metrics":{"plain_steps":10},"latencies_us":{"plain_step_time":225211},"substats":[]}}
+12-19 08:05:32.156 14804 18254 I POCO_AI_LITERTLM: backend=cpu prompt=1 ttft_s=0.970087 prefill_tps=31.663 decode_tps=44.235 prefill_tokens=30 decode_tokens=10
+12-19 08:05:33.978 14804 18254 I POCO_AI_LITERTLM: backend=cpu prompt=2 total_ms=1819.974 response={"role":"assistant","content":[{"type":"text","text":"1. Exercise helps build and maintain a strong, healthy body.  \n2. It improves your mood and increases your energy levels.  \n3. It can help you stay fit and manage your health effectively."}],"finish_reason":"stop","executor_stats":{"module_name":"LLM","metrics":{"plain_steps":42},"latencies_us":{"plain_step_time":964662},"substats":[]}}
+12-19 08:05:33.978 14804 18254 I POCO_AI_LITERTLM: backend=cpu prompt=2 ttft_s=0.869241 prefill_tps=30.726 decode_tps=43.373 prefill_tokens=26 decode_tokens=42
+12-19 08:05:34.242 14804 18254 I POCO_AI_LITERTLM: backend=cpu DONE status=0
+12-19 08:05:34.243 14804 18254 I POCO_AI_LITERTLM: run cpu status=0
+12-19 08:05:34.245 14804 18254 I POCO_AI_LITERTLM: backend=gpu C_API=1.2.0
+12-19 08:05:37.057 14804 18254 I POCO_AI_LITERTLM: backend=gpu INIT_MS=2812.306
+12-19 08:05:37.937 14804 18254 I POCO_AI_LITERTLM: backend=gpu prompt=0 total_ms=878.513 response={"role":"assistant","content":[{"type":"text","text":"42"}],"finish_reason":"stop","executor_stats":{"module_name":"LLM","metrics":{"plain_steps":3},"latencies_us":{"plain_step_time":590239},"substats":[]}}
+12-19 08:05:37.937 14804 18254 I POCO_AI_LITERTLM: backend=gpu prompt=0 ttft_s=0.470955 prefill_tps=105.813 decode_tps=5.079 prefill_tokens=29 decode_tokens=3
+12-19 08:05:38.304 14804 18254 I POCO_AI_LITERTLM: backend=gpu prompt=1 total_ms=365.602 response={"role":"assistant","content":[{"type":"text","text":"Hà Nội."}],"finish_reason":"stop","executor_stats":{"module_name":"LLM","metrics":{"plain_steps":5},"latencies_us":{"plain_step_time":115550},"substats":[]}}
+12-19 08:05:38.304 14804 18254 I POCO_AI_LITERTLM: backend=gpu prompt=1 ttft_s=0.270885 prefill_tps=121.124 decode_tps=43.094 prefill_tokens=30 decode_tokens=5
+12-19 08:05:39.844 14804 18254 I POCO_AI_LITERTLM: backend=gpu prompt=2 total_ms=1538.128 response={"role":"assistant","content":[{"type":"text","text":"1. Regular exercise improves your body's resistance to stress and builds stronger muscles and bones.  \n2. It helps you stay healthy and can boost your confidence and mood.  \n3. Exercise can help with weight management and improve your overall well-being."}],"finish_reason":"stop","executor_stats":{"module_name":"LLM","metrics":{"plain_steps":51},"latencies_us":{"plain_step_time":1242483},"substats":[]}}
+12-19 08:05:39.844 14804 18254 I POCO_AI_LITERTLM: backend=gpu prompt=2 ttft_s=0.309796 prefill_tps=91.138 decode_tps=40.794 prefill_tokens=26 decode_tokens=51
+12-19 08:05:40.129 14804 18254 I POCO_AI_LITERTLM: backend=gpu DONE status=0
+12-19 08:05:40.130 14804 18254 I POCO_AI_LITERTLM: run gpu status=0
+12-19 08:05:40.130 14804 18254 I POCO_AI_LITERTLM: LITERTLM_ALL_DONE
+==NPU==
+--------- beginning of main
+12-19 08:10:43.079 32232 20438 I POCO_AI_LITERTLM: internet_permission=-1
+12-19 08:10:43.086 32232 20438 I POCO_AI_LITERTLM: model_bytes=343490560
+12-19 08:10:43.087 32232 20438 I POCO_AI_LITERTLM: backend=npu C_API=1.2.0
+12-19 08:10:43.087 32232 20438 I POCO_AI_LITERTLM: backend=npu dispatch_libdir=/data/app/~~uuGj51Mgmc4OTAn-mb3vZQ==/local.poco.research-RjHoFUIgKIwJ9npsafTCeQ==/lib/arm64
+12-19 08:10:47.650 32232 20438 I POCO_AI_LITERTLM: backend=npu INIT_MS=4563.099
+12-19 08:10:54.463 32232 20438 I POCO_AI_LITERTLM: backend=npu prompt=0 total_ms=6807.774 response={"role":"assistant","content":[{"type":"text","text":"42"}],"finish_reason":"stop","executor_stats":{"module_name":"LLM","metrics":{"plain_steps":3},"latencies_us":{"plain_step_time":2188233},"substats":[]}}
+12-19 08:10:54.463 32232 20438 I POCO_AI_LITERTLM: backend=npu prompt=0 ttft_s=5.339202 prefill_tps=6.291 decode_tps=1.371 prefill_tokens=29 decode_tokens=3
+12-19 08:10:58.473 32232 20438 I POCO_AI_LITERTLM: backend=npu prompt=1 total_ms=4008.583 response={"role":"assistant","content":[{"type":"text","text":"Việt Nam là thủ đô của nước tôi."}],"finish_reason":"stop","executor_stats":{"module_name":"LLM","metrics":{"plain_steps":11},"latencies_us":{"plain_step_time":1254666},"substats":[]}}
+12-19 08:10:58.473 32232 20438 I POCO_AI_LITERTLM: backend=npu prompt=1 ttft_s=2.862066 prefill_tps=10.918 decode_tps=8.755 prefill_tokens=30 decode_tokens=11
+==NPU_DISPATCH==
+12-19 08:10:43.116 32232 20438 I litert  : [npu_registry.cc:30] NPU accelerator registered.
+12-19 08:10:43.188 32232 20438 I tflite  : Replacing 340 out of 436 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 114 partitions for subgraph 0 (prefill_128).
+12-19 08:10:45.832 32232 20438 I tflite  : Replacing 311 out of 406 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 114 partitions for subgraph 2 (decode).
+12-19 08:10:47.648 32232 20438 W litert  : [npu_registry.cc:34] NPU accelerator could not be loaded and registered: kLiteRtStatusErrorNotFound.
+12-19 08:10:47.814 32232 20602 I tflite  : Replacing 1824 out of 2060 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 114 partitions for subgraph 0 (prefill_128).
+12-19 08:10:52.428 32232 20602 I tflite  : Replacing 1711 out of 1946 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 114 partitions for subgraph 2 (decode).
+==APK==
+    versionCode=17 minSdk=26 targetSdk=34
+    versionName=17
+    requested permissions:
+==WAKE==
+  mWakefulness=Dozing
+Failed to write while dumping service power: Broken pipe
+==DISPLAY==
+0
+161
+
+✅ Process 23369 has finished execution

@@ -1,0 +1,32 @@
+--------- beginning of main
+12-19 07:04:24.481 23711 14608 I POCO_AI_PERSIST: phase=restore pid=23711
+12-19 07:04:24.519 23711 14608 I POCO_AI_PERSIST: persisted index expected=18 count=18 verified=18 failures={} no_reindex=true
+12-19 07:04:24.532 23711 14608 I POCO_AI_PERSIST: persisted vector hit=RK12 score=1.0
+12-19 07:04:24.532 23711 14608 I POCO_AI_PERSIST: persisted vector hit=RK15 score=0.7844878435134888
+12-19 07:04:24.533 23711 14608 I POCO_AI_PERSIST: persisted vector hit=RK10 score=0.7828632593154907
+12-19 07:04:24.533 23711 14608 I POCO_AI_PERSIST: persisted query ms=14
+12-19 07:04:24.608 23711 14621 I POCO_AI_PERSIST: session store read bytes=686
+12-19 07:04:24.638 23711 14608 I POCO_AI_PERSIST: history before=2
+12-19 07:04:30.401 23711 14608 I POCO_AI_PERSIST: session partial=true text=POCO-OMEGA-294 ms=5764
+12-19 07:04:30.507 23711 14608 I POCO_AI_PERSIST: session partial=false text=POCO-OMEGA-294 ms=5870
+12-19 07:04:30.519 23711 14623 I POCO_AI_PERSIST: session store write bytes=1293
+12-19 07:04:30.521 23711 14608 I POCO_AI_PERSIST: history after=4 total_ms=5884
+12-19 07:04:30.522 23711 14608 I POCO_AI_PERSIST: session phase=restore correct=true
+12-19 07:04:30.590 23711 14608 I POCO_AI_APIS: decision stage=0 status=2 ms=42
+12-19 07:04:30.590 23711 14608 I POCO_AI_APIS: decision download start stage=0
+12-19 07:04:30.600 23711 14615 I POCO_AI_APIS: decision download started bytes=4503656
+12-19 07:04:30.645 23711 14615 I POCO_AI_APIS: decision download progress=0
+12-19 07:04:32.686 23711 14615 I POCO_AI_APIS: decision download progress=0
+12-19 07:04:32.686 23711 14615 I POCO_AI_APIS: decision download progress=8192
+12-19 07:04:33.401 23711 14615 I POCO_AI_APIS: decision download completed
+12-19 07:04:33.413 23711 14608 I POCO_AI_APIS: decision post-download status=3
+12-19 07:04:33.510 23711 14608 I POCO_AI_APIS: decision warmup ms=98
+12-19 07:04:38.949 23711 14608 I POCO_AI_APIS: boolean 0 expected=true actual=true p_true=0.97241473 confidence=0.94482946 ms=5437
+12-19 07:04:39.147 23711 14608 I POCO_AI_APIS: boolean 1 expected=false actual=false p_true=0.0024726233 confidence=0.9950548 ms=197
+12-19 07:04:39.369 23711 14608 I POCO_AI_APIS: boolean 2 expected=false actual=false p_true=0.028436033 confidence=0.94312793 ms=222
+12-19 07:04:39.576 23711 14608 I POCO_AI_APIS: boolean 3 expected=true actual=true p_true=0.947381 confidence=0.8947621 ms=207
+12-19 07:04:39.845 23711 14608 I POCO_AI_APIS: choice 0 expected=observe actual=observe probabilities={observe=0.88244057, write=0.066991545, verify=0.050567873} confidence=0.82366085 ms=270
+12-19 07:04:40.090 23711 14608 I POCO_AI_APIS: choice 1 expected=write actual=write probabilities={observe=0.36718822, write=0.5018868, verify=0.13092498} confidence=0.25283018 ms=244
+12-19 07:04:40.333 23711 14608 I POCO_AI_APIS: choice 2 expected=verify actual=verify probabilities={observe=0.4478437, write=0.075429186, verify=0.47672713} confidence=0.21509069 ms=244
+12-19 07:04:40.359 23711 14608 I POCO_AI_APIS: decision stage=1 status=0 ms=7
+12-19 07:04:40.360 23711 14608 I POCO_AI_PERSIST: PERSIST_ALL_DONE

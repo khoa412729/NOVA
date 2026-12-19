@@ -1,0 +1,23 @@
+--------- beginning of main
+12-19 07:55:54.578 15297 14624 I POCO_AI_LITERTLM: model_bytes=343490560
+12-19 07:55:54.579 15297 14624 I POCO_AI_LITERTLM: backend=cpu C_API=1.2.0
+12-19 07:55:58.181 15297 14624 I POCO_AI_LITERTLM: backend=cpu INIT_MS=3602.558
+12-19 07:55:59.199 15297 14624 I POCO_AI_LITERTLM: backend=cpu prompt=0 total_ms=1012.608 response={"role":"assistant","content":[{"type":"text","text":"42"}],"finish_reason":"stop","executor_stats":{"module_name":"LLM","metrics":{"plain_steps":3},"latencies_us":{"plain_step_time":72575},"substats":[]}}
+12-19 07:55:59.199 15297 14624 I POCO_AI_LITERTLM: backend=cpu prompt=0 ttft_s=0.953856 prefill_tps=31.198 decode_tps=41.149 prefill_tokens=29 decode_tokens=3
+12-19 07:56:00.155 15297 14624 I POCO_AI_LITERTLM: backend=cpu prompt=1 total_ms=954.144 response={"role":"assistant","content":[{"type":"text","text":"Việt Nam là thủ đô của nước."}],"finish_reason":"stop","executor_stats":{"module_name":"LLM","metrics":{"plain_steps":10},"latencies_us":{"plain_step_time":208548},"substats":[]}}
+12-19 07:56:00.155 15297 14624 I POCO_AI_LITERTLM: backend=cpu prompt=1 ttft_s=0.762163 prefill_tps=40.477 decode_tps=47.616 prefill_tokens=30 decode_tokens=10
+12-19 07:56:01.956 15297 14624 I POCO_AI_LITERTLM: backend=cpu prompt=2 total_ms=1799.978 response={"role":"assistant","content":[{"type":"text","text":"1. Exercise helps build and maintain a strong, healthy body.  \n2. It improves your mood and increases your energy levels.  \n3. It can help you stay fit and manage your health effectively."}],"finish_reason":"stop","executor_stats":{"module_name":"LLM","metrics":{"plain_steps":42},"latencies_us":{"plain_step_time":1060234},"substats":[]}}
+12-19 07:56:01.957 15297 14624 I POCO_AI_LITERTLM: backend=cpu prompt=2 ttft_s=0.754824 prefill_tps=35.645 decode_tps=39.342 prefill_tokens=26 decode_tokens=42
+12-19 07:56:02.323 15297 14624 I POCO_AI_LITERTLM: backend=cpu DONE status=0
+12-19 07:56:02.323 15297 14624 I POCO_AI_LITERTLM: run cpu status=0
+12-19 07:56:02.324 15297 14624 I POCO_AI_LITERTLM: backend=gpu C_API=1.2.0
+12-19 07:56:09.421 15297 14624 I POCO_AI_LITERTLM: backend=gpu INIT_MS=7096.907
+12-19 07:56:10.435 15297 14624 I POCO_AI_LITERTLM: backend=gpu prompt=0 total_ms=1012.472 response={"role":"assistant","content":[{"type":"text","text":"42"}],"finish_reason":"stop","executor_stats":{"module_name":"LLM","metrics":{"plain_steps":3},"latencies_us":{"plain_step_time":648588},"substats":[]}}
+12-19 07:56:10.435 15297 14624 I POCO_AI_LITERTLM: backend=gpu prompt=0 ttft_s=0.574316 prefill_tps=81.018 decode_tps=4.622 prefill_tokens=29 decode_tokens=3
+12-19 07:56:10.997 15297 14624 I POCO_AI_LITERTLM: backend=gpu prompt=1 total_ms=560.306 response={"role":"assistant","content":[{"type":"text","text":"Hà Nội."}],"finish_reason":"stop","executor_stats":{"module_name":"LLM","metrics":{"plain_steps":5},"latencies_us":{"plain_step_time":180579},"substats":[]}}
+12-19 07:56:10.997 15297 14624 I POCO_AI_LITERTLM: backend=gpu prompt=1 ttft_s=0.408324 prefill_tps=80.693 decode_tps=27.363 prefill_tokens=30 decode_tokens=5
+12-19 07:56:12.819 15297 14624 I POCO_AI_LITERTLM: backend=gpu prompt=2 total_ms=1819.162 response={"role":"assistant","content":[{"type":"text","text":"1. Regular exercise improves your body's resistance to stress and builds stronger muscles and bones.  \n2. It helps you stay healthy and can boost your confidence and mood.  \n3. Exercise can help with weight management and improve your overall well-being."}],"finish_reason":"stop","executor_stats":{"module_name":"LLM","metrics":{"plain_steps":51},"latencies_us":{"plain_step_time":1417762},"substats":[]}}
+12-19 07:56:12.819 15297 14624 I POCO_AI_LITERTLM: backend=gpu prompt=2 ttft_s=0.409457 prefill_tps=68.171 decode_tps=35.634 prefill_tokens=26 decode_tokens=51
+12-19 07:56:13.263 15297 14624 I POCO_AI_LITERTLM: backend=gpu DONE status=0
+12-19 07:56:13.263 15297 14624 I POCO_AI_LITERTLM: run gpu status=0
+12-19 07:56:13.264 15297 14624 I POCO_AI_LITERTLM: LITERTLM_ALL_DONE

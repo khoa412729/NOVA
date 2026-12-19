@@ -1,0 +1,121 @@
+{
+  "documents": 18,
+  "corpus_sha256": "f5df24bd893480b932d812a1b1d4864bdab9c8a38b0806f54bd7084b0d71f54d",
+  "queries": [
+    {
+      "question": "How do we recover a navigation transition without replaying a possible external write?",
+      "expected": [
+        "RK12"
+      ],
+      "query": "\"recover\" OR \"navigation\" OR \"transition\" OR \"replaying\" OR \"possible\" OR \"external\" OR \"write\"",
+      "hits": [
+        [
+          "RK12",
+          -7.378642745873961
+        ],
+        [
+          "RK17",
+          -2.473844995240515
+        ],
+        [
+          "RK08",
+          -0.2375767986810863
+        ]
+      ],
+      "top1": true,
+      "top3": true,
+      "ms": 0.724382
+    },
+    {
+      "question": "Khi quan sát Accessibility thất bại vì khóa máy, cần kiểm tra cái gì?",
+      "expected": [
+        "RK07"
+      ],
+      "query": "\"khi\" OR \"quan\" OR \"sát\" OR \"accessibility\" OR \"thất\" OR \"bại\" OR \"khóa\" OR \"máy\" OR \"cần\" OR \"kiểm\" OR \"tra\" OR \"cái\"",
+      "hits": [
+        [
+          "RK18",
+          -4.0995624673628726
+        ],
+        [
+          "RK07",
+          -3.8720338142969073
+        ],
+        [
+          "RK25",
+          -1.2867306128847709
+        ]
+      ],
+      "top1": false,
+      "top3": true,
+      "ms": 0.318537
+    },
+    {
+      "question": "How can a producer continue while one consumer is uploading?",
+      "expected": [
+        "RK15"
+      ],
+      "query": "\"producer\" OR \"continue\" OR \"consumer\" OR \"uploading\"",
+      "hits": [
+        [
+          "RK15",
+          -6.625088352083954
+        ]
+      ],
+      "top1": true,
+      "top3": true,
+      "ms": 0.130153
+    },
+    {
+      "question": "Làm sao đối chiếu số lượng tệp trùng tên và kích thước chính xác?",
+      "expected": [
+        "RK16"
+      ],
+      "query": "\"làm\" OR \"sao\" OR \"đối\" OR \"chiếu\" OR \"lượng\" OR \"tệp\" OR \"trùng\" OR \"tên\" OR \"kích\" OR \"thước\" OR \"chính\" OR \"xác\"",
+      "hits": [],
+      "top1": false,
+      "top3": false,
+      "ms": 0.12923
+    },
+    {
+      "question": "Which shared method searches ordered scrollable lists using semantic anchors?",
+      "expected": [
+        "RK10"
+      ],
+      "query": "\"shared\" OR \"method\" OR \"searches\" OR \"ordered\" OR \"scrollable\" OR \"lists\" OR \"semantic\" OR \"anchors\"",
+      "hits": [
+        [
+          "RK10",
+          -10.463219982087857
+        ],
+        [
+          "RK23",
+          -2.35385682689445
+        ],
+        [
+          "RK30",
+          -1.673059009834094
+        ]
+      ],
+      "top1": true,
+      "top3": true,
+      "ms": 0.194153
+    },
+    {
+      "question": "Tìm bằng chứng nghiệm thu mở Bluetooth trong Settings mà không đổi cài đặt.",
+      "expected": [
+        "RK28"
+      ],
+      "query": "\"tìm\" OR \"bằng\" OR \"chứng\" OR \"nghiệm\" OR \"thu\" OR \"bluetooth\" OR \"trong\" OR \"settings\" OR \"không\" OR \"đổi\" OR \"cài\" OR \"đặt\"",
+      "hits": [
+        [
+          "RK28",
+          -6.951535305732308
+        ]
+      ],
+      "top1": true,
+      "top3": true,
+      "ms": 0.215691
+    }
+  ]
+}

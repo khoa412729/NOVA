@@ -1,0 +1,130 @@
+--------- beginning of main
+12-19 06:54:48.015 20381 23520 I POCO_AI_MEMORY: vector schema success
+12-19 06:54:48.021 20381 23520 I POCO_AI_MEMORY: AppSearch put successes=[battery, repair-related, recover-file] failures={}
+12-19 06:54:48.026 20381 23520 I POCO_AI_MEMORY: AppSearch COSINE lower=-1.0 hit=recover-file score=1.0 vector=[1.0, 0.0]
+12-19 06:54:48.026 20381 23520 I POCO_AI_MEMORY:   match score=1.0
+12-19 06:54:48.026 20381 23520 I POCO_AI_MEMORY: AppSearch COSINE lower=-1.0 hit=repair-related score=0.9701424837112427 vector=[0.8, 0.2]
+12-19 06:54:48.026 20381 23520 I POCO_AI_MEMORY:   match score=0.9701424837112427
+12-19 06:54:48.026 20381 23520 I POCO_AI_MEMORY: AppSearch COSINE lower=-1.0 hit=battery score=0.0 vector=[0.0, 1.0]
+12-19 06:54:48.026 20381 23520 I POCO_AI_MEMORY:   match score=0.0
+12-19 06:54:48.026 20381 23520 I POCO_AI_MEMORY: AppSearch COSINE lower=-1.0 vector count=3 ms=4
+12-19 06:54:48.028 20381 23520 I POCO_AI_MEMORY: AppSearch COSINE lower=0.9 hit=recover-file score=1.0 vector=[1.0, 0.0]
+12-19 06:54:48.028 20381 23520 I POCO_AI_MEMORY:   match score=1.0
+12-19 06:54:48.028 20381 23520 I POCO_AI_MEMORY: AppSearch COSINE lower=0.9 hit=repair-related score=0.9701424837112427 vector=[0.8, 0.2]
+12-19 06:54:48.029 20381 23520 I POCO_AI_MEMORY:   match score=0.9701424837112427
+12-19 06:54:48.029 20381 23520 I POCO_AI_MEMORY: AppSearch COSINE lower=0.9 vector count=2 ms=3
+12-19 06:54:48.032 20381 23520 I POCO_AI_MEMORY: AppSearch COSINE lower=0.99 hit=recover-file score=1.0 vector=[1.0, 0.0]
+12-19 06:54:48.032 20381 23520 I POCO_AI_MEMORY:   match score=1.0
+12-19 06:54:48.032 20381 23520 I POCO_AI_MEMORY: AppSearch COSINE lower=0.99 vector count=1 ms=3
+12-19 06:54:48.034 20381 23520 I POCO_AI_MEMORY: AppSearch DOT_PRODUCT lower=-1.0 hit=recover-file score=1.0 vector=[1.0, 0.0]
+12-19 06:54:48.034 20381 23520 I POCO_AI_MEMORY:   match score=1.0
+12-19 06:54:48.034 20381 23520 I POCO_AI_MEMORY: AppSearch DOT_PRODUCT lower=-1.0 hit=repair-related score=0.800000011920929 vector=[0.8, 0.2]
+12-19 06:54:48.034 20381 23520 I POCO_AI_MEMORY:   match score=0.800000011920929
+12-19 06:54:48.034 20381 23520 I POCO_AI_MEMORY: AppSearch DOT_PRODUCT lower=-1.0 hit=battery score=0.0 vector=[0.0, 1.0]
+12-19 06:54:48.034 20381 23520 I POCO_AI_MEMORY:   match score=0.0
+12-19 06:54:48.035 20381 23520 I POCO_AI_MEMORY: AppSearch DOT_PRODUCT lower=-1.0 vector count=3 ms=3
+12-19 06:54:48.043 20381 23520 I POCO_AI_MEMORY: AppSearch DOT_PRODUCT lower=0.9 hit=recover-file score=1.0 vector=[1.0, 0.0]
+12-19 06:54:48.043 20381 23520 I POCO_AI_MEMORY:   match score=1.0
+12-19 06:54:48.043 20381 23520 I POCO_AI_MEMORY: AppSearch DOT_PRODUCT lower=0.9 vector count=1 ms=9
+12-19 06:54:48.047 20381 23520 I POCO_AI_MEMORY: AppSearch DOT_PRODUCT lower=0.99 hit=recover-file score=1.0 vector=[1.0, 0.0]
+12-19 06:54:48.047 20381 23520 I POCO_AI_MEMORY:   match score=1.0
+12-19 06:54:48.047 20381 23520 I POCO_AI_MEMORY: AppSearch DOT_PRODUCT lower=0.99 vector count=1 ms=4
+12-19 06:54:48.249 20381 23543 I POCO_AI_APIS: embedding models=1 ms=194
+12-19 06:54:48.250 20381 23541 I POCO_AI_MEMORY: Agent base model=nano-v4-fast
+12-19 06:54:48.273 20381 23541 I POCO_AI_MEMORY: Agent turn start=0
+12-19 06:54:48.275 20381 23543 I POCO_AI_APIS: embedding signature=embedding_gemma_v2 status=3
+12-19 06:54:48.289 20381 23543 I POCO_AI_APIS: embedding metadata=EmbeddingMetadata(dimension=768, supportedModalities=[0, 1], supportedLocales=[], releaseDate=null, deprecationDate=null, shutdownDate=null, supportedOutputDimensions=[128, 256, 512, 768]) dim=768 limit=256
+12-19 06:54:48.314 20381 23542 I POCO_AI_APIS: decision stage=0 status=1 ms=117
+12-19 06:54:48.314 20381 23542 I POCO_AI_APIS: decision download start stage=0
+12-19 06:54:48.333 20381 23553 I POCO_AI_APIS: decision download started bytes=4504001
+12-19 06:54:48.372 20381 23553 I POCO_AI_APIS: decision download progress=0
+12-19 06:54:49.484 20381 23553 I POCO_AI_APIS: decision download progress=0
+12-19 06:54:49.484 20381 23553 I POCO_AI_APIS: decision download progress=32623
+12-19 06:54:49.484 20381 23553 I POCO_AI_APIS: decision download progress=0
+12-19 06:54:49.484 20381 23553 I POCO_AI_APIS: decision download progress=32968
+12-19 06:54:49.581 20381 23543 I POCO_AI_APIS: embedding warmup ms=1292
+12-19 06:54:50.602 20381 23553 I POCO_AI_APIS: decision download progress=982718
+12-19 06:54:51.588 20381 23553 I POCO_AI_APIS: decision download progress=2563036
+12-19 06:55:02.057 20381 23543 I POCO_AI_APIS: embedded text=Recover missing report by recreating the file and verifying its contents. dim=768 signature=embedding_gemma_v2 ms=12476
+12-19 06:55:03.514 20381 23553 I POCO_AI_APIS: decision download callback ERROR com.google.mlkit.genai.common.GenAiException: [ErrorCode 0] AICore failed with error type 1-DOWNLOAD_ERROR and error code 0-UNKNOWN: Feature SAPI Kipp failed with failure status 0 and error mfk: Failed to download file group feature_659. cause=com.google.android.gms.internal.mlkit_genai_decision.zzcs: AICore failed with error type 1-DOWNLOAD_ERROR and error code 0-UNKNOWN: Feature SAPI Kipp failed with failure status 0 and error mfk: Failed to download file group feature_659.
+12-19 06:55:03.515 20381 23553 E POCO_AI_APIS: decision download callback
+12-19 06:55:03.515 20381 23553 E POCO_AI_APIS: com.google.mlkit.genai.common.GenAiException: [ErrorCode 0] AICore failed with error type 1-DOWNLOAD_ERROR and error code 0-UNKNOWN: Feature SAPI Kipp failed with failure status 0 and error mfk: Failed to download file group feature_659.
+12-19 06:55:03.515 20381 23553 E POCO_AI_APIS: 	at com.google.android.gms.internal.mlkit_genai_decision.zzahc.zzb(com.google.mlkit:genai-decision@@1.0.0-alpha1:3)
+12-19 06:55:03.515 20381 23553 E POCO_AI_APIS: 	at com.google.android.gms.internal.mlkit_genai_decision.zzgu.zzh(com.google.mlkit:genai-decision@@1.0.0-alpha1:1)
+12-19 06:55:03.515 20381 23553 E POCO_AI_APIS: 	at com.google.android.gms.internal.mlkit_genai_decision.zzgr.run(com.google.mlkit:genai-decision@@1.0.0-alpha1:6)
+12-19 06:55:03.515 20381 23553 E POCO_AI_APIS: 	at android.os.Handler.handleCallback(Handler.java:1029)
+12-19 06:55:03.515 20381 23553 E POCO_AI_APIS: 	at android.os.Handler.dispatchMessage(Handler.java:107)
+12-19 06:55:03.515 20381 23553 E POCO_AI_APIS: 	at android.os.Looper.loopOnce(Looper.java:274)
+12-19 06:55:03.515 20381 23553 E POCO_AI_APIS: 	at android.os.Looper.loop(Looper.java:369)
+12-19 06:55:03.515 20381 23553 E POCO_AI_APIS: 	at android.app.ActivityThread.main(ActivityThread.java:10085)
+12-19 06:55:03.515 20381 23553 E POCO_AI_APIS: 	at java.lang.reflect.Method.invoke(Native Method)
+12-19 06:55:03.515 20381 23553 E POCO_AI_APIS: 	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:616)
+12-19 06:55:03.515 20381 23553 E POCO_AI_APIS: 	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:1137)
+12-19 06:55:03.515 20381 23553 E POCO_AI_APIS: Caused by: com.google.android.gms.internal.mlkit_genai_decision.zzcs: AICore failed with error type 1-DOWNLOAD_ERROR and error code 0-UNKNOWN: Feature SAPI Kipp failed with failure status 0 and error mfk: Failed to download file group feature_659.
+12-19 06:55:03.515 20381 23553 E POCO_AI_APIS: 	at com.google.android.gms.internal.mlkit_genai_decision.zzgu.zzd(com.google.mlkit:genai-decision@@1.0.0-alpha1:4)
+12-19 06:55:03.515 20381 23553 E POCO_AI_APIS: 	at com.google.android.gms.internal.mlkit_genai_decision.zzik.zzd(com.google.mlkit:genai-decision@@1.0.0-alpha1:4)
+12-19 06:55:03.515 20381 23553 E POCO_AI_APIS: 	at com.google.android.gms.internal.mlkit_genai_decision.zzau.zza(com.google.mlkit:genai-decision@@1.0.0-alpha1:8)
+12-19 06:55:03.515 20381 23553 E POCO_AI_APIS: 	at com.google.android.gms.internal.mlkit_genai_decision.zzl.onTransact(com.google.mlkit:genai-decision@@1.0.0-alpha1:3)
+12-19 06:55:03.515 20381 23553 E POCO_AI_APIS: 	at android.os.Binder.execTransactInternal(Binder.java:1433)
+12-19 06:55:03.515 20381 23553 E POCO_AI_APIS: 	at android.os.Binder.execTransact(Binder.java:1372)
+12-19 06:55:03.515 20381 23553 I POCO_AI_APIS: decision download callback ERROR com.google.mlkit.genai.common.GenAiException: [ErrorCode 0] AICore failed with error type 1-DOWNLOAD_ERROR and error code 0-UNKNOWN: Feature SAPI Kipp failed with failure status 0 and error mfk: Failed to download file group feature_659. cause=com.google.android.gms.internal.mlkit_genai_decision.zzcs: AICore failed with error type 1-DOWNLOAD_ERROR and error code 0-UNKNOWN: Feature SAPI Kipp failed with failure status 0 and error mfk: Failed to download file group feature_659.
+12-19 06:55:03.516 20381 23553 E POCO_AI_APIS: decision download callback
+12-19 06:55:03.516 20381 23553 E POCO_AI_APIS: com.google.mlkit.genai.common.GenAiException: [ErrorCode 0] AICore failed with error type 1-DOWNLOAD_ERROR and error code 0-UNKNOWN: Feature SAPI Kipp failed with failure status 0 and error mfk: Failed to download file group feature_659.
+12-19 06:55:03.516 20381 23553 E POCO_AI_APIS: 	at com.google.android.gms.internal.mlkit_genai_decision.zzaho.zza(com.google.mlkit:genai-decision@@1.0.0-alpha1:22)
+12-19 06:55:03.516 20381 23553 E POCO_AI_APIS: 	at com.google.android.gms.internal.mlkit_genai_decision.zzkj.zzb(com.google.mlkit:genai-decision@@1.0.0-alpha1:2)
+12-19 06:55:03.516 20381 23553 E POCO_AI_APIS: 	at com.google.android.gms.internal.mlkit_genai_decision.zzkk.run(com.google.mlkit:genai-decision@@1.0.0-alpha1:10)
+12-19 06:55:03.516 20381 23553 E POCO_AI_APIS: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1100)
+12-19 06:55:03.516 20381 23553 E POCO_AI_APIS: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:624)
+12-19 06:55:03.516 20381 23553 E POCO_AI_APIS: 	at java.lang.Thread.run(Thread.java:1571)
+12-19 06:55:03.516 20381 23553 E POCO_AI_APIS: Caused by: com.google.android.gms.internal.mlkit_genai_decision.zzcs: AICore failed with error type 1-DOWNLOAD_ERROR and error code 0-UNKNOWN: Feature SAPI Kipp failed with failure status 0 and error mfk: Failed to download file group feature_659.
+12-19 06:55:03.516 20381 23553 E POCO_AI_APIS: 	at com.google.android.gms.internal.mlkit_genai_decision.zzgu.zzd(com.google.mlkit:genai-decision@@1.0.0-alpha1:4)
+12-19 06:55:03.516 20381 23553 E POCO_AI_APIS: 	at com.google.android.gms.internal.mlkit_genai_decision.zzik.zzd(com.google.mlkit:genai-decision@@1.0.0-alpha1:4)
+12-19 06:55:03.516 20381 23553 E POCO_AI_APIS: 	at com.google.android.gms.internal.mlkit_genai_decision.zzau.zza(com.google.mlkit:genai-decision@@1.0.0-alpha1:8)
+12-19 06:55:03.516 20381 23553 E POCO_AI_APIS: 	at com.google.android.gms.internal.mlkit_genai_decision.zzl.onTransact(com.google.mlkit:genai-decision@@1.0.0-alpha1:3)
+12-19 06:55:03.516 20381 23553 E POCO_AI_APIS: 	at android.os.Binder.execTransactInternal(Binder.java:1433)
+12-19 06:55:03.516 20381 23553 E POCO_AI_APIS: 	at android.os.Binder.execTransact(Binder.java:1372)
+12-19 06:55:03.695 20381 23542 I POCO_AI_APIS: decision download ERROR java.util.concurrent.ExecutionException: com.google.mlkit.genai.common.GenAiException: [ErrorCode 0] AICore failed with error type 1-DOWNLOAD_ERROR and error code 0-UNKNOWN: Feature SAPI Kipp failed with failure status 0 and error mfk: Failed to download file group feature_659. cause=com.google.mlkit.genai.common.GenAiException: [ErrorCode 0] AICore failed with error type 1-DOWNLOAD_ERROR and error code 0-UNKNOWN: Feature SAPI Kipp failed with failure status 0 and error mfk: Failed to download file group feature_659.
+12-19 06:55:03.696 20381 23542 E POCO_AI_APIS: decision download
+12-19 06:55:03.696 20381 23542 E POCO_AI_APIS: java.util.concurrent.ExecutionException: com.google.mlkit.genai.common.GenAiException: [ErrorCode 0] AICore failed with error type 1-DOWNLOAD_ERROR and error code 0-UNKNOWN: Feature SAPI Kipp failed with failure status 0 and error mfk: Failed to download file group feature_659.
+12-19 06:55:03.696 20381 23542 E POCO_AI_APIS: 	at androidx.concurrent.futures.AbstractResolvableFuture.getDoneValue(AbstractResolvableFuture.java:518)
+12-19 06:55:03.696 20381 23542 E POCO_AI_APIS: 	at androidx.concurrent.futures.AbstractResolvableFuture.get(AbstractResolvableFuture.java:391)
+12-19 06:55:03.696 20381 23542 E POCO_AI_APIS: 	at androidx.concurrent.futures.CallbackToFutureAdapter$SafeFuture.get(CallbackToFutureAdapter.java:205)
+12-19 06:55:03.696 20381 23542 E POCO_AI_APIS: 	at local.poco.research.AicoreApisProbe.decisions(AicoreApisProbe.java:35)
+12-19 06:55:03.696 20381 23542 E POCO_AI_APIS: 	at local.poco.research.AgentMemoryProbe.lambda$onCreate$1(AgentMemoryProbe.java:23)
+12-19 06:55:03.696 20381 23542 E POCO_AI_APIS: 	at local.poco.research.AgentMemoryProbe$$ExternalSyntheticLambda7.run(D8$$SyntheticClass:2)
+12-19 06:55:03.696 20381 23542 E POCO_AI_APIS: 	at java.lang.Thread.run(Thread.java:1571)
+12-19 06:55:03.696 20381 23542 E POCO_AI_APIS: Caused by: com.google.mlkit.genai.common.GenAiException: [ErrorCode 0] AICore failed with error type 1-DOWNLOAD_ERROR and error code 0-UNKNOWN: Feature SAPI Kipp failed with failure status 0 and error mfk: Failed to download file group feature_659.
+12-19 06:55:03.696 20381 23542 E POCO_AI_APIS: 	at com.google.android.gms.internal.mlkit_genai_decision.zzaho.zza(com.google.mlkit:genai-decision@@1.0.0-alpha1:22)
+12-19 06:55:03.696 20381 23542 E POCO_AI_APIS: 	at com.google.android.gms.internal.mlkit_genai_decision.zzkj.zzb(com.google.mlkit:genai-decision@@1.0.0-alpha1:2)
+12-19 06:55:03.696 20381 23542 E POCO_AI_APIS: 	at com.google.android.gms.internal.mlkit_genai_decision.zzkk.run(com.google.mlkit:genai-decision@@1.0.0-alpha1:10)
+12-19 06:55:03.696 20381 23542 E POCO_AI_APIS: 	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1100)
+12-19 06:55:03.696 20381 23542 E POCO_AI_APIS: 	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:624)
+12-19 06:55:03.696 20381 23542 E POCO_AI_APIS: 	... 1 more
+12-19 06:55:03.696 20381 23542 E POCO_AI_APIS: Caused by: com.google.android.gms.internal.mlkit_genai_decision.zzcs: AICore failed with error type 1-DOWNLOAD_ERROR and error code 0-UNKNOWN: Feature SAPI Kipp failed with failure status 0 and error mfk: Failed to download file group feature_659.
+12-19 06:55:03.696 20381 23542 E POCO_AI_APIS: 	at com.google.android.gms.internal.mlkit_genai_decision.zzgu.zzd(com.google.mlkit:genai-decision@@1.0.0-alpha1:4)
+12-19 06:55:03.696 20381 23542 E POCO_AI_APIS: 	at com.google.android.gms.internal.mlkit_genai_decision.zzik.zzd(com.google.mlkit:genai-decision@@1.0.0-alpha1:4)
+12-19 06:55:03.696 20381 23542 E POCO_AI_APIS: 	at com.google.android.gms.internal.mlkit_genai_decision.zzau.zza(com.google.mlkit:genai-decision@@1.0.0-alpha1:8)
+12-19 06:55:03.696 20381 23542 E POCO_AI_APIS: 	at com.google.android.gms.internal.mlkit_genai_decision.zzl.onTransact(com.google.mlkit:genai-decision@@1.0.0-alpha1:3)
+12-19 06:55:03.696 20381 23542 E POCO_AI_APIS: 	at android.os.Binder.execTransactInternal(Binder.java:1433)
+12-19 06:55:03.696 20381 23542 E POCO_AI_APIS: 	at android.os.Binder.execTransact(Binder.java:1372)
+12-19 06:55:03.719 20381 23542 I POCO_AI_APIS: decision stage=1 status=0 ms=16
+12-19 06:55:03.720 20381 23542 I POCO_AI_MEMORY: DECISION_DONE
+12-19 06:55:07.265 20381 23543 I POCO_AI_APIS: embedded text=The battery is charging and has sufficient power. dim=768 signature=embedding_gemma_v2 ms=5205
+12-19 06:55:09.434 20381 23543 I POCO_AI_APIS: embedded text=A recipe for cooking rice and vegetables. dim=768 signature=embedding_gemma_v2 ms=2158
+12-19 06:55:10.607 20381 23541 I POCO_AI_MEMORY: Agent turn=0 partial=true text=ACK ms=22334
+12-19 06:55:10.752 20381 23541 I POCO_AI_MEMORY: Agent turn=0 partial=false text=ACK ms=22480
+12-19 06:55:10.799 20381 23541 I POCO_AI_MEMORY: Agent history=2 turn=0 total_ms=22527
+12-19 06:55:10.800 20381 23541 I POCO_AI_MEMORY: Agent turn start=1
+12-19 06:55:12.250 20381 23543 I POCO_AI_APIS: embedded text=Khôi phục báo cáo bị thiếu bằng cách tạo lại tệp và xác minh nội dung. dim=768 signature=embedding_gemma_v2 ms=2816
+12-19 06:55:12.740 20381 23543 I POCO_AI_APIS: embedded text=How to recover a missing report? dim=768 signature=embedding_gemma_v2 ms=489
+12-19 06:55:12.741 20381 23543 I POCO_AI_APIS: query How to recover a missing report? scores=[0.8814923739840635, 0.6430846514775713, 0.5973458239242402, 0.7840529910757118]
+12-19 06:55:13.551 20381 23543 I POCO_AI_APIS: embedded text=Làm sao khôi phục báo cáo bị mất? dim=768 signature=embedding_gemma_v2 ms=811
+12-19 06:55:13.552 20381 23543 I POCO_AI_APIS: query Làm sao khôi phục báo cáo bị mất? scores=[0.8189713138233269, 0.5995797481676056, 0.5520857264979733, 0.8056375452665551]
+12-19 06:55:14.515 20381 23543 I POCO_AI_APIS: embedded text=Is the phone charging? dim=768 signature=embedding_gemma_v2 ms=963
+12-19 06:55:14.516 20381 23543 I POCO_AI_APIS: query Is the phone charging? scores=[0.6231834096781937, 0.806878447905084, 0.5442498565227343, 0.5395900739338805]
+12-19 06:55:14.525 20381 23543 I POCO_AI_MEMORY: EMBED_DONE
+12-19 06:55:15.531 20381 23541 I POCO_AI_MEMORY: Agent turn=1 partial=true text=MANGO-731 ms=4731
+12-19 06:55:15.534 20381 23541 I POCO_AI_MEMORY: Agent turn=1 partial=false text=MANGO-731 ms=4734
+12-19 06:55:15.543 20381 23541 I POCO_AI_MEMORY: Agent history=4 turn=1 total_ms=4743
+12-19 06:55:15.576 20381 23541 I POCO_AI_MEMORY: AGENT_DONE
+12-19 06:55:15.591 20381 23520 I POCO_AI_MEMORY: MEMORY_ALL_DONE

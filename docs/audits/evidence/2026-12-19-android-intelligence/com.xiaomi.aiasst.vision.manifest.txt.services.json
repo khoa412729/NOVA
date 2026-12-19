@@ -1,0 +1,77 @@
+[
+  {
+    "name": "com.xiaomi.aiasst.vision.AiVisionService",
+    "enabled": "true",
+    "exported": "true",
+    "actions": [
+      "com.xiaomi.aiasst.vision.AiVisionService"
+    ]
+  },
+  {
+    "name": "com.xiaomi.aiasst.vision.control.translation.AiTranslateService",
+    "enabled": "true",
+    "exported": "true",
+    "actions": [
+      "com.xiaomi.aiasst.vision.control.translation.AiTranslateService",
+      "com.xiaomi.aiasst.vision.ACTION_TRANSLATION_SERVICE"
+    ]
+  },
+  {
+    "name": "com.xiaomi.aiasst.vision.engine.offline.download.ModelDownloadService",
+    "enabled": "true",
+    "exported": "false",
+    "actions": [
+      "com.xiaomi.aiasst.vision.ACTION_MODEL_DOWNLOAD_SERVICE"
+    ]
+  },
+  {
+    "name": "com.xiaomi.aiasst.vision.engine.offline.offlineengine.service.TranslateService",
+    "enabled": "true",
+    "exported": "true",
+    "actions": [
+      "com.xiaomi.aiasst.vision.ACTION_TRANSLATE_SERVICE"
+    ]
+  },
+  {
+    "name": "com.xiaomi.aiasst.vision.sdk.TranslateSdkService",
+    "permission": "xiaomi.permission.aivision.MI_AI_TRANSLATE",
+    "enabled": "true",
+    "exported": "true",
+    "actions": [
+      "com.xiaomi.aiasst.vision.ACTION_TRANSLATE_SDK_SERVICE"
+    ]
+  },
+  {
+    "name": "com.xiaomi.aiasst.vision.cloud.AiVisionJobScheduleService",
+    "permission": "android.permission.BIND_JOB_SERVICE",
+    "exported": "false"
+  },
+  {
+    "name": "com.xiaomi.aiasst.vision.global.settings.ControlWindowSettingService",
+    "enabled": "true",
+    "exported": "true",
+    "actions": [
+      "com.xiaomi.aiasst.vision.ui.Setting"
+    ]
+  },
+  {
+    "name": "androidx.work.impl.background.systemalarm.SystemAlarmService",
+    "enabled": "@0x7f050009",
+    "exported": "false"
+  },
+  {
+    "name": "androidx.work.impl.background.systemjob.SystemJobService",
+    "permission": "android.permission.BIND_JOB_SERVICE",
+    "enabled": "@0x7f05000b",
+    "exported": "true"
+  },
+  {
+    "name": "androidx.work.impl.foreground.SystemForegroundService",
+    "enabled": "@0x7f05000a",
+    "exported": "false"
+  },
+  {
+    "name": "androidx.room.MultiInstanceInvalidationService",
+    "exported": "false"
+  }
+]

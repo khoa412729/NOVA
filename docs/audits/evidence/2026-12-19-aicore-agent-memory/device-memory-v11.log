@@ -1,0 +1,71 @@
+--------- beginning of main
+12-19 06:52:38.739 15573 20304 I POCO_AI_MEMORY: vector schema success
+12-19 06:52:38.746 15573 20304 I POCO_AI_MEMORY: AppSearch put successes=[battery, repair-related, recover-file] failures={}
+12-19 06:52:38.764 15573 20304 I POCO_AI_MEMORY: AppSearch COSINE lower=-1.0 hit=battery score=0.0
+12-19 06:52:38.766 15573 20304 E POCO_AI_MEMORY: match info ERROR java.lang.NoSuchMethodException: android.app.appsearch.SearchResult$MatchInfo.getEmbeddingMatchInfo [] cause=null
+12-19 06:52:38.766 15573 20304 E POCO_AI_MEMORY: java.lang.NoSuchMethodException: android.app.appsearch.SearchResult$MatchInfo.getEmbeddingMatchInfo []
+12-19 06:52:38.766 15573 20304 E POCO_AI_MEMORY: 	at java.lang.Class.getMethod(Class.java:2947)
+12-19 06:52:38.766 15573 20304 E POCO_AI_MEMORY: 	at java.lang.Class.getMethod(Class.java:2447)
+12-19 06:52:38.766 15573 20304 E POCO_AI_MEMORY: 	at local.poco.research.AgentMemoryProbe.vector(AgentMemoryProbe.java:69)
+12-19 06:52:38.766 15573 20304 E POCO_AI_MEMORY: 	at local.poco.research.AgentMemoryProbe.lambda$onCreate$0(AgentMemoryProbe.java:20)
+12-19 06:52:38.766 15573 20304 E POCO_AI_MEMORY: 	at local.poco.research.AgentMemoryProbe.$r8$lambda$aT7ERGUwovueOLNSnGaMwtCciiY(AgentMemoryProbe.java:0)
+12-19 06:52:38.766 15573 20304 E POCO_AI_MEMORY: 	at local.poco.research.AgentMemoryProbe$$ExternalSyntheticLambda0.run(D8$$SyntheticClass:2)
+12-19 06:52:38.766 15573 20304 E POCO_AI_MEMORY: 	at java.lang.Thread.run(Thread.java:1571)
+12-19 06:52:38.767 15573 20304 I POCO_AI_MEMORY: AppSearch COSINE lower=-1.0 hit=repair-related score=0.0
+12-19 06:52:38.767 15573 20304 E POCO_AI_MEMORY: match info ERROR java.lang.NoSuchMethodException: android.app.appsearch.SearchResult$MatchInfo.getEmbeddingMatchInfo [] cause=null
+12-19 06:52:38.767 15573 20304 E POCO_AI_MEMORY: java.lang.NoSuchMethodException: android.app.appsearch.SearchResult$MatchInfo.getEmbeddingMatchInfo []
+12-19 06:52:38.767 15573 20304 E POCO_AI_MEMORY: 	at java.lang.Class.getMethod(Class.java:2947)
+12-19 06:52:38.767 15573 20304 E POCO_AI_MEMORY: 	at java.lang.Class.getMethod(Class.java:2447)
+12-19 06:52:38.767 15573 20304 E POCO_AI_MEMORY: 	at local.poco.research.AgentMemoryProbe.vector(AgentMemoryProbe.java:69)
+12-19 06:52:38.767 15573 20304 E POCO_AI_MEMORY: 	at local.poco.research.AgentMemoryProbe.lambda$onCreate$0(AgentMemoryProbe.java:20)
+12-19 06:52:38.767 15573 20304 E POCO_AI_MEMORY: 	at local.poco.research.AgentMemoryProbe.$r8$lambda$aT7ERGUwovueOLNSnGaMwtCciiY(AgentMemoryProbe.java:0)
+12-19 06:52:38.767 15573 20304 E POCO_AI_MEMORY: 	at local.poco.research.AgentMemoryProbe$$ExternalSyntheticLambda0.run(D8$$SyntheticClass:2)
+12-19 06:52:38.767 15573 20304 E POCO_AI_MEMORY: 	at java.lang.Thread.run(Thread.java:1571)
+12-19 06:52:38.768 15573 20304 I POCO_AI_MEMORY: AppSearch COSINE lower=-1.0 hit=recover-file score=0.0
+12-19 06:52:38.769 15573 20304 E POCO_AI_MEMORY: match info ERROR java.lang.NoSuchMethodException: android.app.appsearch.SearchResult$MatchInfo.getEmbeddingMatchInfo [] cause=null
+12-19 06:52:38.769 15573 20304 E POCO_AI_MEMORY: java.lang.NoSuchMethodException: android.app.appsearch.SearchResult$MatchInfo.getEmbeddingMatchInfo []
+12-19 06:52:38.769 15573 20304 E POCO_AI_MEMORY: 	at java.lang.Class.getMethod(Class.java:2947)
+12-19 06:52:38.769 15573 20304 E POCO_AI_MEMORY: 	at java.lang.Class.getMethod(Class.java:2447)
+12-19 06:52:38.769 15573 20304 E POCO_AI_MEMORY: 	at local.poco.research.AgentMemoryProbe.vector(AgentMemoryProbe.java:69)
+12-19 06:52:38.769 15573 20304 E POCO_AI_MEMORY: 	at local.poco.research.AgentMemoryProbe.lambda$onCreate$0(AgentMemoryProbe.java:20)
+12-19 06:52:38.769 15573 20304 E POCO_AI_MEMORY: 	at local.poco.research.AgentMemoryProbe.$r8$lambda$aT7ERGUwovueOLNSnGaMwtCciiY(AgentMemoryProbe.java:0)
+12-19 06:52:38.769 15573 20304 E POCO_AI_MEMORY: 	at local.poco.research.AgentMemoryProbe$$ExternalSyntheticLambda0.run(D8$$SyntheticClass:2)
+12-19 06:52:38.769 15573 20304 E POCO_AI_MEMORY: 	at java.lang.Thread.run(Thread.java:1571)
+12-19 06:52:38.770 15573 20304 I POCO_AI_MEMORY: AppSearch COSINE lower=-1.0 vector count=3 ms=24
+12-19 06:52:38.772 15573 20304 I POCO_AI_MEMORY: AppSearch COSINE lower=0.9 vector count=0 ms=2
+12-19 06:52:38.777 15573 20304 I POCO_AI_MEMORY: AppSearch COSINE lower=0.99 vector count=0 ms=5
+12-19 06:52:38.783 15573 20304 I POCO_AI_MEMORY: AppSearch DOT_PRODUCT lower=-1.0 hit=battery score=0.0
+12-19 06:52:38.784 15573 20304 E POCO_AI_MEMORY: match info ERROR java.lang.NoSuchMethodException: android.app.appsearch.SearchResult$MatchInfo.getEmbeddingMatchInfo [] cause=null
+12-19 06:52:38.784 15573 20304 E POCO_AI_MEMORY: java.lang.NoSuchMethodException: android.app.appsearch.SearchResult$MatchInfo.getEmbeddingMatchInfo []
+12-19 06:52:38.784 15573 20304 E POCO_AI_MEMORY: 	at java.lang.Class.getMethod(Class.java:2947)
+12-19 06:52:38.784 15573 20304 E POCO_AI_MEMORY: 	at java.lang.Class.getMethod(Class.java:2447)
+12-19 06:52:38.784 15573 20304 E POCO_AI_MEMORY: 	at local.poco.research.AgentMemoryProbe.vector(AgentMemoryProbe.java:69)
+12-19 06:52:38.784 15573 20304 E POCO_AI_MEMORY: 	at local.poco.research.AgentMemoryProbe.lambda$onCreate$0(AgentMemoryProbe.java:20)
+12-19 06:52:38.784 15573 20304 E POCO_AI_MEMORY: 	at local.poco.research.AgentMemoryProbe.$r8$lambda$aT7ERGUwovueOLNSnGaMwtCciiY(AgentMemoryProbe.java:0)
+12-19 06:52:38.784 15573 20304 E POCO_AI_MEMORY: 	at local.poco.research.AgentMemoryProbe$$ExternalSyntheticLambda0.run(D8$$SyntheticClass:2)
+12-19 06:52:38.784 15573 20304 E POCO_AI_MEMORY: 	at java.lang.Thread.run(Thread.java:1571)
+12-19 06:52:38.784 15573 20304 I POCO_AI_MEMORY: AppSearch DOT_PRODUCT lower=-1.0 hit=repair-related score=0.0
+12-19 06:52:38.786 15573 20304 E POCO_AI_MEMORY: match info ERROR java.lang.NoSuchMethodException: android.app.appsearch.SearchResult$MatchInfo.getEmbeddingMatchInfo [] cause=null
+12-19 06:52:38.786 15573 20304 E POCO_AI_MEMORY: java.lang.NoSuchMethodException: android.app.appsearch.SearchResult$MatchInfo.getEmbeddingMatchInfo []
+12-19 06:52:38.786 15573 20304 E POCO_AI_MEMORY: 	at java.lang.Class.getMethod(Class.java:2947)
+12-19 06:52:38.786 15573 20304 E POCO_AI_MEMORY: 	at java.lang.Class.getMethod(Class.java:2447)
+12-19 06:52:38.786 15573 20304 E POCO_AI_MEMORY: 	at local.poco.research.AgentMemoryProbe.vector(AgentMemoryProbe.java:69)
+12-19 06:52:38.786 15573 20304 E POCO_AI_MEMORY: 	at local.poco.research.AgentMemoryProbe.lambda$onCreate$0(AgentMemoryProbe.java:20)
+12-19 06:52:38.786 15573 20304 E POCO_AI_MEMORY: 	at local.poco.research.AgentMemoryProbe.$r8$lambda$aT7ERGUwovueOLNSnGaMwtCciiY(AgentMemoryProbe.java:0)
+12-19 06:52:38.786 15573 20304 E POCO_AI_MEMORY: 	at local.poco.research.AgentMemoryProbe$$ExternalSyntheticLambda0.run(D8$$SyntheticClass:2)
+12-19 06:52:38.786 15573 20304 E POCO_AI_MEMORY: 	at java.lang.Thread.run(Thread.java:1571)
+12-19 06:52:38.786 15573 20304 I POCO_AI_MEMORY: AppSearch DOT_PRODUCT lower=-1.0 hit=recover-file score=0.0
+12-19 06:52:38.788 15573 20304 E POCO_AI_MEMORY: match info ERROR java.lang.NoSuchMethodException: android.app.appsearch.SearchResult$MatchInfo.getEmbeddingMatchInfo [] cause=null
+12-19 06:52:38.788 15573 20304 E POCO_AI_MEMORY: java.lang.NoSuchMethodException: android.app.appsearch.SearchResult$MatchInfo.getEmbeddingMatchInfo []
+12-19 06:52:38.788 15573 20304 E POCO_AI_MEMORY: 	at java.lang.Class.getMethod(Class.java:2947)
+12-19 06:52:38.788 15573 20304 E POCO_AI_MEMORY: 	at java.lang.Class.getMethod(Class.java:2447)
+12-19 06:52:38.788 15573 20304 E POCO_AI_MEMORY: 	at local.poco.research.AgentMemoryProbe.vector(AgentMemoryProbe.java:69)
+12-19 06:52:38.788 15573 20304 E POCO_AI_MEMORY: 	at local.poco.research.AgentMemoryProbe.lambda$onCreate$0(AgentMemoryProbe.java:20)
+12-19 06:52:38.788 15573 20304 E POCO_AI_MEMORY: 	at local.poco.research.AgentMemoryProbe.$r8$lambda$aT7ERGUwovueOLNSnGaMwtCciiY(AgentMemoryProbe.java:0)
+12-19 06:52:38.788 15573 20304 E POCO_AI_MEMORY: 	at local.poco.research.AgentMemoryProbe$$ExternalSyntheticLambda0.run(D8$$SyntheticClass:2)
+12-19 06:52:38.788 15573 20304 E POCO_AI_MEMORY: 	at java.lang.Thread.run(Thread.java:1571)
+12-19 06:52:38.789 15573 20304 I POCO_AI_MEMORY: AppSearch DOT_PRODUCT lower=-1.0 vector count=3 ms=12
+12-19 06:52:38.790 15573 20304 I POCO_AI_MEMORY: AppSearch DOT_PRODUCT lower=0.9 vector count=0 ms=1
+12-19 06:52:38.794 15573 20304 I POCO_AI_MEMORY: AppSearch DOT_PRODUCT lower=0.99 vector count=0 ms=4
+12-19 06:52:38.797 15573 20304 I POCO_AI_MEMORY: vector-only followup; skip Agent already tested in v10
+12-19 06:52:38.797 15573 20304 I POCO_AI_MEMORY: MEMORY_ALL_DONE

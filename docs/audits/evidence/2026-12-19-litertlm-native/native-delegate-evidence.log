@@ -1,0 +1,22 @@
+12-19 07:55:54.663 15297 14624 I litert  : [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+12-19 07:55:54.663 15297 14624 I litert  : [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+12-19 07:55:54.748 15297 14624 I tflite  : Replacing 2092 out of 2262 node(s) with delegate (YNNPackDelegate) node, yielding 284 partitions for subgraph 0 (prefill_128).
+12-19 07:55:54.885 15297 14624 I tflite  : Replacing 2092 out of 2262 node(s) with delegate (YNNPackDelegate) node, yielding 284 partitions for subgraph 1 (prefill_1024).
+12-19 07:55:54.974 15297 14624 I tflite  : Replacing 1921 out of 2091 node(s) with delegate (YNNPackDelegate) node, yielding 284 partitions for subgraph 2 (decode).
+12-19 07:55:55.103 15297 14624 I tflite  : Replacing 113 out of 312 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 226 partitions for subgraph 0 (prefill_128).
+12-19 07:55:57.157 15297 14624 I tflite  : Replacing 113 out of 312 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 226 partitions for subgraph 1 (prefill_1024).
+12-19 07:55:57.507 15297 14624 I tflite  : Replacing 113 out of 312 node(s) with delegate (TfLiteXNNPackDelegate) node, yielding 226 partitions for subgraph 2 (decode).
+12-19 07:55:58.176 15297 14624 I litert  : [gpu_registry.cc:121] Statically linked GPU accelerator registered.
+12-19 07:55:58.176 15297 14624 I litert  : [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+12-19 07:55:58.176 15297 14624 I litert  : [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+12-19 07:56:02.378 15297 14624 I litert  : [gpu_registry.cc:121] Statically linked GPU accelerator registered.
+12-19 07:56:02.378 15297 14624 I litert  : [cpu_registry.cc:61] YNNPACK CPU accelerator registered.
+12-19 07:56:02.378 15297 14624 I litert  : [cpu_registry.cc:75] XNNPACK CPU accelerator registered.
+12-19 07:56:02.474 15297 14624 I litert  : [gpu_environment.cc:297] Created OpenCL device from provided device id and platform id.
+12-19 07:56:02.478 15297 14624 I tflite  : Replacing 436 out of 436 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 0 (prefill_128).
+12-19 07:56:02.489 15297 14624 W native  : W0000 00:00:1797641762.489059   14624 gpu_model_builder.cc:4652] Weights preparation on Gpu is disabled for PowerVR, Broadcom, Mali GPUs and non-OpenCL/WebGPU/Metal backends.
+12-19 07:56:06.740 15297 14624 I native  : I0000 00:00:1797641766.740369   14624 delegate_kernel.cc:1239] Initializing OpenCL-based API from serialized data.
+12-19 07:56:07.987 15297 14624 I tflite  : Replacing 436 out of 436 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 1 (prefill_1024).
+12-19 07:56:07.999 15297 14624 I native  : I0000 00:00:1797641767.999053   14624 delegate_kernel.cc:1239] Initializing OpenCL-based API from serialized data.
+12-19 07:56:08.554 15297 14624 I tflite  : Replacing 406 out of 406 node(s) with delegate (LITERT_CL) node, yielding 1 partitions for subgraph 2 (decode).
+12-19 07:56:08.569 15297 14624 I native  : I0000 00:00:1797641768.569295   14624 delegate_kernel.cc:1239] Initializing OpenCL-based API from serialized data.

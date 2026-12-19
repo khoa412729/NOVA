@@ -1,0 +1,18 @@
+platforms=1
+platform=ARM Platform
+gpu_devices=1
+device=Mali-G720 MC8 r0p1
+version=OpenCL 3.0 v1.r49p1-03bet0.4fc328bba6e40f10f4bc96d62f5ee40a
+rep=0 dispatch_finish_ms=1.444
+rep=1 dispatch_finish_ms=0.981
+rep=2 dispatch_finish_ms=0.981
+rep=3 dispatch_finish_ms=0.801
+rep=4 dispatch_finish_ms=3.227
+rep=5 dispatch_finish_ms=1.036
+rep=6 dispatch_finish_ms=0.882
+rep=7 dispatch_finish_ms=1.018
+rep=8 dispatch_finish_ms=1.081
+rep=9 dispatch_finish_ms=0.884
+rep=10 dispatch_finish_ms=0.858
+matrix=128x128 verified=16384/16384
+

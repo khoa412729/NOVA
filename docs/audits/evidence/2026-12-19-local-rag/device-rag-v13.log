@@ -1,0 +1,58 @@
+--------- beginning of main
+12-19 06:59:30.952 21855  1747 I POCO_AI_RAG: corpus f5df24bd893480b932d812a1b1d4864bdab9c8a38b0806f54bd7084b0d71f54d docs=18 queries=6
+12-19 06:59:31.286 21855  1747 I POCO_AI_RAG: embedding model=embedding_gemma_v2 status=3
+12-19 06:59:32.285 21855  1747 I POCO_AI_RAG: warmup ms=999
+12-19 06:59:33.014 21855  1747 I POCO_AI_RAG: embed id=RK07 tokens=57 dim=768 ms=656
+12-19 06:59:33.415 21855  1747 I POCO_AI_RAG: embed id=RK08 tokens=48 dim=768 ms=400
+12-19 06:59:33.660 21855  1747 I POCO_AI_RAG: embed id=RK09 tokens=85 dim=768 ms=245
+12-19 06:59:33.925 21855  1747 I POCO_AI_RAG: embed id=RK10 tokens=52 dim=768 ms=265
+12-19 06:59:34.172 21855  1747 I POCO_AI_RAG: embed id=RK11 tokens=61 dim=768 ms=247
+12-19 06:59:34.451 21855  1747 I POCO_AI_RAG: embed id=RK12 tokens=62 dim=768 ms=280
+12-19 06:59:34.719 21855  1747 I POCO_AI_RAG: embed id=RK15 tokens=61 dim=768 ms=267
+12-19 06:59:35.041 21855  1747 I POCO_AI_RAG: embed id=RK16 tokens=81 dim=768 ms=322
+12-19 06:59:35.347 21855  1747 I POCO_AI_RAG: embed id=RK17 tokens=65 dim=768 ms=305
+12-19 06:59:35.675 21855  1747 I POCO_AI_RAG: embed id=RK18 tokens=86 dim=768 ms=328
+12-19 06:59:35.965 21855  1747 I POCO_AI_RAG: embed id=RK19 tokens=55 dim=768 ms=290
+12-19 06:59:36.269 21855  1747 I POCO_AI_RAG: embed id=RK22 tokens=57 dim=768 ms=305
+12-19 06:59:36.515 21855  1747 I POCO_AI_RAG: embed id=RK23 tokens=39 dim=768 ms=246
+12-19 06:59:36.794 21855  1747 I POCO_AI_RAG: embed id=RK24 tokens=85 dim=768 ms=278
+12-19 06:59:37.091 21855  1747 I POCO_AI_RAG: embed id=RK25 tokens=43 dim=768 ms=297
+12-19 06:59:37.356 21855  1747 I POCO_AI_RAG: embed id=RK28 tokens=72 dim=768 ms=264
+12-19 06:59:37.632 21855  1747 I POCO_AI_RAG: embed id=RK29 tokens=67 dim=768 ms=277
+12-19 06:59:37.915 21855  1747 I POCO_AI_RAG: embed id=RK30 tokens=41 dim=768 ms=282
+12-19 06:59:37.935 21855  1747 I POCO_AI_RAG: persisted count=18 failures={} total_index_ms=5578
+12-19 06:59:37.938 21855  1747 I POCO_AI_RAG: reopen AppSearch
+12-19 06:59:38.283 21855  1747 I POCO_AI_RAG: embed id=Q0 tokens=24 dim=768 ms=343
+12-19 06:59:38.293 21855  1747 I POCO_AI_RAG: query=0 hit=RK12 score=0.82756507396698 provenance=runtime/RUNTIME-LEARNED.md:12
+12-19 06:59:38.293 21855  1747 I POCO_AI_RAG: query=0 hit=RK17 score=0.7759178876876831 provenance=runtime/RUNTIME-LEARNED.md:17
+12-19 06:59:38.293 21855  1747 I POCO_AI_RAG: query=0 hit=RK09 score=0.7488171458244324 provenance=runtime/RUNTIME-LEARNED.md:9
+12-19 06:59:38.294 21855  1747 I POCO_AI_RAG: query=0 expected=[RK12] hits=[RK12, RK17, RK09] top1=true top3=true retrieval_ms=11
+12-19 06:59:38.563 21855  1747 I POCO_AI_RAG: embed id=Q1 tokens=25 dim=768 ms=267
+12-19 06:59:38.567 21855  1747 I POCO_AI_RAG: query=1 hit=RK07 score=0.7501165270805359 provenance=runtime/RUNTIME-LEARNED.md:7
+12-19 06:59:38.567 21855  1747 I POCO_AI_RAG: query=1 hit=RK17 score=0.716056227684021 provenance=runtime/RUNTIME-LEARNED.md:17
+12-19 06:59:38.567 21855  1747 I POCO_AI_RAG: query=1 hit=RK12 score=0.7133316993713379 provenance=runtime/RUNTIME-LEARNED.md:12
+12-19 06:59:38.567 21855  1747 I POCO_AI_RAG: query=1 expected=[RK07] hits=[RK07, RK17, RK12] top1=true top3=true retrieval_ms=4
+12-19 06:59:38.829 21855  1747 I POCO_AI_RAG: embed id=Q2 tokens=20 dim=768 ms=261
+12-19 06:59:38.833 21855  1747 I POCO_AI_RAG: query=2 hit=RK15 score=0.752799391746521 provenance=runtime/RUNTIME-LEARNED.md:15
+12-19 06:59:38.833 21855  1747 I POCO_AI_RAG: query=2 hit=RK17 score=0.6999199390411377 provenance=runtime/RUNTIME-LEARNED.md:17
+12-19 06:59:38.833 21855  1747 I POCO_AI_RAG: query=2 hit=RK30 score=0.6900206208229065 provenance=runtime/RUNTIME-LEARNED.md:30
+12-19 06:59:38.833 21855  1747 I POCO_AI_RAG: query=2 expected=[RK15] hits=[RK15, RK17, RK30] top1=true top3=true retrieval_ms=4
+12-19 06:59:39.101 21855  1747 I POCO_AI_RAG: embed id=Q3 tokens=25 dim=768 ms=268
+12-19 06:59:39.108 21855  1747 I POCO_AI_RAG: query=3 hit=RK18 score=0.7091059684753418 provenance=runtime/RUNTIME-LEARNED.md:18
+12-19 06:59:39.108 21855  1747 I POCO_AI_RAG: query=3 hit=RK16 score=0.702424943447113 provenance=runtime/RUNTIME-LEARNED.md:16
+12-19 06:59:39.108 21855  1747 I POCO_AI_RAG: query=3 hit=RK24 score=0.6689542531967163 provenance=runtime/RUNTIME-LEARNED.md:24
+12-19 06:59:39.108 21855  1747 I POCO_AI_RAG: query=3 expected=[RK16] hits=[RK18, RK16, RK24] top1=false top3=true retrieval_ms=6
+12-19 06:59:39.364 21855  1747 I POCO_AI_RAG: embed id=Q4 tokens=21 dim=768 ms=253
+12-19 06:59:39.367 21855  1747 I POCO_AI_RAG: query=4 hit=RK10 score=0.8344717621803284 provenance=runtime/RUNTIME-LEARNED.md:10
+12-19 06:59:39.367 21855  1747 I POCO_AI_RAG: query=4 hit=RK09 score=0.7005277276039124 provenance=runtime/RUNTIME-LEARNED.md:9
+12-19 06:59:39.367 21855  1747 I POCO_AI_RAG: query=4 hit=RK11 score=0.6898536086082458 provenance=runtime/RUNTIME-LEARNED.md:11
+12-19 06:59:39.367 21855  1747 I POCO_AI_RAG: query=4 expected=[RK10] hits=[RK10, RK09, RK11] top1=true top3=true retrieval_ms=3
+12-19 06:59:39.670 21855  1747 I POCO_AI_RAG: embed id=Q5 tokens=24 dim=768 ms=303
+12-19 06:59:39.674 21855  1747 I POCO_AI_RAG: query=5 hit=RK28 score=0.7794330716133118 provenance=runtime/RUNTIME-LEARNED.md:28
+12-19 06:59:39.674 21855  1747 I POCO_AI_RAG: query=5 hit=RK11 score=0.6474883556365967 provenance=runtime/RUNTIME-LEARNED.md:11
+12-19 06:59:39.674 21855  1747 I POCO_AI_RAG: query=5 hit=RK17 score=0.6396472454071045 provenance=runtime/RUNTIME-LEARNED.md:17
+12-19 06:59:39.674 21855  1747 I POCO_AI_RAG: query=5 expected=[RK28] hits=[RK28, RK11, RK17] top1=true top3=true retrieval_ms=3
+12-19 06:59:39.675 21855  1747 I POCO_AI_RAG: retrieval summary top1=5 top3=6 total=6
+12-19 06:59:39.744 21855  1747 I POCO_AI_RAG: RAG generation model=nano-v4-fast
+12-19 06:59:48.999 21855  1747 I POCO_AI_RAG: RAG answer ms=9253 output=Use adaptive_runtime.wait_transition when a caller designates a repeatable navigation operation and its source/destination predicates. Reobserve before replay; a dispatched external write is not assumed failed merely because confirmation is missing. Preserve failure frame, expected goal and actual observation. [RK12]
+12-19 06:59:49.030 21855  1747 I POCO_AI_RAG: RAG_ALL_DONE
