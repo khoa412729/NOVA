@@ -96,3 +96,6 @@ Empirically proven local sensing (synthetic image, actual device state), text/se
 - [LiteRT native NPU](2026-12-19-POCO-LiteRT-Native-Research.md) commit dae62f1.
 - [Native LLM C API GPU/CPU](2026-12-19-POCO-LiteRT-LM-Native-Research.md) commit 4cb6936.
 - Detailed evidence folders next to reports; heavy artifacts and complete raw logs retained in on-device research directory. No production changes. This map is a living checkpoint and does not end the research.
+
+### v17 evidence update (08:05–08:10)
+- [No-network-entitlement CPU/GPU and NPU-request investigation](2026-12-19-POCO-LiteRT-LM-v17-Research.md): CPU/GPU completed 6/6 generations without APK INTERNET entitlement. NPU-request path generated 2 answers but XNNPACK and a missing TF_LITE_AUX were logged; no NPU LLM acceleration confirmed. Native receipt collection through Embedded Shell Binder independently works while guest transport errors. Global offline, sustained and long-horizon tests remain open.

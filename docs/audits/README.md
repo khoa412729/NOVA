@@ -39,3 +39,5 @@ The first two records are reconstructed from the actual Audit I/II conversation 
 - [LiteRT-LM native CPU/GPU & AVF](2026-12-19-POCO-LiteRT-LM-Native-Research.md)
 
 Research-only checkpoint; continued experiments do not imply adopting any backend for production.
+
+- [LiteRT-LM v17: no-network-entitlement and NPU-request probe](2026-12-19-POCO-LiteRT-LM-v17-Research.md) — empirical native CPU/GPU; NPU LLM not established.
