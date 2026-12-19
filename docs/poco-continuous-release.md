@@ -2,7 +2,7 @@
 
 [Workflow](../.github/workflows/poco-continuous-release.yml) · [release stages](../tools/poco-release.sh) · [device verification](../tools/deploy.py) · [ADB recovery](../runtime/poco_connect.py)
 
-**Pushing to rebirth can replace the production APK.** The release job runs on rebirth for push or manual dispatch. Keep documentation on main. PRs and pushes to main do not trigger this release. The runner uses its own checkout with labels `self-hosted, Linux, ARM64, poco`. Native upstream rebuild and runner smoke are separate workflows.
+**Pushing to rebirth can replace the production APK.** The release job runs on rebirth for push or manual dispatch. Keep documentation on main. PRs and pushes to main do not trigger this release. A rebirth push that changes only `docs/**`, Markdown, license or lineage files is ignored by the release trigger, because none of them are packaged; use `workflow_dispatch` to rebuild deliberately. The runner uses its own checkout with labels `self-hosted, Linux, ARM64, poco`. Native upstream rebuild and runner smoke are separate workflows.
 
 ## Resume before making changes
 

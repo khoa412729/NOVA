@@ -2,6 +2,13 @@ name: POCO continuous release
 on:
   push:
     branches: [rebirth]
+    # Documentation is not packaged in the APK or companion payload. A docs-only
+    # push must not occupy the phone runner with a full build, sign and install.
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+      - 'LICENSE*'
+      - 'LINEAGE.txt'
   workflow_dispatch:
 permissions:
   contents: read
